@@ -1996,6 +1996,15 @@ dialog input {
 @page {
 	size: A4;
 	margin: 15mm;
+
+	/* A margin box with content on an edge keeps the browser from printing its own header or footer there. */
+	@top-center {
+		content: "";
+	}
+
+	@bottom-center {
+		content: "";
+	}
 }
 
 @media print {
