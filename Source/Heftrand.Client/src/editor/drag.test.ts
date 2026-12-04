@@ -82,12 +82,20 @@ describe("dragging blocks", () => {
 		expect(markdown()).toBe(":::columns\nC\n\nA\n\nB\n:::\n");
 	});
 
-	it("puts a block above full columns instead of making a fourth one", () => {
+	it("adds a fourth column to existing columns", () => {
 		load(":::columns\nA\n\nB\n\nC\n:::\n\nD\n");
+
+		drag(blockAt(1), 5, 40);
+
+		expect(markdown()).toBe(":::columns\nD\n\nA\n\nB\n\nC\n:::\n");
+	});
+
+	it("puts a block above full columns instead of making a fifth one", () => {
+		load(":::columns\nA\n\nB\n\nC\n\nD\n:::\n\nE\n");
 
 		drag(blockAt(1), 5, 20);
 
-		expect(markdown()).toBe("D\n\n:::columns\nA\n\nB\n\nC\n:::\n");
+		expect(markdown()).toBe("E\n\n:::columns\nA\n\nB\n\nC\n\nD\n:::\n");
 	});
 
 	it("reorders blocks within full columns", () => {

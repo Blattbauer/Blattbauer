@@ -22,7 +22,7 @@ interface Drop {
 	target: Unit;
 }
 
-const maxColumns = 3;
+const maxColumns = 4;
 const dragThreshold = 5;
 
 function unitsOf(editor: Editor, parent: PmNode, start: number): Unit[] {
