@@ -723,6 +723,18 @@ Watch the video first.
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 	});
 
+	it("reads and writes figures as their lines, also inside tasks", () => {
+		const figure = "A = (0, 0)\nB = (4, 0)\nC = (1.5, 3)\n\n- not a list *nor emphasis*\ntriangle A B C sides\nangle B A C \"?\" solution=\"60°\"";
+		const source = `:::figure\n${figure}\n:::\n\n::::task\nName the triangle.\n\n:::figure\nray S 0°\n:::\n::::\n`;
+
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "figure", attrs: { source: figure } });
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("keeps a figure with options as it is", () => {
+		expect(parseWorksheet(":::figure{width=4}\nray S 0°\n:::\n").content.content![0].type).toBe("raw");
+	});
+
 	it("reads and writes tables with a header row, also inside tasks", () => {
 		const source = "| Fraction | Decimal |\n| --- | --- |\n| $\\frac{1}{2}$ | **0.5** |\n\n:::task{points=2}\nComplete the table.\n\n| x | 2x |\n| --- | --- |\n| 3 | [[6]] |\n:::\n";
 

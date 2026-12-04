@@ -150,6 +150,9 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 						: [{ type: "scoreLine" }],
 				};
 			}
+			if (node.name === "figure" && Object.keys(node.attributes ?? {}).length === 0) {
+				return { type: "figure", attrs: { source: figureSourceOf(sourceOf(node, source)) } };
+			}
 			if (node.name === "timeline") {
 				const timeline = timelineOf(node, source);
 				if (timeline) {
@@ -491,6 +494,15 @@ function withContent(node: JSONContent, content: JSONContent[]): JSONContent {
 	return content.length > 0 ? { ...node, content } : node;
 }
 
+/** A figure is its own small language, so its lines are kept as written instead of being read as Markdown. */
+function figureSourceOf(directive: string): string {
+	const lines = directive.split(/\r?\n/).slice(1);
+	if (/^\s*:{3,}\s*$/.test(lines.at(-1) ?? "")) {
+		lines.pop();
+	}
+	return lines.join("\n");
+}
+
 function sourceOf(node: MdNode, source: string): string {
 	return source.slice(node.position?.start.offset ?? 0, node.position?.end.offset ?? 0);
 }
@@ -552,6 +564,8 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			const options = [height ? `height=${height}` : width < 100 ? `width=${width}` : "", align ? `align=${align}` : ""].filter(Boolean).join(" ");
 			return `![${escapeText(String(node.attrs?.alt ?? ""))}](${node.attrs?.src})${options ? `{${options}}` : ""}`;
 		}
+		case "figure":
+			return container("figure", [], String(node.attrs?.source ?? "").trimEnd());
 		case "qr":
 			return node.attrs?.url
 				? `::qr{url="${String(node.attrs.url).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"${node.attrs.size && node.attrs.size !== "medium" ? ` size=${node.attrs.size}` : ""}}`

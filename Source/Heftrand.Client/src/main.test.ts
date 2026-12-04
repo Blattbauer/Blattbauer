@@ -470,6 +470,17 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "qr"]);
 	});
 
+	it("puts a figure from a template into the task the cursor is in and draws it", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Name the triangle." }] }] }]);
+		editor.commands.setTextSelection(3);
+		[...document.querySelectorAll<HTMLButtonElement>("#figure-menu button")].find(button => button.lastChild!.textContent === "Right triangle")!.click();
+
+		const [task] = editor.getJSON().content!;
+		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "figure"]);
+		expect(task.content![1]).toMatchObject({ attrs: { source: expect.stringContaining("right-angle A") } });
+		expect(document.querySelector(".ProseMirror .figure svg .figure-arc")).not.toBeNull();
+	});
+
 	it("adds a multiple choice after a selected image and starts typing at its question", () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
 		editor.commands.setNodeSelection(0);

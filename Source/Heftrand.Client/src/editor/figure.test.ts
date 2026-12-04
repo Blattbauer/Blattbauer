@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { addLines, angleAt, editLine, figureTemplates, linesOf, movePoint, nextPointName, parseFigure, renderFigure, turnRay, withOption, withQuoted } from "./figure";
+
+const texts = (svg: string, className: string) => [...svg.matchAll(new RegExp(`class="${className}"[^>]*>([^<]*)<`, "g"))].map(match => match[1]);
+
+describe("figures", () => {
+	it("reads points, shapes and labels", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (0, 4) hidden\n\ntriangle A B C sides\nright-angle A\nsegment A B \"5 cm\"");
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.points.get("C")).toEqual({ x: 0, y: 4, hidden: true, line: 2 });
+		expect(figure.shapes.map(shape => [shape.kind, shape.line])).toEqual([["polygon", 4], ["angle", 5], ["segment", 6]]);
+	});
+
+	it("names the line and the reason of what it cannot read, and draws the rest", () => {
+		const figure = parseFigure("A = (0, 0)\nsegment A X\nwobble\nB = (1, two)\nray A 30°");
+
+		expect(figure.errors).toEqual([
+			{ line: 2, message: "Unknown point X" },
+			{ line: 3, message: "Not understood: wobble" },
+			{ line: 4, message: "Write coordinates like (2, 1.5)" },
+		]);
+		expect(figure.shapes).toHaveLength(1);
+	});
+
+	it("labels the points outside and the sides of a triangle after the opposite corner, in true size", () => {
+		const svg = renderFigure(parseFigure("A = (0, 0)\nB = (4, 0)\nC = (0, 3)\ntriangle A B C sides"));
+
+		expect(texts(svg, "figure-point")).toEqual(["A", "B", "C"]);
+		expect(texts(svg, "figure-label")).toEqual(["c", "a", "b"]);
+		expect(svg).toMatch(/viewBox="\S+ \S+ ([\d.]+) ([\d.]+)" width="\1cm" height="\2cm"/);
+	});
+
+	it("shows a measured angle, and asks for one with its answer for the solution", () => {
+		const svg = renderFigure(parseFigure("S = (0, 0) hidden\nray S 0°\nray S 65°\nray S 90°\nangle S 0° 65°\nangle S 65° 90° \"?\"\nangle S 0° 90° \"α\" solution=\"90°\""));
+
+		expect(texts(svg, "figure-label")).toEqual(["65°"]);
+		expect(texts(svg, "figure-ask")).toEqual(["?", "α"]);
+		expect(texts(svg, "figure-answer")).toEqual(["25°", "90°"]);
+		expect(texts(svg, "figure-point")).toEqual([]);
+	});
+
+	it("measures the angle between three points without going around the outside", () => {
+		const svg = renderFigure(parseFigure("A = (0, 0)\nB = (4, 0)\nC = (1, 1)\nangle C A B"));
+
+		expect(texts(svg, "figure-label")).toEqual(["45°"]);
+	});
+
+	it("marks a right corner of a triangle with an arc and a dot", () => {
+		const svg = renderFigure(parseFigure("A = (0, 0)\nB = (3, 0)\nC = (0, 4)\ntriangle A B C\nright-angle A"));
+
+		expect(svg).toContain('class="figure-arc"');
+		expect(svg).toContain('class="figure-dot"');
+		expect(parseFigure("A = (0, 0)\nright-angle A").errors[0].message).toBe("A is no corner of a triangle or polygon");
+	});
+
+	it("adds a handle to drag every point only when asked", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (2, 1) hidden\nsegment A B");
+
+		expect(renderFigure(figure)).not.toContain("figure-handle");
+		expect([...renderFigure(figure, { handles: true }).matchAll(/data-point="(\w)"/g)].map(match => match[1])).toEqual(["A", "B"]);
+	});
+
+	it("moves a point in its own line and keeps the rest as written", () => {
+		const source = "A = (0, 0)\n  B=(2, 1) hidden\nsegment A B";
+
+		expect(movePoint(source, "B", 2.54, -1.06)).toBe("A = (0, 0)\n  B=(2.5, -1.1) hidden\nsegment A B");
+	});
+
+	it("draws every template without errors", () => {
+		for (const template of figureTemplates) {
+			const figure = parseFigure(template.source);
+
+			expect(figure.errors).toEqual([]);
+			expect(renderFigure(figure)).toContain("<svg");
+		}
+	});
+
+	it("turns a ray by its end and the angles written with its direction along", () => {
+		const source = "S = (0, 0)\nray S 0°\nray S 65°\nangle S 0° 65° \"?\"\nline S 30°\nangle S 210° 0°";
+		const figure = parseFigure(source);
+
+		expect(renderFigure(figure, { handles: true })).toContain('class="figure-handle figure-end" data-line="2"');
+		expect(turnRay(source, figure, 2, 70, 4)).toBe("S = (0, 0)\nray S 0°\nray S 70° length=4\nangle S 0° 70° \"?\"\nline S 30°\nangle S 210° 0°");
+		expect(turnRay(source, figure, 4, 40, 3).split("\n").slice(4)).toEqual(["line S 40°", "angle S 220° 0°"]);
+		expect(parseFigure("S = (0, 0)\nray S 0° length=4").shapes[0]).toMatchObject({ length: 4 });
+	});
+
+	it("marks the angle a click lies in, between the lines nearest to it", () => {
+		const rays = parseFigure("S = (0, 0)\nray S 0°\nray S 65°\nray S 90°");
+		const triangle = parseFigure("A = (0, 0)\nB = (4, 0)\nC = (1, 3)\ntriangle A B C");
+
+		expect(angleAt(rays, { x: 1, y: 0.5 })).toBe("angle S 0° 65°");
+		expect(angleAt(rays, { x: 0.1, y: 1 })).toBe("angle S 65° 90°");
+		expect(angleAt(triangle, { x: 0.6, y: 0.4 })).toBe("angle B A C");
+		expect(angleAt(triangle, { x: 9, y: 9 })).toBeUndefined();
+	});
+
+	it("edits the text and options of a line and keeps the rest as written", () => {
+		const source = "S = (0, 0)\nangle S 0° 65° \"?\" solution=\"65°\"";
+
+		expect(editLine(source, 1, tokens => withQuoted(tokens, "α"))).toBe("S = (0, 0)\nangle S 0° 65° \"α\" solution=\"65°\"");
+		expect(editLine(source, 1, tokens => withOption(withQuoted(tokens, undefined), "solution", undefined))).toBe("S = (0, 0)\nangle S 0° 65°");
+		expect(editLine("segment A B", 0, tokens => withQuoted(withOption(tokens, "solution", "5 cm"), "?"))).toBe('segment A B "?" solution="5 cm"');
+	});
+
+	it("removes a point with every line that uses it and names new points by the next free letter", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (0, 2)\nsegment A B\ntriangle A B C\ncircle C 1");
+
+		expect(linesOf(figure, 1)).toEqual([1, 3, 4]);
+		expect(linesOf(figure, 5)).toEqual([5]);
+		expect(nextPointName(figure)).toBe("D");
+		expect(addLines("A = (0, 0)\n\n", "B = (1, 1)")).toBe("A = (0, 0)\nB = (1, 1)");
+	});
+
+	it("draws an empty figure as room to draw into only while editing", () => {
+		expect(renderFigure(parseFigure(""))).toBe("");
+		expect(renderFigure(parseFigure(""), { handles: true })).toContain('width="5.3cm"');
+	});
+});

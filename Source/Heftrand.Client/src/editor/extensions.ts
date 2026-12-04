@@ -11,6 +11,7 @@ import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, m
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
+import { Figure } from "./figure-view";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
 
 type GetPos = () => number | undefined;
@@ -32,7 +33,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|columns)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|figure|columns)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, label: { default: "" }, ...styleAttributes() };
@@ -1460,6 +1461,7 @@ export const extensions = [
 	TableCell.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
 	Circle,
 	Qr,
+	Figure,
 	Image,
 	Choice,
 	ChoiceItem,

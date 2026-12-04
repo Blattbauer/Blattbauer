@@ -6,6 +6,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
+import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { imagePath, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { showTableTools } from "./editor/table";
@@ -574,6 +575,20 @@ setTextStyle("color-menu", "textColor", "color");
 for (const button of document.querySelectorAll<HTMLButtonElement>(".palette [popovertarget]")) {
 	button.addEventListener("mousedown", event => event.preventDefault());
 }
+const figureMenu = element("figure-menu");
+figureMenu.append(...figureTemplates.map(template => {
+	const button = document.createElement("button");
+	const preview = button.appendChild(document.createElement("span"));
+	preview.className = "figure-preview";
+	preview.innerHTML = renderFigure(parseFigure(template.source));
+	button.append(t(template.name));
+	button.addEventListener("mousedown", event => event.preventDefault());
+	button.addEventListener("click", () => {
+		figureMenu.hidePopover();
+		insertInTaskOrAfter({ type: "figure", attrs: { source: template.source } });
+	});
+	return button;
+}));
 
 function showTextStyle() {
 	for (const button of document.querySelectorAll<HTMLElement>("[data-format]")) {
@@ -695,7 +710,7 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 		// In a narrow window the menu's own button may sit in the closed "More" menu, so the menu opens under the button that is visible.
 		const anchor = [...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
 			.find(button => button.getClientRects().length > 0)!.getBoundingClientRect();
-		menu.style.top = `${anchor.bottom + 6}px`;
+		menu.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8))}px`;
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
 	});
 }
