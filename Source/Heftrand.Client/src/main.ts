@@ -350,6 +350,12 @@ settingsForm.addEventListener("submit", async event => {
 	void connect(settings);
 });
 window.addEventListener("online", () => void commitAndSync());
+window.addEventListener("keydown", event => {
+	if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
+		event.preventDefault();
+		void commitAndSync();
+	}
+});
 window.addEventListener("beforeunload", event => {
 	if (saveTimer !== undefined) {
 		void save();
