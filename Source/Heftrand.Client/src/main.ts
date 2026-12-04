@@ -672,6 +672,7 @@ detailsButton.addEventListener("click", () => toggleDetails(detailsButton.getAtt
 title.addEventListener("input", () => changed());
 subject.addEventListener("input", () => changed());
 subtitle.addEventListener("input", () => changed());
+window.addEventListener("beforeprint", () => Object.assign(element("sheet-header").dataset, { title: title.value, subtitle: subtitle.value }));
 const solutionSwitch = element<HTMLInputElement>("solution-switch");
 solutionSwitch.addEventListener("change", () => document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet");
 for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {

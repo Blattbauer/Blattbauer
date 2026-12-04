@@ -605,6 +605,15 @@ describe("header and footer", () => {
 	const header = element("sheet-header");
 	const pageRules = () => [...document.head.querySelectorAll("style")].map(style => style.textContent).join("");
 
+	it("hands the title and subheadline to the header before printing", () => {
+		type(element("title"), "Fractions");
+		type(element("subtitle"), "Mathematics · Grade 6");
+
+		window.dispatchEvent(new Event("beforeprint"));
+
+		expect(header.dataset).toMatchObject({ title: "Fractions", subtitle: "Mathematics · Grade 6" });
+	});
+
 	it("writes the subheadline, the header color and the footer into the front matter and shows them", async () => {
 		type(element("subtitle"), "Mathematik · Zahlen · M 7");
 		form.querySelector<HTMLInputElement>("input[name=color][value=blue]")!.click();

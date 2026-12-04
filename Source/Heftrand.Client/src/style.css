@@ -2196,10 +2196,56 @@ dialog input {
 	}
 
 	.sheet {
+		--print-header-height: calc(3.75rem + 2px);
 		width: auto;
 		min-height: 0;
-		padding: 0;
+		padding: calc(var(--print-header-height) + 1rem) 0 0;
+		box-decoration-break: clone;
 		box-shadow: none;
+	}
+
+	.sheet[data-header-color] {
+		--print-header-height: 4.45rem;
+	}
+
+	/* Chrome repeats fixed elements on every printed page, but not the text of inputs in them, so the header shows its text from data attributes. */
+	.sheet-header {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		box-sizing: border-box;
+		height: var(--print-header-height);
+		margin: 0;
+	}
+
+	.sheet-header input {
+		display: none;
+	}
+
+	.sheet-header::before,
+	.sheet-header::after {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.sheet-header::before {
+		content: attr(data-title);
+		font-size: 1.6rem;
+		font-weight: 600;
+		line-height: 2rem;
+	}
+
+	.sheet-header::after {
+		content: attr(data-subtitle);
+		min-height: 1.25rem;
+		line-height: 1.25rem;
+		color: var(--muted);
+	}
+
+	.sheet-header[data-color]::after {
+		color: rgb(255 255 255 / 0.85);
 	}
 
 	.task-points,
