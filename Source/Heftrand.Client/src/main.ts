@@ -322,6 +322,36 @@ async function copyWorksheet(file: string) {
 	await commitAndSync();
 }
 
+/** Asks first, because Heftrand cannot bring a deleted worksheet back; only the history of the repository still has it. */
+async function deleteWorksheet(file: string) {
+	const { title } = entryOf(file, readMeta(await queue(() => repository!.read(file))));
+	if (!confirm(t("Delete {title}? Heftrand cannot restore it; only the history of the repository on GitHub keeps it.", { title }))) {
+		return;
+	}
+	if (file === currentFile) {
+		clearTimeout(saveTimer);
+		saveTimer = undefined;
+	} else if (saveTimer !== undefined || commitTimer !== undefined) {
+		await commitAndSync();
+	}
+	await queue(() => repository!.remove(file));
+	await queue(() => repository!.commit(`Delete ${file}`));
+	if (file === currentFile) {
+		currentFile = undefined;
+		const [next] = await repository!.listWorksheets();
+		if (next) {
+			await open(next);
+		} else {
+			load("");
+			await showFiles();
+			await showHistory();
+		}
+	} else {
+		await showFiles();
+	}
+	await commitAndSync();
+}
+
 async function connect(settings: Settings) {
 	setStatus(t("Opening repository…"), "pending");
 	try {
@@ -636,6 +666,7 @@ element("file-button").addEventListener("click", async () => {
 			open: file => void open(file),
 			create: folder => void newWorksheet(folder),
 			copy: file => void copyWorksheet(file),
+			delete: file => void deleteWorksheet(file),
 		});
 	}
 });

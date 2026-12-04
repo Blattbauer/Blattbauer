@@ -26,13 +26,14 @@ const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new
 let entries: Entry[] = [];
 let current: string | undefined;
 let folder = "";
-let actions: LibraryActions = { open: () => undefined, create: () => undefined, copy: () => undefined };
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, copy: () => undefined, delete: () => undefined };
 
 export interface LibraryActions {
 	open(file: string): void;
 	/** Creates a worksheet in the folder selected in the library, or at the top when all worksheets are shown. */
 	create(folder: string): void;
 	copy(file: string): void;
+	delete(file: string): void;
 }
 
 export function entryOf(file: string, meta: Record<string, unknown>): Entry {
@@ -185,8 +186,13 @@ function showEntries() {
 			hideLibrary();
 			actions.copy(entry.file);
 		});
+		const remove = document.createElement("button");
+		remove.className = "entry-delete";
+		remove.title = t("Delete {title}", { title: entry.title });
+		remove.innerHTML = `<svg class="icon"><use href="#i-trash"/></svg>`;
+		remove.addEventListener("click", () => actions.delete(entry.file));
 		const item = document.createElement("li");
-		item.append(button, copy);
+		item.append(button, copy, remove);
 		return item;
 	}));
 }

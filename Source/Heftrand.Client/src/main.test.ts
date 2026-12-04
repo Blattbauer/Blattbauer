@@ -214,6 +214,55 @@ describe("copying", () => {
 	});
 });
 
+describe("deleting", () => {
+	async function remove(title: string, confirmed: boolean): Promise<string | undefined> {
+		await openLibrary();
+		const entry = [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")!.textContent === title)!;
+		let question: string | undefined;
+		window.confirm = message => {
+			question = message;
+			return confirmed;
+		};
+		entry.querySelector<HTMLButtonElement>(".entry-delete")!.click();
+		return await new Promise(resolve => setTimeout(() => resolve(question), 100));
+	}
+	const titles = () => [...document.querySelectorAll("#library-list strong")].map(title => title.textContent);
+
+	it("keeps the worksheet when the deletion is not confirmed", async () => {
+		const question = await remove("Levers", false);
+
+		expect(question).toBe("Delete Levers? Heftrand cannot restore it; only the history of the repository on GitHub keeps it.");
+		expect(server.show(repository, "Physics/levers.md")).toBeDefined();
+		expect(titles()).toContain("Levers");
+	});
+
+	it("deletes a worksheet after asking and keeps the library and the open worksheet", async () => {
+		expect(element("file-name").textContent).toBe("Revised copy");
+		await remove("Levers", true);
+		await until(() => server.show(repository, "Physics/levers.md") === undefined, "the deletion");
+
+		expect(element("library").hidden).toBe(false);
+		expect(titles()).not.toContain("Levers");
+		expect(element("file-name").textContent).toBe("Revised copy");
+	});
+
+	it("opens another worksheet when the open one is deleted, without saving it again", async () => {
+		type(element("subject"), "Changed before deleting");
+		await remove("Revised copy", true);
+		await until(() => server.show(repository, "Physics/revised-copy.md") === undefined, "the deletion");
+		await new Promise(resolve => setTimeout(resolve, 200));
+
+		expect(titles()).not.toContain("Revised copy");
+		expect(element("file-name").textContent).not.toBe("Revised copy");
+		expect(server.show(repository, "Physics/revised-copy.md")).toBeUndefined();
+
+		[...document.querySelectorAll<HTMLButtonElement>("#library-list li > button:first-child")].find(button => button.querySelector("strong")!.textContent === "Forces")!.click();
+		await until(() => element("file-name").textContent === "Forces", "the next tests' worksheet");
+		await openLibrary();
+		document.querySelector<HTMLButtonElement>("#library-folders button")!.click();
+	});
+});
+
 describe("repository dialog", () => {
 	const form = element("settings").querySelector("form")!;
 	const connect = form.querySelector<HTMLButtonElement>("button[value=save]")!;

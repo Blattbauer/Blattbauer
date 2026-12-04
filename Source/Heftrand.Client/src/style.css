@@ -546,22 +546,41 @@ main {
 }
 
 .library-list li {
-	display: flex;
-	gap: 0.4rem;
+	position: relative;
+}
+
+.library-list li > button:first-child {
+	padding-right: 5.5rem;
+}
+
+.library-list :is(.entry-copy, .entry-delete) {
+	position: absolute;
+	top: 50%;
+	width: auto;
+	flex-direction: row;
+	padding: 0.4rem;
+	border: none;
+	background: transparent;
+	color: var(--muted);
+	transform: translateY(-50%);
 }
 
 .library-list .entry-copy {
-	width: auto;
-	flex: none;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	padding: 0 0.75rem;
-	color: var(--muted);
+	right: 2.6rem;
+}
+
+.library-list .entry-delete {
+	right: 0.5rem;
 }
 
 .library-list .entry-copy:hover {
+	background: var(--hover);
 	color: var(--ink);
+}
+
+.library-list .entry-delete:hover {
+	background: var(--hover);
+	color: #c0392b;
 }
 
 button.primary {

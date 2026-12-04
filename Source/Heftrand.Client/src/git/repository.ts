@@ -134,6 +134,10 @@ export class Repository {
 		await this.pfs.unlink(`${dir}/${from}`);
 	}
 
+	async remove(file: string): Promise<void> {
+		await this.pfs.unlink(`${dir}/${file}`);
+	}
+
 	/** Returns whether there was anything to commit. */
 	async commit(message: string): Promise<boolean> {
 		const changed = (await git.statusMatrix({ fs: this.fs, dir }))

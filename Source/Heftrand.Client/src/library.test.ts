@@ -17,7 +17,7 @@ const titles = () => [...document.querySelectorAll("#library-list strong")].map(
 const button = (selector: string, text: string) => [...document.querySelectorAll<HTMLButtonElement>(`${selector} button`)].find(button => button.firstChild?.textContent === text)!;
 const filter = (text: string) => button(".filter-group", text).click();
 const folder = (text: string) => button("#library-folders", text).click();
-const actions = { open: vi.fn(), create: vi.fn(), copy: vi.fn() };
+const actions = { open: vi.fn(), create: vi.fn(), copy: vi.fn(), delete: vi.fn() };
 const newButton = document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
@@ -117,8 +117,18 @@ describe("library", () => {
 		expect(isLibraryOpen()).toBe(false);
 	});
 
-	it("offers a copy button for every worksheet", () => {
+	it("offers a copy and a delete button for every worksheet", () => {
 		expect(document.querySelectorAll("#library-list .entry-copy")).toHaveLength(entries.length);
+		expect(document.querySelectorAll("#library-list .entry-delete")).toHaveLength(entries.length);
+	});
+
+	it("deletes a worksheet with the button beside it and stays open", () => {
+		const forces = [...document.querySelectorAll("#library-list li")].find(item => item.textContent?.startsWith("Forces"))!;
+		forces.querySelector<HTMLButtonElement>(".entry-delete")!.click();
+
+		expect(actions.delete).toHaveBeenCalledWith("Physics/forces.md");
+		expect(actions.open).not.toHaveBeenCalled();
+		expect(isLibraryOpen()).toBe(true);
 	});
 
 	it("creates a new worksheet at the top when all worksheets are shown", () => {

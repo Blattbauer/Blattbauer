@@ -30,6 +30,8 @@ const german: Record<string, string> = {
 	"No worksheet matches these filters.": "Kein Arbeitsblatt passt zu diesen Filtern.",
 	"Grade {grade}": "Klasse {grade}",
 	"Copy {title} under a new name": "{title} unter neuem Namen kopieren",
+	"Delete {title}": "{title} löschen",
+	"Delete {title}? Heftrand cannot restore it; only the history of the repository on GitHub keeps it.": "{title} löschen? Heftrand kann es nicht wiederherstellen; nur der Verlauf des Repositorys auf GitHub behält es.",
 	"Save a new version and sync it (Ctrl+S)": "Neue Version speichern und synchronisieren (Strg+S)",
 	"Sync now": "Jetzt synchronisieren",
 	"No saved versions yet": "Noch keine gespeicherten Versionen",
