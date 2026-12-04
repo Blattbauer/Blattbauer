@@ -517,6 +517,71 @@ dialog input {
 	gap: 0.5rem;
 }
 
+.math:hover,
+.gap:hover {
+	background: var(--hover);
+	border-radius: 3px;
+}
+
+.value-popover {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	width: 20rem;
+	padding: 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+	font-size: 0.9rem;
+}
+
+.value-popover label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	color: var(--muted);
+}
+
+.value-popover input {
+	font: inherit;
+	font-size: 1rem;
+	color: var(--ink);
+	padding: 0.4rem 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+
+.value-popover input:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.value-preview {
+	min-height: 2.5rem;
+	margin-top: 0.5rem;
+	padding: 0.5rem;
+	border-radius: 6px;
+	background: var(--hover);
+	text-align: center;
+	font-size: 1.1rem;
+	overflow-x: auto;
+}
+
+.value-preview:empty::after {
+	content: "Preview";
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.value-popover .hint {
+	margin: 0.5rem 0 0;
+}
+
+.value-popover button {
+	float: right;
+	margin-top: 0.6rem;
+}
+
 @page {
 	size: A4;
 	margin: 15mm;

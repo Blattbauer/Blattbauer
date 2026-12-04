@@ -2,6 +2,7 @@ import { Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
+import { editValue, type EditOptions } from "./popover";
 
 type GetPos = () => number | undefined;
 
@@ -113,14 +114,14 @@ export const ChoiceItem = Node.create({
 	},
 });
 
-function atomView(className: string, attribute: string, render: (element: HTMLElement, value: string) => void, ask: (value: string) => string | null) {
+function atomView(className: string, attribute: string, render: (element: HTMLElement, value: string) => void, options: Omit<EditOptions, "value">) {
 	return ({ node, getPos, editor }: { node: PmNode; getPos: GetPos; editor: Editor }) => {
 		const dom = document.createElement("span");
 		dom.className = className;
 		const show = (current: PmNode) => render(dom, String(current.attrs[attribute]));
 		show(node);
-		dom.addEventListener("click", () => {
-			const value = ask(String(node.attrs[attribute]));
+		dom.addEventListener("click", async () => {
+			const value = await editValue(editor, dom.getBoundingClientRect(), { ...options, value: String(node.attrs[attribute]) });
 			if (value !== null) {
 				setAttrs(editor, getPos, { [attribute]: value });
 			}
@@ -143,6 +144,17 @@ export function renderLatex(element: HTMLElement, latex: string) {
 	katex.render(latex, element, { throwOnError: false });
 }
 
+export const formulaOptions = {
+	label: "Formula (LaTeX)",
+	placeholder: "\\frac{1}{2}",
+	preview: renderLatex,
+};
+
+export const gapOptions = {
+	label: "Answer for the gap",
+	hint: "Students see a blank line. The answer appears on the solution sheet.",
+};
+
 export const MathInline = Node.create({
 	name: "math",
 	group: "inline",
@@ -158,7 +170,7 @@ export const MathInline = Node.create({
 		return ["span", mergeAttributes(HTMLAttributes, { class: "math" })];
 	},
 	addNodeView() {
-		return atomView("math", "latex", renderLatex, value => prompt("Formula (LaTeX)", value));
+		return atomView("math", "latex", renderLatex, formulaOptions);
 	},
 });
 
@@ -180,7 +192,7 @@ export const Gap = Node.create({
 		return atomView("gap", "answer", (element, value) => {
 			element.textContent = value;
 			element.style.setProperty("--gap-length", String(Math.max(6, value.length + 2)));
-		}, value => prompt("Answer for the gap", value));
+		}, gapOptions);
 	},
 });
 

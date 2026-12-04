@@ -1,7 +1,8 @@
 import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
-import { extensions } from "./editor/extensions";
+import { extensions, formulaOptions, gapOptions } from "./editor/extensions";
+import { editValue } from "./editor/popover";
 import { parseWorksheet, serializeWorksheet } from "./format/markdown";
 import { Repository, type Settings } from "./git/repository";
 
@@ -258,6 +259,11 @@ const insertAfterCurrentBlock = (content: JSONContent) => {
 	editor.chain().insertContentAt($from.depth > 0 ? $from.after(1) : editor.state.doc.content.size, content).focus().run();
 };
 
+function caret(position: number): DOMRect {
+	const { left, top, bottom } = editor.view.coordsAtPos(position);
+	return new DOMRect(left, top, 0, bottom - top);
+}
+
 const commands: Record<string, () => void> = {
 	undo: () => editor.chain().focus().undo().run(),
 	redo: () => editor.chain().focus().redo().run(),
@@ -274,17 +280,18 @@ const commands: Record<string, () => void> = {
 			insertAfterCurrentBlock({ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }, choice] });
 		}
 	},
-	gap: () => {
+	gap: async () => {
 		const { from, to } = editor.state.selection;
-		const answer = from === to ? prompt("Answer for the gap") : editor.state.doc.textBetween(from, to);
+		const answer = from === to ? await editValue(editor, caret(from), { ...gapOptions, value: "" }) : editor.state.doc.textBetween(from, to);
 		if (answer) {
 			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer } }).run();
 		}
 	},
-	math: () => {
-		const latex = prompt("Formula (LaTeX)", "\\frac{1}{2}");
+	math: async () => {
+		const { from, to } = editor.state.selection;
+		const latex = await editValue(editor, caret(from), { ...formulaOptions, value: "" });
 		if (latex) {
-			editor.chain().focus().insertContent({ type: "math", attrs: { latex } }).run();
+			editor.chain().focus().insertContentAt({ from, to }, { type: "math", attrs: { latex } }).run();
 		}
 	},
 };
