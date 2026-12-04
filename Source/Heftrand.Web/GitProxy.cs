@@ -7,14 +7,16 @@ namespace Heftrand.Web;
 /// </summary>
 /// <remarks>
 ///     Only the Git endpoints of allowed hosts are relayed, so the proxy cannot be misused to reach anything else. Nothing is stored or logged.
-///     A rejected token is reported as 403 instead of 401, because IIS on the hosting adds a login challenge to every 401 and the browser would show its own password prompt.
+///     IIS on the hosting checks every <c>Authorization</c> header against its own accounts and adds a login challenge to every 401, so the browser would show its own password prompt.
+///     The editor therefore sends its credentials in <c>X-Git-Authorization</c>, and a rejected token is reported as 403 instead of 401.
 /// </remarks>
 public static class GitProxy
 {
 	public const string ClientName = "git-proxy";
 
 	private static readonly HashSet<string> AllowedHosts = new(StringComparer.OrdinalIgnoreCase) { "github.com", };
-	private static readonly string[] ForwardedRequestHeaders = ["Authorization", "Accept", "Git-Protocol",];
+	private const string AuthorizationHeader = "X-Git-Authorization";
+	private static readonly string[] ForwardedRequestHeaders = ["Accept", "Git-Protocol",];
 	private static readonly string[] GitEndpoints = ["/info/refs", "/git-upload-pack", "/git-receive-pack",];
 
 	public static IEndpointRouteBuilder MapGitProxy(this IEndpointRouteBuilder endpoints)
@@ -38,6 +40,11 @@ public static class GitProxy
 			{
 				request.Headers.TryAddWithoutValidation(header, value.ToArray());
 			}
+		}
+
+		if (context.Request.Headers.TryGetValue(AuthorizationHeader, out var authorization))
+		{
+			request.Headers.TryAddWithoutValidation("Authorization", authorization.ToString());
 		}
 
 		request.Headers.TryAddWithoutValidation("User-Agent", "git/heftrand");

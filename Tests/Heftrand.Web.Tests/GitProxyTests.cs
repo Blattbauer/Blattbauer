@@ -19,7 +19,7 @@ public class GitProxyTests
 		});
 		await using var factory = CreateFactory(github);
 		var client = factory.CreateClient();
-		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", "dG9rZW46eA==");
+		client.DefaultRequestHeaders.Add("X-Git-Authorization", "Basic dG9rZW46eA==");
 
 		var response = await client.GetAsync("/git-proxy/github.com/owner/repo.git/info/refs?service=git-upload-pack");
 
@@ -27,7 +27,8 @@ public class GitProxyTests
 		await That(await response.Content.ReadAsStringAsync()).IsEqualTo("refs");
 		await That(response.Content.Headers.ContentType!.MediaType).IsEqualTo("application/x-git-upload-pack-advertisement");
 		await That(github.Request!.RequestUri!.ToString()).IsEqualTo("https://github.com/owner/repo.git/info/refs?service=git-upload-pack");
-		await That(github.Request.Headers.Authorization!.ToString()).IsEqualTo("Basic dG9rZW46eA==");
+		await That(github.Request.Headers.Authorization!.ToString()).IsEqualTo("Basic dG9rZW46eA==")
+			.Because("IIS on the hosting intercepts the Authorization header, so the editor sends its credentials in X-Git-Authorization");
 		await That(github.Request.Headers.UserAgent.ToString()).StartsWith("git/")
 			.Because("GitHub only speaks the smart protocol to clients that identify as Git");
 	}

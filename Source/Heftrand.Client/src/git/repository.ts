@@ -28,14 +28,17 @@ export class Repository {
 		return this.fs.promises;
 	}
 
-	/** Sends the token with every request instead of waiting for a 401, because the hosting turns every 401 into a browser login prompt. */
+	/**
+	 * Sends the token with every request in its own header, which the Git proxy passes on as `Authorization`.
+	 * IIS on the hosting checks every `Authorization` header against its own accounts and answers with a 401 and a browser login prompt.
+	 */
 	private get remote() {
 		return {
 			fs: this.fs,
 			http,
 			dir,
 			corsProxy,
-			headers: { Authorization: `Basic ${btoa(`${this.settings.token}:x-oauth-basic`)}` },
+			headers: { "X-Git-Authorization": `Basic ${btoa(`${this.settings.token}:x-oauth-basic`)}` },
 		};
 	}
 
