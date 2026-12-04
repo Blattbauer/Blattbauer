@@ -20,9 +20,10 @@ export default defineConfig({
 				description: "Create worksheets, keep them as Markdown in Git and print them as PDF.",
 				theme_color: "#2f6fdb",
 				background_color: "#ffffff",
+				icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
 			},
 			workbox: {
-				globPatterns: ["**/*.{js,css,html,woff2}"],
+				globPatterns: ["**/*.{js,css,html,woff2,svg}"],
 				navigateFallbackDenylist: [/^\/git-proxy\//],
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},

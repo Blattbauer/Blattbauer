@@ -84,7 +84,19 @@ button:hover {
 }
 
 .brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
 	margin-right: 0.5rem;
+	color: var(--ink);
+}
+
+.brand-icon {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
+.brand-accent {
 	color: var(--accent);
 }
 

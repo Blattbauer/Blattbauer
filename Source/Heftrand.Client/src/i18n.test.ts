@@ -47,7 +47,7 @@ describe("translations", () => {
 			...[...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.nodeValue!.trim()),
 			...translatedAttributes.map(name => element.getAttribute(name) ?? ""),
 		]);
-		const sameInGerman = /^(\d+|Heftrand|English|Deutsch|Details|Link|Normal|Orange|https:\/\/.*)$/;
+		const sameInGerman = /^(\d+|Heftrand|Heft|rand|English|Deutsch|Details|Link|Normal|Orange|https:\/\/.*)$/;
 
 		expect([...new Set(texts)].filter(text => text && t(text) === text && !sameInGerman.test(text))).toEqual([]);
 	});

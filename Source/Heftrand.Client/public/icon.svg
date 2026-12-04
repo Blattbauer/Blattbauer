@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+	<title>Heftrand</title>
+	<rect width="512" height="512" rx="112" fill="#2f6fdb"/>
+	<rect x="120" y="88" width="272" height="336" rx="22" fill="#ffffff"/>
+	<g stroke-linecap="round" fill="none">
+		<path d="M156 150h112" stroke="#2f6fdb" stroke-width="18"/>
+		<path d="M156 214h132M156 262h132M156 310h132M156 358h96" stroke="#bccff4" stroke-width="12"/>
+		<path d="M318 88v336" stroke="#e5484d" stroke-width="8" stroke-linecap="butt"/>
+		<path d="M332 256l14 16 30-40" stroke="#e5484d" stroke-width="12" stroke-linejoin="round"/>
+	</g>
+</svg>
