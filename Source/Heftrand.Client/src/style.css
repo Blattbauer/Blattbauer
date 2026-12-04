@@ -817,31 +817,48 @@ button.primary:hover {
 	margin-bottom: 0;
 }
 
-.box[data-border],
-.box[data-background],
-.task[data-border],
-.task[data-background] {
+.box:is([data-border], [data-background], [data-pattern]),
+.task:is([data-border], [data-background], [data-pattern]) {
 	padding: 0.5rem 0.75rem;
 	border-radius: 6px;
 	print-color-adjust: exact;
 }
 
-.task[data-border],
-.task[data-background] {
+.task:is([data-border], [data-background], [data-pattern]) {
 	padding-left: 2.95rem;
 }
 
-.task[data-border]::before,
-.task[data-background]::before {
+.task:is([data-border], [data-background], [data-pattern])::before {
 	left: 0.75rem;
 	top: 0.65rem;
+}
+
+.task[data-pattern]::before {
+	background: var(--block-background, white);
 }
 
 .box,
 .task,
 .border-sample {
 	border: var(--block-border, none);
-	background: var(--block-background, none);
+	background: var(--block-pattern, none), var(--block-background, none);
+}
+
+[data-pattern="stripes"] {
+	--block-pattern: repeating-linear-gradient(-45deg, rgb(0 0 0 / 7%) 0 3px, transparent 3px 7px);
+}
+
+/* On a color, light stripes look like the colored boxes of printed school books. */
+[data-pattern="stripes"]:is([data-background], .swatch) {
+	--block-pattern: repeating-linear-gradient(-45deg, rgb(255 255 255 / 65%) 0 3px, transparent 3px 7px);
+}
+
+[data-pattern="dots"] {
+	--block-pattern: radial-gradient(circle, rgb(0 0 0 / 18%) 1px, transparent 1.5px) 0 0 / 7px 7px;
+}
+
+[data-pattern="grid"] {
+	--block-pattern: linear-gradient(rgb(0 0 0 / 10%) 1px, transparent 1px) 0 0 / 5mm 5mm, linear-gradient(90deg, rgb(0 0 0 / 10%) 1px, transparent 1px) 0 0 / 5mm 5mm;
 }
 
 [data-border="line"] {
@@ -995,7 +1012,11 @@ body.dragging {
 	height: 1.3rem;
 	border-radius: 4px;
 	border: 1px solid var(--line);
-	background: var(--block-background, white);
+	background: var(--block-pattern, none), var(--block-background, white);
+}
+
+.style-menu .swatch[data-pattern] {
+	--block-background: #e6f1fb;
 }
 
 .columns {

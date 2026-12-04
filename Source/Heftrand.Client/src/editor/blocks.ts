@@ -1,7 +1,10 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
+import { type BlockStyle, styleKeys } from "../format/markdown";
 import { enableDrag } from "./drag";
+
+export type { BlockStyle };
 
 export interface Block {
 	pos: number;
@@ -9,10 +12,6 @@ export interface Block {
 	dom: HTMLElement;
 }
 
-export interface BlockStyle {
-	border: string | null;
-	background: string | null;
-}
 
 const styledTypes = ["task", "box"];
 const wrappableTypes = ["paragraph", "heading"];
@@ -59,15 +58,15 @@ export function isStyleable(block: Block): boolean {
 
 export function styleOf(block: Block): BlockStyle {
 	const styled = styledTypes.includes(block.node.type.name);
-	return { border: styled ? block.node.attrs.border : null, background: styled ? block.node.attrs.background : null };
+	return Object.fromEntries(styleKeys.map(key => [key, styled ? block.node.attrs[key] : null])) as BlockStyle;
 }
 
-/** Headings and paragraphs get a border or background by being wrapped in a styled box, which is removed again once it has no style left. */
+/** Headings and paragraphs get a style by being wrapped in a styled box, which is removed again once it has no style left. */
 export function setBlockStyle(editor: Editor, block: Block, style: BlockStyle) {
 	const { state } = editor;
 	const tr = state.tr;
 	const { node, pos } = block;
-	const plain = !style.border && !style.background;
+	const plain = styleKeys.every(key => !style[key]);
 	if (node.type.name === "box" && plain) {
 		tr.replaceWith(pos, pos + node.nodeSize, node.content);
 		tr.setSelection(NodeSelection.create(tr.doc, pos));

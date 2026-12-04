@@ -72,14 +72,15 @@ A container uses one colon more than the containers inside it, so a task inside 
 
 ### Block style
 
-Tasks and styled text take the optional attributes `border` and `background`, for example `:::task{points=2 border=dashed background=blue}`.
+Tasks and styled text take the optional attributes `border`, `background` and `pattern`, for example `:::task{points=2 border=dashed background=blue pattern=stripes}`.
 
 | Attribute | Values |
 |---|---|
 | `border` | `line`, `dashed`, `bold` |
 | `background` | `gray`, `yellow`, `blue`, `green`, `pink` |
+| `pattern` | `stripes`, `dots`, `grid`, drawn over the background |
 
-Backgrounds are printed even when the browser leaves out background graphics.
+Backgrounds and patterns are printed even when the browser leaves out background graphics.
 
 ## Inline elements
 

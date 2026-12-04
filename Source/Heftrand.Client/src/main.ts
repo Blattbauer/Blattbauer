@@ -2,7 +2,7 @@ import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { extensions, formulaOptions, gapOptions, qrOptions } from "./editor/extensions";
-import { type Block, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
+import { type Block, type BlockStyle, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { imagePath, setImageSource } from "./editor/images";
 import { editValue } from "./editor/popover";
@@ -469,9 +469,9 @@ showTextStyle();
 let selected: Block | undefined;
 const styleMenu = element("style-menu");
 function showBlockStyle() {
-	const style = selected ? styleOf(selected) : { border: null, background: null };
+	const style: Partial<BlockStyle> = selected ? styleOf(selected) : {};
 	for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
-		const [key, value] = Object.entries(button.dataset)[0] as ["border" | "background", string];
+		const [key, value] = Object.entries(button.dataset)[0] as [keyof BlockStyle, string];
 		button.setAttribute("aria-pressed", String((style[key] ?? "") === value));
 	}
 }

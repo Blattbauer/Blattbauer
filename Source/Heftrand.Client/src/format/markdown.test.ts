@@ -35,7 +35,7 @@ describe("worksheet markdown", () => {
 		expect(worksheet.meta).toEqual({ title: "Adding fractions", subject: "Mathematics" });
 		expect(worksheet.content.content?.map(block => block.type)).toEqual(["heading", "paragraph", "task", "task"]);
 		const [, , gapTask, choiceTask] = worksheet.content.content!;
-		expect(gapTask.attrs).toEqual({ points: 2, border: null, background: null });
+		expect(gapTask.attrs).toEqual({ points: 2, border: null, background: null, pattern: null });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "gap", attrs: { answer: "5/6" } });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "math", attrs: { latex: "\\frac{1}{2} + \\frac{1}{3} =" } });
 		expect(choiceTask.content?.[1]).toMatchObject({
@@ -102,14 +102,19 @@ Info next to it.
 :::task{background=blue}
 Plain task.
 :::
+
+:::block{border=line background=blue pattern=stripes}
+Striped.
+:::
 `;
 
 		expect(roundTrip(source)).toBe(source);
-		const [box, columns, task] = parseWorksheet(source).content.content!;
+		const [box, columns, task, striped] = parseWorksheet(source).content.content!;
+		expect(striped.attrs).toEqual({ border: "line", background: "blue", pattern: "stripes" });
 		expect(box).toMatchObject({ type: "box", attrs: { border: "line", background: "yellow" } });
 		expect(box.content?.map(block => block.type)).toEqual(["heading", "paragraph"]);
 		expect(columns.content?.map(block => block.type)).toEqual(["task", "paragraph"]);
-		expect(task.attrs).toEqual({ points: 0, border: null, background: "blue" });
+		expect(task.attrs).toEqual({ points: 0, border: null, background: "blue", pattern: null });
 	});
 
 	it("keeps columns inside columns and blocks with unsupported content as they are", () => {

@@ -372,6 +372,17 @@ describe("blocks menu", () => {
 		expect(document.querySelector(".subtask")!.textContent).toBe("-1; 3");
 	});
 
+	it("gives the selected block a background and a pattern from the style menu", () => {
+		editor.commands.setContent("<p>Goals</p>");
+		editor.commands.setNodeSelection(0);
+		click("#style-menu [data-background=blue]");
+		click("#style-menu [data-pattern=stripes]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::block{background=blue pattern=stripes}\nGoals\n:::\n");
+		expect(document.querySelector("#style-menu [data-pattern=stripes]")!.getAttribute("aria-pressed")).toBe("true");
+		expect(document.querySelector("#style-menu [data-pattern='']")!.getAttribute("aria-pressed")).toBe("false");
+	});
+
 	it("adds a table and changes its rows and columns where the cursor is", () => {
 		const tools = element("table-tools");
 		editor.commands.setContent("<p>Before.</p>");

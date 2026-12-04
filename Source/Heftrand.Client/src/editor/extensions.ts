@@ -5,7 +5,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { maxImageHeight, maxRows, minImageHeight } from "../format/markdown";
+import { maxImageHeight, maxRows, minImageHeight, styleKeys } from "../format/markdown";
 import { ColumnsCleanup } from "./blocks";
 import { imageUrl } from "./images";
 import { editValue, type EditOptions } from "./popover";
@@ -19,8 +19,8 @@ function setAttrs(editor: Editor, getPos: GetPos, attrs: Record<string, unknown>
 	}
 }
 
-/** Border and background of a block, shown through data attributes that the style sheet colors. */
-const styleAttributes = () => Object.fromEntries(["border", "background"].map(key => [key, {
+/** Border, background and pattern of a block, shown through data attributes that the style sheet draws. */
+const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 	default: null,
 	parseHTML: (element: HTMLElement) => element.dataset[key] ?? null,
 	renderHTML: (attributes: Record<string, unknown>) => attributes[key] ? { [`data-${key}`]: attributes[key] } : {},
@@ -63,7 +63,7 @@ export const Task = Node.create({
 				points.value = String(current.attrs.points);
 				label.textContent = current.attrs.points === 1 ? "point" : "points";
 				dom.dataset.points = String(current.attrs.points);
-				for (const key of ["border", "background"]) {
+				for (const key of styleKeys) {
 					if (current.attrs[key]) {
 						dom.dataset[key] = current.attrs[key];
 					} else {

@@ -24,19 +24,30 @@ describe("block tools", () => {
 	it("wraps text in a styled block and unwraps it once the style is gone", () => {
 		load("Remember this.\n");
 
-		setBlockStyle(editor, selectFirst(), { border: "line", background: null });
+		setBlockStyle(editor, selectFirst(), { border: "line", background: null, pattern: null });
 		expect(markdown()).toBe(":::block{border=line}\nRemember this.\n:::\n");
 
 		const box = selectFirst();
-		expect(styleOf(box)).toEqual({ border: "line", background: null });
-		setBlockStyle(editor, box, { border: null, background: null });
+		expect(styleOf(box)).toEqual({ border: "line", background: null, pattern: null });
+		setBlockStyle(editor, box, { border: null, background: null, pattern: null });
+		expect(markdown()).toBe("Remember this.\n");
+	});
+
+	it("puts a pattern on text and keeps the box while it has a pattern", () => {
+		load("Remember this.\n");
+
+		setBlockStyle(editor, selectFirst(), { border: null, background: null, pattern: "dots" });
+		expect(markdown()).toBe(":::block{pattern=dots}\nRemember this.\n:::\n");
+		expect(editor.view.dom.querySelector<HTMLElement>(".box")!.dataset.pattern).toBe("dots");
+
+		setBlockStyle(editor, selectFirst(), { border: null, background: null, pattern: null });
 		expect(markdown()).toBe("Remember this.\n");
 	});
 
 	it("styles a task in place and keeps it selected", () => {
 		load(":::task{points=2}\nDo it.\n:::\n");
 
-		setBlockStyle(editor, selectFirst(), { border: "dashed", background: "yellow" });
+		setBlockStyle(editor, selectFirst(), { border: "dashed", background: "yellow", pattern: null });
 
 		expect(markdown()).toBe(":::task{points=2 border=dashed background=yellow}\nDo it.\n:::\n");
 		expect(selectedBlock(editor)?.node.type.name).toBe("task");

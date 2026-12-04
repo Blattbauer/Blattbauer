@@ -196,8 +196,13 @@ function imageOf(paragraph: MdNode): JSONContent | undefined {
 	return { type: "image", attrs };
 }
 
-function styleOf(node: MdNode): { border: string | null; background: string | null } {
-	return { border: node.attributes?.border || null, background: node.attributes?.background || null };
+/** The attributes that style tasks and boxes. */
+export const styleKeys = ["border", "background", "pattern"] as const;
+
+export type BlockStyle = Record<typeof styleKeys[number], string | null>;
+
+function styleOf(node: MdNode): BlockStyle {
+	return Object.fromEntries(styleKeys.map(key => [key, node.attributes?.[key] || null])) as BlockStyle;
 }
 
 function isChoiceList(list: MdNode): boolean {
@@ -369,7 +374,7 @@ function unescapeCellMath(nodes: JSONContent[]): JSONContent[] {
 }
 
 function styleAttributes(node: JSONContent): string[] {
-	return (["border", "background"] as const).map(key => node.attrs?.[key] ? `${key}=${node.attrs[key]}` : "");
+	return styleKeys.map(key => node.attrs?.[key] ? `${key}=${node.attrs[key]}` : "");
 }
 
 /** Uses one colon more than the longest fence inside, so that nested containers close where they should. */
