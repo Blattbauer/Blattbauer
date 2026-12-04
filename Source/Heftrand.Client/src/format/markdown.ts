@@ -18,6 +18,7 @@ interface MdNode {
 	name?: string;
 	depth?: number;
 	checked?: boolean | null;
+	align?: (string | null)[] | null;
 	attributes?: Record<string, string | null | undefined> | null;
 	children?: MdNode[];
 	position?: { start: { offset?: number }; end: { offset?: number } };
@@ -117,6 +118,21 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			}
 			break;
 		}
+		case "table":
+			if (!node.align?.some(Boolean)) {
+				const width = node.children?.[0]?.children?.length ?? 0;
+				return {
+					type: "table",
+					content: (node.children ?? []).map((row, index) => ({
+						type: "tableRow",
+						content: Array.from({ length: width }, (_, column) => ({
+							type: index === 0 ? "tableHeader" : "tableCell",
+							content: [withContent({ type: "paragraph" }, unescapeCellMath(parseInline(row.children?.[column]?.children ?? [], source, [])))],
+						})),
+					})),
+				};
+			}
+			break;
 		case "list":
 			if (context === "task" && isChoiceList(node)) {
 				return {
@@ -259,11 +275,29 @@ function serializeBlock(node: JSONContent): string {
 				.join("\n");
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
+		case "table": {
+			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
+			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
+			return [line(header), line(header.map(() => "---")), ...body.map(line)].join("\n");
+		}
 		case "raw":
 			return String(node.attrs?.source ?? "");
 		default:
 			return "";
 	}
+}
+
+/**
+ * GFM splits a row at every `|` before it reads the cells, even inside formulas, so each one in a cell is escaped.
+ * A pipe after an odd number of backslashes is escaped already, as in kept source.
+ */
+function serializeCell(cell: JSONContent): string {
+	return (cell.content ?? []).map(paragraph => serializeInline(paragraph.content ?? [])).join(" ").replace(/(?<!\\)((?:\\\\)*)\|/g, "$1\\|");
+}
+
+/** The math parser keeps the escaped pipes of a cell, which text and gaps lose by themselves. */
+function unescapeCellMath(nodes: JSONContent[]): JSONContent[] {
+	return nodes.map(node => node.type === "math" ? { ...node, attrs: { latex: String(node.attrs?.latex).replace(/\\\|/g, "|") } } : node);
 }
 
 function styleAttributes(node: JSONContent): string[] {

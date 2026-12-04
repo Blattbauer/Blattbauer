@@ -1027,6 +1027,35 @@ body.dragging {
 	opacity: 1;
 }
 
+.ProseMirror table {
+	width: 100%;
+	margin: 0.5rem 0 1rem;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+	padding: 0.3rem 0.5rem;
+	border: 1px solid var(--ink);
+	text-align: left;
+	vertical-align: top;
+}
+
+.ProseMirror th {
+	background: #f1efe8;
+	print-color-adjust: exact;
+}
+
+.ProseMirror th p,
+.ProseMirror td p {
+	margin: 0;
+}
+
+.ProseMirror .selectedCell {
+	background: #dbe8f8;
+}
+
 .ProseMirror mark {
 	background: #fff1a8;
 	color: inherit;
@@ -1249,7 +1278,8 @@ dialog input {
 		border: none;
 	}
 
-	.task {
+	.task,
+	.ProseMirror tr {
 		break-inside: avoid;
 	}
 

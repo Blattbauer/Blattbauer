@@ -21,6 +21,10 @@ describe("editor schema", () => {
 			":::block{border=line background=yellow}\n## Remember\n\nA fraction has two parts.\n:::\n\n::::columns\n:::task{points=1 border=dashed}\nSimplify $\\frac{6}{8}$.\n:::\n\nInfo next to it.\n::::\n",
 		],
 		[
+			"tables, also inside tasks and with formulas and gaps",
+			"| Fraction | Decimal |\n| --- | --- |\n| $\\frac{1}{2}$ | **0.5** |\n\n:::task{points=2}\nComplete the table.\n\n| x | 2x |\n| --- | --- |\n| 3 | [[6]] |\n:::\n",
+		],
+		[
 			"text styles around gaps and formulas",
 			"A :u[line], :mark[marker], :color[red **bold** [[gap]]]{c=red}, :large[big $x$] and :color[:small[tiny]]{c=blue}.\n",
 		],

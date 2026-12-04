@@ -45,7 +45,7 @@ describe("worksheet markdown", () => {
 	});
 
 	it("keeps content it does not understand unchanged", () => {
-		const source = "Intro with a [link](https://example.org) and `code`.\n\n> A quote\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
+		const source = "Intro with a [link](https://example.org) and `code`.\n\n> A quote\n\n| Left aligned |\n|:---|\n| 1 |\n";
 
 		expect(roundTrip(source)).toBe(source);
 	});
@@ -159,6 +159,41 @@ Plain task.
 	it.each(["::lines{rows=0}", "::lines{rows=41}", "::lines{rows=2.5}", "::grid{rows=2 color=red}", "::lines[label]{rows=2}"])("keeps %j as it is", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 		expect(roundTrip(source + "\n")).toBe(source + "\n");
+	});
+
+	it("reads and writes tables with a header row, also inside tasks", () => {
+		const source = "| Fraction | Decimal |\n| --- | --- |\n| $\\frac{1}{2}$ | **0.5** |\n\n:::task{points=2}\nComplete the table.\n\n| x | 2x |\n| --- | --- |\n| 3 | [[6]] |\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [table, task] = parseWorksheet(source).content.content!;
+		expect(table.content!.map(row => row.content!.map(cell => cell.type))).toEqual([["tableHeader", "tableHeader"], ["tableCell", "tableCell"]]);
+		expect(table.content![1].content![1].content).toEqual([{ type: "paragraph", content: [{ type: "text", text: "0.5", marks: [{ type: "bold" }] }] }]);
+		expect(task.content![1].type).toBe("table");
+	});
+
+	it("writes tables in one style and fills short rows with empty cells", () => {
+		expect(roundTrip("|a|b|\n|-|-|\n|1|\n")).toBe("| a | b |\n| --- | --- |\n| 1 |  |\n");
+	});
+
+	it("keeps escaped pipes in code of a cell without escaping them twice", () => {
+		const source = "| `a\\|b` |\n| --- |\n";
+
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("escapes pipes in cells, also inside formulas", () => {
+		const cell = (type: string, content: object[]) => ({ type, content: [{ type: "paragraph", content }] });
+		const table = {
+			type: "table",
+			content: [
+				{ type: "tableRow", content: [cell("tableHeader", [{ type: "text", text: "a|b" }])] },
+				{ type: "tableRow", content: [cell("tableCell", [{ type: "math", attrs: { latex: "|x|" } }])] },
+			],
+		};
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [table] } });
+
+		expect(markdown).toBe("| a\\|b |\n| --- |\n| $\\|x\\|$ |\n");
+		expect(parseWorksheet(markdown).content.content).toEqual([table]);
 	});
 
 	it("starts an empty file with an empty paragraph", () => {

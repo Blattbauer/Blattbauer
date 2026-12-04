@@ -5,6 +5,7 @@ import { extensions, formulaOptions, gapOptions } from "./editor/extensions";
 import { type Block, deleteBlock, duplicateBlock, isStyleable, setBlockStyle, showBlockTools, styleOf } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { editValue } from "./editor/popover";
+import { showTableTools } from "./editor/table";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
@@ -355,6 +356,10 @@ const blockTemplates: Record<string, JSONContent> = {
 	choice: { type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
+	table: {
+		type: "table",
+		content: ["tableHeader", "tableCell", "tableCell"].map(cell => ({ type: "tableRow", content: Array.from({ length: 3 }, () => ({ type: cell, content: [{ type: "paragraph" }] })) })),
+	},
 };
 
 const commands: Record<string, () => void> = {
@@ -376,6 +381,12 @@ const commands: Record<string, () => void> = {
 	},
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	grid: () => insertInTaskOrAfter(blockTemplates.grid),
+	table: () => {
+		insertInTaskOrAfter(blockTemplates.table);
+		const { $from } = editor.state.selection;
+		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "table")!;
+		editor.commands.setTextSelection($from.start(depth) + 3);
+	},
 	gap: async () => {
 		const { from, to } = editor.state.selection;
 		const answer = from === to ? await editValue(editor, caret(from), { ...gapOptions, value: "" }) : editor.state.doc.textBetween(from, to);
@@ -463,6 +474,7 @@ for (const id of ["block-style", "block-duplicate", "block-delete"]) {
 }
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
+showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));
 
 onDetailChange(key => {
 	if (key === "folder") {

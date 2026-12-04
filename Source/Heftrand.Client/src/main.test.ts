@@ -2,6 +2,7 @@
 import "fake-indexeddb/auto";
 import type { Editor } from "@tiptap/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { serializeWorksheet } from "./format/markdown";
 import { GitServer, token } from "./test/git-server";
 import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
 
@@ -308,5 +309,25 @@ describe("blocks menu", () => {
 		const [task, , grid] = editor.getJSON().content!;
 		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "lines", "paragraph"]);
 		expect(grid).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
+	});
+
+	it("adds a table and changes its rows and columns where the cursor is", () => {
+		const tools = element("table-tools");
+		editor.commands.setContent("<p>Before.</p>");
+		expect(tools.hidden).toBe(true);
+
+		click("[data-command=table]");
+		expect(tools.hidden).toBe(false);
+		editor.commands.insertContent("x");
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		click("[data-table=addRowAfter]");
+		click("[data-table=addColumnAfter]");
+
+		expect(markdown()).toBe("Before.\n\n| x |  |  |  |\n| --- | --- | --- | --- |\n|  |  |  |  |\n|  |  |  |  |\n|  |  |  |  |\n");
+		click("[data-table=deleteRow]");
+		click("[data-table=deleteColumn]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		editor.commands.setTextSelection(3);
+		expect(tools.hidden).toBe(true);
 	});
 });

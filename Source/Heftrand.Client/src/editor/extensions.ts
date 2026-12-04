@@ -1,5 +1,6 @@
 import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { maxRows } from "../format/markdown";
@@ -25,7 +26,7 @@ const styleAttributes = () => Object.fromEntries(["border", "background"].map(ke
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|lines)+",
+	content: "(paragraph|choice|lines|table)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, ...styleAttributes() };
@@ -372,6 +373,10 @@ export const extensions = [
 	Columns,
 	ColumnsCleanup,
 	Lines,
+	Table.configure({ resizable: false }),
+	TableRow,
+	TableHeader.extend({ content: "paragraph" }),
+	TableCell.extend({ content: "paragraph" }),
 	Choice,
 	ChoiceItem,
 	MathInline,
