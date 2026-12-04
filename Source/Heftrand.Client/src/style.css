@@ -1315,6 +1315,21 @@ body.dragging {
 	height: auto;
 }
 
+.page-break {
+	margin: 1.5rem 0;
+	border-top: 1px dashed var(--muted);
+	text-align: center;
+	line-height: 0;
+}
+
+.page-break::after {
+	content: attr(data-label);
+	padding: 0 0.5rem;
+	background: white;
+	color: var(--muted);
+	font-size: 0.8rem;
+}
+
 .ProseMirror table {
 	width: 100%;
 	margin: 0.5rem 0 1rem;
@@ -1572,6 +1587,16 @@ dialog input {
 	.task,
 	.ProseMirror tr {
 		break-inside: avoid;
+	}
+
+	.page-break {
+		margin: 0;
+		border: none;
+		break-after: page;
+	}
+
+	.page-break::after {
+		content: none;
 	}
 
 	[data-mode="worksheet"] .gap {

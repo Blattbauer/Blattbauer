@@ -326,6 +326,18 @@ describe("blocks menu", () => {
 		expect(grid).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
 	});
 
+	it("adds a page break after the block the cursor is in, also from inside a task", () => {
+		editor.commands.setContent([
+			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Check." }] }] },
+			{ type: "paragraph", content: [{ type: "text", text: "Next page." }] },
+		]);
+		editor.commands.setTextSelection(3);
+		click("[data-command=pagebreak]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nCheck.\n:::\n\n::pagebreak\n\nNext page.\n");
+		expect(document.querySelector(".page-break")!.getAttribute("data-label")).toBe("Page break");
+	});
+
 	it("asks for the link of a QR code and adds it after the current block", async () => {
 		editor.commands.setContent("<p>Before.</p>");
 		click("[data-command=qr]");

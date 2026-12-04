@@ -367,6 +367,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
+	pagebreak: { type: "pageBreak" },
 	table: {
 		type: "table",
 		content: ["tableHeader", "tableCell", "tableCell"].map(cell => ({ type: "tableRow", content: Array.from({ length: 3 }, () => ({ type: cell, content: [{ type: "paragraph" }] })) })),
@@ -399,6 +400,7 @@ const commands: Record<string, () => void> = {
 	},
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	grid: () => insertInTaskOrAfter(blockTemplates.grid),
+	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
 	qr: async () => {
 		const url = await editValue(editor, caret(editor.state.selection.from), { ...qrOptions, value: "" });
 		if (url) {

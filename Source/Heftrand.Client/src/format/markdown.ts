@@ -143,6 +143,9 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (node.name === "qr" && onlyUrl && node.attributes?.url) {
 				return { type: "qr", attrs: { url: node.attributes.url } };
 			}
+			if (node.name === "pagebreak" && context === "top" && !Object.keys(node.attributes ?? {}).length && !node.children?.length) {
+				return { type: "pageBreak" };
+			}
 			break;
 		}
 		case "table":
@@ -392,6 +395,8 @@ function serializeBlock(node: JSONContent): string {
 			return container("timeline", [node.attrs?.color && node.attrs.color !== "blue" ? `color=${node.attrs.color}` : ""], (node.content ?? []).map(serializeTimelineEntry).join("\n"));
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
+		case "pageBreak":
+			return "::pagebreak";
 		case "image": {
 			const { width = 100, height, align } = node.attrs ?? {};
 			const options = [height ? `height=${height}` : width < 100 ? `width=${width}` : "", align ? `align=${align}` : ""].filter(Boolean).join(" ");

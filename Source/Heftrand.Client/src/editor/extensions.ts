@@ -166,6 +166,19 @@ export const Lines = Node.create({
 	},
 });
 
+/** Starts a new printed page, so a section such as a check or a worksheet of its own begins at the top of a page. */
+export const PageBreak = Node.create({
+	name: "pageBreak",
+	group: "block",
+	atom: true,
+	parseHTML() {
+		return [{ tag: "div.page-break" }];
+	},
+	renderHTML() {
+		return ["div", { class: "page-break", "data-label": t("Page break") }];
+	},
+});
+
 /** CSS fixes 1 in at 96 px, so a dragged distance converts to the cm that get printed. */
 const pixelsPerCm = 96 / 2.54;
 
@@ -790,6 +803,7 @@ export const extensions = [
 	Columns,
 	ColumnsCleanup,
 	Lines,
+	PageBreak,
 	Table.configure({ resizable: false }),
 	TableRow,
 	TableHeader.extend({ content: "paragraph" }),

@@ -80,6 +80,14 @@ describe("worksheet markdown", () => {
 		expect(marksOf("italic")).toEqual(["italic"]);
 	});
 
+	it("reads and writes page breaks between blocks and keeps other ones as they are", () => {
+		const source = "Page one.\n\n::pagebreak\n\nPage two.\n\n::pagebreak{after=2}\n\n:::columns\n::pagebreak\n\nRight\n:::\n";
+
+		expect(parseWorksheet(source).content.content!.map(block => block.type)).toEqual(["paragraph", "pageBreak", "paragraph", "raw", "columns"]);
+		expect(parseWorksheet(source).content.content![4].content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes a task without points without attributes", () => {
 		expect(roundTrip(":::task\nDo it.\n:::\n")).toBe(":::task\nDo it.\n:::\n");
 	});

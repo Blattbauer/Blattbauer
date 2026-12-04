@@ -69,6 +69,7 @@ const german: Record<string, string> = {
 	"Table": "Tabelle",
 	"QR code": "QR-Code",
 	"Image": "Bild",
+	"Page break": "Seitenumbruch",
 	"Border": "Rahmen",
 	"None": "Ohne",
 	"Line": "Linie",

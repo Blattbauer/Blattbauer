@@ -29,6 +29,10 @@ describe("editor schema", () => {
 			"| Fraction | Decimal |\n| --- | --- |\n| $\\frac{1}{2}$ | **0.5** |\n\n:::task{points=2}\nComplete the table.\n\n| x | 2x |\n| --- | --- |\n| 3 | [[6]] |\n:::\n",
 		],
 		[
+			"page breaks",
+			"Page one.\n\n::pagebreak\n\nPage two.\n",
+		],
+		[
 			"text styles around gaps and formulas",
 			"A :u[line], :mark[marker], :color[red **bold** [[gap]]]{c=red}, :large[big $x$] and :color[:small[tiny]]{c=blue}.\n",
 		],
