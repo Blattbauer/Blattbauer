@@ -630,6 +630,7 @@ button.primary:hover {
 }
 
 .sheet {
+	position: relative;
 	width: 210mm;
 	min-height: 297mm;
 	margin: 0 auto;
@@ -813,36 +814,128 @@ button.primary:hover {
 	top: 0.65rem;
 }
 
+.box,
+.task,
+.border-sample {
+	border: var(--block-border, none);
+	background: var(--block-background, none);
+}
+
 [data-border="line"] {
-	border: 1px solid var(--ink);
+	--block-border: 1px solid var(--ink);
 }
 
 [data-border="dashed"] {
-	border: 1px dashed var(--ink);
+	--block-border: 1px dashed var(--ink);
 }
 
 [data-border="bold"] {
-	border: 2px solid var(--ink);
+	--block-border: 2px solid var(--ink);
 }
 
 [data-background="gray"] {
-	background: #f1efe8;
+	--block-background: #f1efe8;
 }
 
 [data-background="yellow"] {
-	background: #faeeda;
+	--block-background: #faeeda;
 }
 
 [data-background="blue"] {
-	background: #e6f1fb;
+	--block-background: #e6f1fb;
 }
 
 [data-background="green"] {
-	background: #eaf3de;
+	--block-background: #eaf3de;
 }
 
 [data-background="pink"] {
-	background: #fbeaf0;
+	--block-background: #fbeaf0;
+}
+
+.ProseMirror-selectednode:is(.box, .task, .columns > *, .ProseMirror > *) {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+.block-handle {
+	position: absolute;
+	padding: 0.2rem 0;
+	border-color: transparent;
+	background: transparent;
+	color: var(--muted);
+	cursor: grab;
+}
+
+.block-handle:hover {
+	background: var(--hover);
+	color: var(--ink);
+}
+
+.block-tools {
+	position: absolute;
+	display: flex;
+	gap: 0.1rem;
+	padding: 2px;
+	background: white;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+
+.block-handle[hidden],
+.block-tools[hidden],
+.block-tools button[hidden] {
+	display: none;
+}
+
+.style-menu {
+	width: auto;
+	padding: 0.5rem;
+}
+
+.style-menu h3 {
+	margin: 0.25rem 0.25rem 0.4rem;
+	font-size: 0.75rem;
+	font-weight: 500;
+	color: var(--muted);
+}
+
+.style-menu h3 + .style-options {
+	margin-bottom: 0.5rem;
+}
+
+.style-options {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.style-options button {
+	border-color: transparent;
+	background: transparent;
+}
+
+.style-options button:hover {
+	background: var(--hover);
+}
+
+.style-options button[aria-pressed="true"] {
+	background: #dfe5ec;
+}
+
+.border-sample {
+	width: 0.9rem;
+	height: 0.9rem;
+	border-radius: 2px;
+}
+
+.style-menu .swatch {
+	width: 1.3rem;
+	height: 1.3rem;
+	border-radius: 4px;
+	border: 1px solid var(--line);
+	background: var(--block-background, white);
 }
 
 .columns {
@@ -1047,8 +1140,14 @@ dialog input {
 
 	.toolbar,
 	.palette,
-	.details {
+	.details,
+	.block-handle,
+	.block-tools {
 		display: none;
+	}
+
+	.ProseMirror-selectednode {
+		outline: none;
 	}
 
 	.layout {

@@ -1,0 +1,154 @@
+import { Extension, type Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { NodeSelection, Plugin } from "@tiptap/pm/state";
+
+export interface Block {
+	pos: number;
+	node: PmNode;
+	dom: HTMLElement;
+}
+
+export interface BlockStyle {
+	border: string | null;
+	background: string | null;
+}
+
+const styledTypes = ["task", "box"];
+const wrappableTypes = ["paragraph", "heading"];
+
+/** Finds the block that contains a DOM node: a top-level block, or a block inside columns. */
+export function blockAt(editor: Editor, target: Node): Block | undefined {
+	let found: Block | undefined;
+	const visit = (parent: PmNode, start: number) => parent.forEach((node, offset) => {
+		const pos = start + offset;
+		const dom = editor.view.nodeDOM(pos);
+		if (found || !(dom instanceof HTMLElement) || !dom.contains(target)) {
+			return;
+		}
+		if (node.type.name === "columns") {
+			visit(node, pos + 1);
+		}
+		found ??= { pos, node, dom };
+	});
+	visit(editor.state.doc, 0);
+	return found;
+}
+
+export function selectedBlock(editor: Editor): Block | undefined {
+	const selection = editor.state.selection;
+	if (!(selection instanceof NodeSelection)) {
+		return undefined;
+	}
+	const { depth, parent } = selection.$from;
+	const dom = editor.view.nodeDOM(selection.from);
+	if ((depth === 0 || parent.type.name === "columns") && dom instanceof HTMLElement) {
+		return { pos: selection.from, node: selection.node, dom };
+	}
+	return undefined;
+}
+
+export function isStyleable(block: Block): boolean {
+	return [...styledTypes, ...wrappableTypes].includes(block.node.type.name);
+}
+
+export function styleOf(block: Block): BlockStyle {
+	const styled = styledTypes.includes(block.node.type.name);
+	return { border: styled ? block.node.attrs.border : null, background: styled ? block.node.attrs.background : null };
+}
+
+/** Headings and paragraphs get a border or background by being wrapped in a styled box, which is removed again once it has no style left. */
+export function setBlockStyle(editor: Editor, block: Block, style: BlockStyle) {
+	const { state } = editor;
+	const tr = state.tr;
+	const { node, pos } = block;
+	const plain = !style.border && !style.background;
+	if (node.type.name === "box" && plain) {
+		tr.replaceWith(pos, pos + node.nodeSize, node.content);
+		tr.setSelection(NodeSelection.create(tr.doc, pos));
+	} else if (styledTypes.includes(node.type.name)) {
+		tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...style });
+		tr.setSelection(NodeSelection.create(tr.doc, pos));
+	} else if (wrappableTypes.includes(node.type.name) && !plain) {
+		tr.replaceWith(pos, pos + node.nodeSize, state.schema.nodes.box.create(style, node));
+		tr.setSelection(NodeSelection.create(tr.doc, pos));
+	}
+	editor.view.dispatch(tr);
+}
+
+export function duplicateBlock(editor: Editor, block: Block) {
+	const after = block.pos + block.node.nodeSize;
+	const tr = editor.state.tr.insert(after, block.node);
+	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, after)));
+}
+
+export function deleteBlock(editor: Editor, block: Block) {
+	editor.chain().setNodeSelection(block.pos).deleteSelection().focus().run();
+}
+
+/** Columns with a single block left, for example after deleting the other one, turn back into that block. */
+export const ColumnsCleanup = Extension.create({
+	name: "columnsCleanup",
+	addProseMirrorPlugins() {
+		return [new Plugin({
+			appendTransaction: (transactions, _, state) => {
+				if (!transactions.some(transaction => transaction.docChanged)) {
+					return null;
+				}
+				const single: { pos: number; node: PmNode }[] = [];
+				state.doc.forEach((node, pos) => {
+					if (node.type.name === "columns" && node.childCount < 2) {
+						single.push({ pos, node });
+					}
+				});
+				if (single.length === 0) {
+					return null;
+				}
+				const tr = state.tr;
+				for (const { pos, node } of single.reverse()) {
+					tr.replaceWith(pos, pos + node.nodeSize, node.content);
+				}
+				return tr;
+			},
+		})];
+	},
+});
+
+/**
+ * Shows a handle next to the block under the mouse, which selects the block, and a toolbar above
+ * the selected block. Both sit in the sheet, so they scroll with it.
+ */
+export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLElement, tools: HTMLElement, onSelect: (block: Block | undefined) => void) {
+	let hovered: Block | undefined;
+	const place = (element: HTMLElement, rect: DOMRect, left: number, top: number) => {
+		const sheetRect = sheet.getBoundingClientRect();
+		element.style.left = `${rect.left - sheetRect.left + left}px`;
+		element.style.top = `${rect.top - sheetRect.top + top}px`;
+	};
+	editor.view.dom.addEventListener("mousemove", event => {
+		const block = blockAt(editor, event.target as Node);
+		if (!block) {
+			return;
+		}
+		hovered = block;
+		handle.hidden = false;
+		place(handle, block.dom.getBoundingClientRect(), -handle.offsetWidth - 6, 0);
+	});
+	sheet.addEventListener("mouseleave", () => handle.hidden = true);
+	handle.addEventListener("mousedown", event => event.preventDefault());
+	handle.addEventListener("click", () => {
+		if (hovered) {
+			editor.chain().setNodeSelection(hovered.pos).focus().run();
+		}
+	});
+	const update = () => {
+		const block = selectedBlock(editor);
+		tools.hidden = !block;
+		if (block) {
+			const rect = block.dom.getBoundingClientRect();
+			place(tools, rect, rect.width - tools.offsetWidth, -tools.offsetHeight - 6);
+		}
+		onSelect(block);
+	};
+	editor.on("transaction", update);
+	window.addEventListener("resize", update);
+}

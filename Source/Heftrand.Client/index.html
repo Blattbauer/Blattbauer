@@ -18,6 +18,10 @@
 		<symbol id="i-highlight" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
 		<symbol id="i-size" viewBox="0 0 24 24"><path d="M4 7V5h10v2M9 5v14M7 19h4M14 13v-1h6v1M17 12v7M16 19h2"/></symbol>
 		<symbol id="i-color" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
+		<symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+		<symbol id="i-brush" viewBox="0 0 24 24"><path d="M14.5 4.5 19.5 9.5 11 18l-5-5z"/><path d="M6 13c-2 0-3 1.5-3 3.5S2 20 2 20s3.5 0 5-1 2-2 2-3"/></symbol>
+		<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+		<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
 		<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
 		<symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.6 6.6L4 8M4 4v4h4M4 13a8 8 0 0 0 14.4 4.4L20 16M20 20v-4h-4"/></symbol>
 		<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
@@ -103,6 +107,24 @@
 			<button data-size="">Normal</button>
 			<button data-size="large"><span class="text-size" data-size="large">Large</span></button>
 		</div>
+		<div id="style-menu" class="menu style-menu" popover>
+			<h3>Border</h3>
+			<div class="style-options">
+				<button data-border="">None</button>
+				<button data-border="line"><span class="border-sample" data-border="line"></span>Line</button>
+				<button data-border="dashed"><span class="border-sample" data-border="dashed"></span>Dashed</button>
+				<button data-border="bold"><span class="border-sample" data-border="bold"></span>Bold</button>
+			</div>
+			<h3>Background</h3>
+			<div class="style-options">
+				<button data-background="" title="None"><span class="swatch"></span></button>
+				<button data-background="gray" title="Gray"><span class="swatch" data-background="gray"></span></button>
+				<button data-background="yellow" title="Yellow"><span class="swatch" data-background="yellow"></span></button>
+				<button data-background="blue" title="Blue"><span class="swatch" data-background="blue"></span></button>
+				<button data-background="green" title="Green"><span class="swatch" data-background="green"></span></button>
+				<button data-background="pink" title="Pink"><span class="swatch" data-background="pink"></span></button>
+			</div>
+		</div>
 		<div id="color-menu" class="menu format-menu" popover>
 			<button data-color="" title="Default"><span class="swatch"></span></button>
 			<button data-color="red" title="Red"><span class="swatch" data-color="red"></span></button>
@@ -118,6 +140,12 @@
 					<input id="subject" placeholder="Subject" autocomplete="off">
 				</header>
 				<div id="editor"></div>
+				<button id="block-handle" class="block-handle" title="Select this block" hidden><svg class="icon"><use href="#i-grip"/></svg></button>
+				<div id="block-tools" class="block-tools" hidden>
+					<button id="block-style" class="icon-button" popovertarget="style-menu" title="Border and background"><svg class="icon"><use href="#i-brush"/></svg></button>
+					<button id="block-duplicate" class="icon-button" title="Duplicate"><svg class="icon"><use href="#i-copy"/></svg></button>
+					<button id="block-delete" class="icon-button" title="Delete"><svg class="icon"><use href="#i-trash"/></svg></button>
+				</div>
 				<footer class="sheet-footer">You scored <span class="blank"></span> of <span id="total">0</span> points.</footer>
 			</article>
 		</main>

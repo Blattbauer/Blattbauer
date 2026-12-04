@@ -2,6 +2,7 @@ import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
+import { ColumnsCleanup } from "./blocks";
 import { editValue, type EditOptions } from "./popover";
 
 type GetPos = () => number | undefined;
@@ -326,6 +327,7 @@ export const extensions = [
 	Task,
 	Box,
 	Columns,
+	ColumnsCleanup,
 	Choice,
 	ChoiceItem,
 	MathInline,

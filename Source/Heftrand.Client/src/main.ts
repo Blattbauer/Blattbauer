@@ -2,6 +2,7 @@ import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { extensions, formulaOptions, gapOptions } from "./editor/extensions";
+import { type Block, deleteBlock, duplicateBlock, isStyleable, setBlockStyle, showBlockTools, styleOf } from "./editor/blocks";
 import { editValue } from "./editor/popover";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
@@ -406,6 +407,34 @@ function showTextStyle() {
 }
 editor.on("transaction", showTextStyle);
 showTextStyle();
+
+let selected: Block | undefined;
+const styleMenu = element("style-menu");
+function showBlockStyle() {
+	const style = selected ? styleOf(selected) : { border: null, background: null };
+	for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
+		const [key, value] = Object.entries(button.dataset)[0] as ["border" | "background", string];
+		button.setAttribute("aria-pressed", String((style[key] ?? "") === value));
+	}
+}
+showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"), element("block-tools"), block => {
+	selected = block;
+	element("block-style").hidden = !block || !isStyleable(block);
+	showBlockStyle();
+});
+for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
+	button.addEventListener("mousedown", event => event.preventDefault());
+	button.addEventListener("click", () => {
+		if (selected) {
+			setBlockStyle(editor, selected, { ...styleOf(selected), ...Object.fromEntries(Object.entries(button.dataset).map(([key, value]) => [key, value || null])) });
+		}
+	});
+}
+for (const id of ["block-style", "block-duplicate", "block-delete"]) {
+	element(id).addEventListener("mousedown", event => event.preventDefault());
+}
+element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
+element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
 
 onDetailChange(key => {
 	if (key === "folder") {
