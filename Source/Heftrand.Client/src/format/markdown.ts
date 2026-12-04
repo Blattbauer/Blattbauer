@@ -49,12 +49,13 @@ export const minImageWidth = 10;
 export const minImageHeight = 1;
 export const maxImageHeight = 25;
 
-const markOrder =["bold", "italic", "underline", "highlight", "textColor", "textSize"];
+const markOrder = ["link", "bold", "italic", "underline", "highlight", "textColor", "textSize"];
 const emphasisOrder = ["bold", "italic"];
 const emphasisSyntax: Record<string, string> = { bold: "**", italic: "*" };
 
 /** Inline styles that Markdown lacks, written as text directives from the outermost to the innermost. */
 const directives: { type: string; open: (mark: Mark) => string; close: (mark: Mark) => string }[] = [
+	{ type: "link", open: () => "[", close: mark => `](${linkDestination(String(mark.attrs?.href))})` },
 	{ type: "textColor", open: () => ":color[", close: mark => `]{c=${mark.attrs?.color}}` },
 	{ type: "textSize", open: mark => `:${mark.attrs?.size}[`, close: () => "]" },
 	{ type: "highlight", open: () => ":mark[", close: () => "]" },
@@ -304,6 +305,13 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONConten
 			case "emphasis":
 				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "italic" }]));
 				break;
+			case "link":
+				if (node.url && !node.title && node.children?.length) {
+					result.push(...parseInline(node.children, source, [...marks, { type: "link", attrs: { href: node.url } }]));
+				} else {
+					result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
+				}
+				break;
 			case "inlineMath":
 				result.push(withMarks({ type: "math", attrs: { latex: node.value ?? "" } }, marks));
 				break;
@@ -499,10 +507,24 @@ function serializeInline(nodes: JSONContent[], level = 0): string {
 			end++;
 		}
 		const inner = serializeInline(nodes.slice(start, end), level + 1);
-		result += mark ? directive.open(mark) + inner + directive.close(mark) : inner;
+		result += mark && directive.type === "link" && isAutolink(nodes.slice(start, end), String(mark.attrs?.href))
+			? `<${mark.attrs?.href}>`
+			: mark ? directive.open(mark) + inner + directive.close(mark) : inner;
 		start = end;
 	}
 	return result;
+}
+
+/** A link that shows its own address is written as `<address>`, as it is typed in Markdown, if the address can stand there. */
+function isAutolink(nodes: JSONContent[], href: string): boolean {
+	return /^[a-z][a-z\d+.-]{1,31}:[^\s<>]*$/i.test(href) &&
+		nodes.every(node => node.type === "text" && node.marks?.length === 1) &&
+		nodes.map(node => node.text).join("") === href;
+}
+
+/** Addresses with spaces, brackets or backslashes go in angle brackets, which they cannot end early. */
+function linkDestination(href: string): string {
+	return /[\s()<>\\]/.test(href) ? `<${href.replace(/[\s<>\\]/g, encodeURIComponent)}>` : href;
 }
 
 function serializeEmphasis(nodes: JSONContent[]): string {

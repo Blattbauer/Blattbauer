@@ -1,7 +1,7 @@
 import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
-import { extensions, formulaOptions, gapOptions, qrOptions } from "./editor/extensions";
+import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { imagePath, setImageSource } from "./editor/images";
@@ -440,8 +440,21 @@ const commands: Record<string, () => void> = {
 			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer } }).run();
 		}
 	},
-	math: async () => {
+	link: async () => {
+		if (editor.isActive("link")) {
+			editor.chain().focus().extendMarkRange("link").unsetLink().run();
+			return;
+		}
 		const { from, to } = editor.state.selection;
+		const href = await editValue(editor, caret(from), { ...linkOptions, value: "" });
+		if (href) {
+			const chain = editor.chain().focus();
+			(from === to
+				? chain.insertContentAt(from, { type: "text", text: href, marks: [{ type: "link", attrs: { href } }] })
+				: chain.setTextSelection({ from, to }).setLink({ href })).run();
+		}
+	},
+	math: async () => {		const { from, to } = editor.state.selection;
 		const latex = await editValue(editor, caret(from), { ...formulaOptions, value: "" });
 		if (latex) {
 			editor.chain().focus().insertContentAt({ from, to }, { type: "math", attrs: { latex } }).run();

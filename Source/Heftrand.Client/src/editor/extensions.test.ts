@@ -33,6 +33,10 @@ describe("editor schema", () => {
 			"Page one.\n\n::pagebreak\n\nPage two.\n",
 		],
 		[
+			"links, also around styled text and as addresses",
+			"See [Link 1: **Video**](https://example.org/v?a=1&b=2) or <https://example.org/more>.\n",
+		],
+		[
 			"text styles around gaps and formulas",
 			"A :u[line], :mark[marker], :color[red **bold** [[gap]]]{c=red}, :large[big $x$] and :color[:small[tiny]]{c=blue}.\n",
 		],

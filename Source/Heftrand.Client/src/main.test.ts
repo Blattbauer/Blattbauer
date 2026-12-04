@@ -305,6 +305,30 @@ describe("text format", () => {
 		click("[data-command=highlight]");
 		expect(editor.getJSON().content![0].content![1].marks).toEqual([{ type: "underline" }]);
 	});
+
+	it("links the selected text or adds the address as a link, and removes a link again", async () => {
+		editor.commands.setContent("<p>Watch the video.</p>");
+		editor.commands.setTextSelection({ from: 11, to: 16 });
+		click("[data-command=link]");
+		const input = [...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-1)!;
+		input.value = "https://example.org/video";
+		press(input, "Enter");
+		await until(() => editor.isActive("link"), "the link");
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		click("[data-command=link]");
+		const second = [...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-1)!;
+		second.value = "https://example.org/more";
+		press(second, "Enter");
+		await until(() => editor.getText().includes("more"), "the address");
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+
+		expect(markdown()).toBe("Watch the [video](https://example.org/video).<https://example.org/more>\n");
+		expect(document.querySelector(".ProseMirror a")!.getAttribute("href")).toBe("https://example.org/video");
+		editor.commands.setTextSelection(13);
+		expect(pressed("[data-command=link]")).toBe("true");
+		click("[data-command=link]");
+		expect(markdown()).toBe("Watch the video.<https://example.org/more>\n");
+	});
 });
 
 describe("blocks menu", () => {

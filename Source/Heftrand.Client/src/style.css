@@ -1419,6 +1419,11 @@ body.dragging {
 	background: #dbe8f8;
 }
 
+.ProseMirror a {
+	color: var(--accent);
+	print-color-adjust: exact;
+}
+
 .ProseMirror mark {
 	background: #fff1a8;
 	color: inherit;

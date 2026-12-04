@@ -88,6 +88,35 @@ describe("worksheet markdown", () => {
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it.each([
+		"See the [video **on forces**](https://example.org/watch?v=1&t=2) first.",
+		"Open <https://example.org/a_b?x=1&y=2> or <mailto:class@example.org>.",
+		"A [link with spaces](https://example.org/a%20b) and [brackets](<https://example.org/a_(b)>).",
+		"Kept as it is: [titled](https://example.org \"Title\").",
+	])("keeps the links of %j unchanged", text => {
+		expect(roundTrip(`${text}\n`)).toBe(`${text}\n`);
+	});
+
+	it("reads links as a link mark around their text", () => {
+		const [paragraph] = parseWorksheet("[Link 1: **Video**](https://example.org/v)\n").content.content!;
+
+		expect(paragraph.content).toEqual([
+			{ type: "text", text: "Link 1: ", marks: [{ type: "link", attrs: { href: "https://example.org/v" } }] },
+			{ type: "text", text: "Video", marks: [{ type: "link", attrs: { href: "https://example.org/v" } }, { type: "bold" }] },
+		]);
+	});
+
+	it.each([
+		["https://example.org/a b", "[x](<https://example.org/a%20b>)"],
+		["https://example.org/a)b", "[x](<https://example.org/a)b>)"],
+		["https://example.org/a\\b", "[x](<https://example.org/a%5Cb>)"],
+	])("writes the address %j so that it reads back", (href, markdown) => {
+		const link = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href } }] }] }] };
+
+		expect(serializeWorksheet({ meta: {}, content: link })).toBe(`${markdown}\n`);
+		expect(parseWorksheet(markdown).content.content![0].content![0].marks![0].attrs!.href).toBe(href.replace(" ", "%20").replace("\\", "%5C"));
+	});
+
 	it("writes a task without points without attributes", () => {
 		expect(roundTrip(":::task\nDo it.\n:::\n")).toBe(":::task\nDo it.\n:::\n");
 	});

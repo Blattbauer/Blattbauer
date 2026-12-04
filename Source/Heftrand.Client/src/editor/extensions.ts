@@ -763,6 +763,12 @@ export const formulaOptions = {
 	preview: renderLatex,
 };
 
+export const linkOptions = {
+	label: t("Address of the link"),
+	placeholder: "https://",
+	hint: t("The link can be clicked in the PDF."),
+};
+
 export const gapOptions = {
 	label: t("Answer for the gap"),
 	hint: t("Students see a blank line. The answer appears on the solution sheet."),
@@ -848,7 +854,7 @@ export const extensions = [
 		codeBlock: false,
 		hardBreak: false,
 		horizontalRule: false,
-		link: false,
+		link: { openOnClick: false, defaultProtocol: "https" },
 		listItem: false,
 		listKeymap: false,
 		orderedList: false,
