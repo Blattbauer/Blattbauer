@@ -2,7 +2,7 @@ import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { extensions, formulaOptions, gapOptions, qrOptions } from "./editor/extensions";
-import { type Block, type BlockStyle, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
+import { type Block, type BlockStyle, alignBlock, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { imagePath, setImageSource } from "./editor/images";
 import { editValue } from "./editor/popover";
@@ -462,6 +462,22 @@ function showTextStyle() {
 			button.setAttribute("aria-pressed", String(button.dataset[attribute] === value));
 		}
 	}
+	const block = blockAtCursor(editor);
+	const align = block && isStyleable(block) ? styleOf(block).align ?? "left" : undefined;
+	for (const button of alignButtons) {
+		button.disabled = !align;
+		button.setAttribute("aria-pressed", String(button.dataset.textAlign === align));
+	}
+}
+const alignButtons = document.querySelectorAll<HTMLButtonElement>("[data-text-align]");
+for (const button of alignButtons) {
+	button.addEventListener("mousedown", event => event.preventDefault());
+	button.addEventListener("click", () => {
+		const block = blockAtCursor(editor);
+		if (block && isStyleable(block)) {
+			alignBlock(editor, block, button.dataset.textAlign as "left" | "center" | "right");
+		}
+	});
 }
 editor.on("transaction", showTextStyle);
 showTextStyle();

@@ -383,6 +383,16 @@ describe("blocks menu", () => {
 		expect(document.querySelector("#style-menu [data-pattern='']")!.getAttribute("aria-pressed")).toBe("false");
 	});
 
+	it("centers the text the cursor is in and shows its alignment", () => {
+		editor.commands.setContent("<p>Title page</p>");
+		editor.commands.setTextSelection(3);
+		click("[data-text-align=center]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::block{align=center}\nTitle page\n:::\n");
+		expect(document.querySelector("[data-text-align=center]")!.getAttribute("aria-pressed")).toBe("true");
+		expect(document.querySelector("[data-text-align=left]")!.getAttribute("aria-pressed")).toBe("false");
+	});
+
 	it("adds a table and changes its rows and columns where the cursor is", () => {
 		const tools = element("table-tools");
 		editor.commands.setContent("<p>Before.</p>");

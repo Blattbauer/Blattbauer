@@ -1,6 +1,6 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, Plugin } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { type BlockStyle, styleKeys } from "../format/markdown";
 import { enableDrag } from "./drag";
 
@@ -11,7 +11,6 @@ export interface Block {
 	node: PmNode;
 	dom: HTMLElement;
 }
-
 
 const styledTypes = ["task", "box"];
 const wrappableTypes = ["paragraph", "heading"];
@@ -61,23 +60,49 @@ export function styleOf(block: Block): BlockStyle {
 	return Object.fromEntries(styleKeys.map(key => [key, styled ? block.node.attrs[key] : null])) as BlockStyle;
 }
 
-/** Headings and paragraphs get a style by being wrapped in a styled box, which is removed again once it has no style left. */
+/**
+ * Headings and paragraphs get a style by being wrapped in a styled box, which is removed again once it has no style left.
+ * A selected block stays selected, and a text cursor stays on its text, which moves by the box's opening.
+ */
 export function setBlockStyle(editor: Editor, block: Block, style: BlockStyle) {
 	const { state } = editor;
 	const tr = state.tr;
 	const { node, pos } = block;
 	const plain = styleKeys.every(key => !style[key]);
+	let shift = 0;
 	if (node.type.name === "box" && plain) {
 		tr.replaceWith(pos, pos + node.nodeSize, node.content);
-		tr.setSelection(NodeSelection.create(tr.doc, pos));
+		shift = -1;
 	} else if (styledTypes.includes(node.type.name)) {
 		tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...style });
-		tr.setSelection(NodeSelection.create(tr.doc, pos));
 	} else if (wrappableTypes.includes(node.type.name) && !plain) {
 		tr.replaceWith(pos, pos + node.nodeSize, state.schema.nodes.box.create(style, node));
-		tr.setSelection(NodeSelection.create(tr.doc, pos));
+		shift = 1;
+	} else {
+		return;
 	}
+	const { selection } = state;
+	tr.setSelection(selection instanceof NodeSelection
+		? NodeSelection.create(tr.doc, pos)
+		: TextSelection.create(tr.doc, selection.from + shift, selection.to + shift));
 	editor.view.dispatch(tr);
+}
+
+/** The block the text cursor is in: a top-level block, or a block inside columns. */
+export function blockAtCursor(editor: Editor): Block | undefined {
+	const { $from } = editor.state.selection;
+	const depth = $from.depth >= 2 && $from.node(1).type.name === "columns" ? 2 : 1;
+	if ($from.depth < depth) {
+		return selectedBlock(editor);
+	}
+	const pos = $from.before(depth);
+	const dom = editor.view.nodeDOM(pos);
+	return dom instanceof HTMLElement ? { pos, node: $from.node(depth), dom } : undefined;
+}
+
+/** Left is the default, so it is stored as no alignment. */
+export function alignBlock(editor: Editor, block: Block, align: "left" | "center" | "right") {
+	setBlockStyle(editor, block, { ...styleOf(block), align: align === "left" ? null : align });
 }
 
 export const hasPoints = (block: Block) => block.node.type.name === "task" && Number(block.node.attrs.points) > 0;

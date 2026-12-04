@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { blockAt, deleteBlock, duplicateBlock, hasPoints, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, type Block } from "./blocks";
+import { alignBlock, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, type Block } from "./blocks";
 import { extensions } from "./extensions";
 
 let editor: Editor;
@@ -24,30 +24,58 @@ describe("block tools", () => {
 	it("wraps text in a styled block and unwraps it once the style is gone", () => {
 		load("Remember this.\n");
 
-		setBlockStyle(editor, selectFirst(), { border: "line", background: null, pattern: null });
+		setBlockStyle(editor, selectFirst(), { border: "line", background: null, pattern: null, align: null });
 		expect(markdown()).toBe(":::block{border=line}\nRemember this.\n:::\n");
 
 		const box = selectFirst();
-		expect(styleOf(box)).toEqual({ border: "line", background: null, pattern: null });
-		setBlockStyle(editor, box, { border: null, background: null, pattern: null });
+		expect(styleOf(box)).toEqual({ border: "line", background: null, pattern: null, align: null });
+		setBlockStyle(editor, box, { border: null, background: null, pattern: null, align: null });
 		expect(markdown()).toBe("Remember this.\n");
 	});
 
 	it("puts a pattern on text and keeps the box while it has a pattern", () => {
 		load("Remember this.\n");
 
-		setBlockStyle(editor, selectFirst(), { border: null, background: null, pattern: "dots" });
+		setBlockStyle(editor, selectFirst(), { border: null, background: null, pattern: "dots", align: null });
 		expect(markdown()).toBe(":::block{pattern=dots}\nRemember this.\n:::\n");
 		expect(editor.view.dom.querySelector<HTMLElement>(".box")!.dataset.pattern).toBe("dots");
 
-		setBlockStyle(editor, selectFirst(), { border: null, background: null, pattern: null });
+		setBlockStyle(editor, selectFirst(), { border: null, background: null, pattern: null, align: null });
 		expect(markdown()).toBe("Remember this.\n");
+	});
+
+	it("aligns the text the cursor is in and keeps the cursor on it", () => {
+		load("Before.\n\n:::columns\nLeft\n\nRight\n:::\n");
+		editor.commands.setTextSelection(4);
+
+		alignBlock(editor, blockAtCursor(editor)!, "center");
+		expect(markdown()).toBe(":::block{align=center}\nBefore.\n:::\n\n:::columns\nLeft\n\nRight\n:::\n");
+		expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.from + 4)).toBe("ore.");
+		expect(styleOf(blockAtCursor(editor)!).align).toBe("center");
+
+		alignBlock(editor, blockAtCursor(editor)!, "left");
+		expect(markdown()).toBe("Before.\n\n:::columns\nLeft\n\nRight\n:::\n");
+		expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.from + 4)).toBe("ore.");
+
+		editor.commands.setTextSelection(18);
+		alignBlock(editor, blockAtCursor(editor)!, "right");
+		expect(markdown()).toBe("Before.\n\n::::columns\nLeft\n\n:::block{align=right}\nRight\n:::\n::::\n");
+	});
+
+	it("aligns a whole task and keeps its other style", () => {
+		load(":::task{background=blue}\nDo it.\n:::\n");
+		editor.commands.setTextSelection(3);
+
+		alignBlock(editor, blockAtCursor(editor)!, "right");
+
+		expect(markdown()).toBe(":::task{background=blue align=right}\nDo it.\n:::\n");
+		expect(editor.view.dom.querySelector<HTMLElement>(".task")!.dataset.align).toBe("right");
 	});
 
 	it("styles a task in place and keeps it selected", () => {
 		load(":::task{points=2}\nDo it.\n:::\n");
 
-		setBlockStyle(editor, selectFirst(), { border: "dashed", background: "yellow", pattern: null });
+		setBlockStyle(editor, selectFirst(), { border: "dashed", background: "yellow", pattern: null, align: null });
 
 		expect(markdown()).toBe(":::task{points=2 border=dashed background=yellow}\nDo it.\n:::\n");
 		expect(selectedBlock(editor)?.node.type.name).toBe("task");

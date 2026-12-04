@@ -72,13 +72,14 @@ A container uses one colon more than the containers inside it, so a task inside 
 
 ### Block style
 
-Tasks and styled text take the optional attributes `border`, `background` and `pattern`, for example `:::task{points=2 border=dashed background=blue pattern=stripes}`.
+Tasks and styled text take the optional attributes `border`, `background`, `pattern` and `align`, for example `:::task{points=2 border=dashed background=blue pattern=stripes}`. Centered or right-aligned text is a block with only an alignment, `:::block{align=center}`.
 
 | Attribute | Values |
 |---|---|
 | `border` | `line`, `dashed`, `bold` |
 | `background` | `gray`, `yellow`, `blue`, `green`, `pink` |
 | `pattern` | `stripes`, `dots`, `grid`, drawn over the background |
+| `align` | `center`, `right`; text is left-aligned otherwise |
 
 Backgrounds and patterns are printed even when the browser leaves out background graphics.
 

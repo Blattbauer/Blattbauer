@@ -197,7 +197,7 @@ function imageOf(paragraph: MdNode): JSONContent | undefined {
 }
 
 /** The attributes that style tasks and boxes. */
-export const styleKeys = ["border", "background", "pattern"] as const;
+export const styleKeys = ["border", "background", "pattern", "align"] as const;
 
 export type BlockStyle = Record<typeof styleKeys[number], string | null>;
 
