@@ -33,7 +33,10 @@ type Context = "top" | "task" | "column";
 
 const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkMath).use(remarkDirective);
 
-const markOrder = ["bold", "italic", "underline", "highlight", "textColor", "textSize"];
+/** More rows than fit on a page are no writing space a worksheet needs, so such a block is kept as it is. */
+export const maxRows = 40;
+
+const markOrder =["bold", "italic", "underline", "highlight", "textColor", "textSize"];
 const emphasisOrder = ["bold", "italic"];
 const emphasisSyntax: Record<string, string> = { bold: "**", italic: "*" };
 
@@ -106,6 +109,14 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 				return { type: "columns", content: node.children!.map(child => parseBlock(child, source, "column")) };
 			}
 			break;
+		case "leafDirective": {
+			const rows = Number(node.attributes?.rows ?? 3);
+			const onlyRows = Object.keys(node.attributes ?? {}).every(key => key === "rows") && !node.children?.length;
+			if ((node.name === "lines" || node.name === "grid") && onlyRows && Number.isInteger(rows) && rows >= 1 && rows <= maxRows) {
+				return { type: "lines", attrs: { kind: node.name, rows } };
+			}
+			break;
+		}
 		case "list":
 			if (context === "task" && isChoiceList(node)) {
 				return {
@@ -246,6 +257,8 @@ function serializeBlock(node: JSONContent): string {
 			return (node.content ?? [])
 				.map(item => `- [${item.attrs?.correct ? "x" : " "}] ${serializeInline(item.content ?? [])}`)
 				.join("\n");
+		case "lines":
+			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
 		case "raw":
 			return String(node.attrs?.source ?? "");
 		default:
@@ -346,5 +359,5 @@ function escapeText(value: string): string {
 }
 
 function escapeLineStart(value: string): string {
-	return value.replace(/^([#>+-]|\d+(?=[.)]))/, match => /^\d/.test(match) ? match + "\\" : "\\" + match);
+	return value.replace(/^([#>+-]|:(?=:)|\d+(?=[.)]))/, match => /^\d/.test(match) ? match + "\\" : "\\" + match);
 }

@@ -2,6 +2,7 @@ import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
+import { maxRows } from "../format/markdown";
 import { ColumnsCleanup } from "./blocks";
 import { editValue, type EditOptions } from "./popover";
 
@@ -24,7 +25,7 @@ const styleAttributes = () => Object.fromEntries(["border", "background"].map(ke
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice)+",
+	content: "(paragraph|choice|lines)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, ...styleAttributes() };
@@ -103,6 +104,48 @@ export const Columns = Node.create({
 	},
 	renderHTML({ HTMLAttributes }) {
 		return ["div", mergeAttributes(HTMLAttributes, { class: "columns" }), 0];
+	},
+});
+
+/** Empty writing space, as ruled lines or a squared grid, with as many rows as the students need. */
+export const Lines = Node.create({
+	name: "lines",
+	group: "block",
+	atom: true,
+	addAttributes() {
+		return { kind: { default: "lines" }, rows: { default: 3 } };
+	},
+	parseHTML() {
+		return [{ tag: "div.lines", getAttrs: element => ({ kind: element.dataset.kind, rows: Number(element.dataset.rows) }) }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "lines", "data-kind": node.attrs.kind, "data-rows": node.attrs.rows, style: `--rows: ${node.attrs.rows}` }];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "lines";
+			const rows = document.createElement("input");
+			rows.type = "number";
+			rows.min = "1";
+			rows.max = String(maxRows);
+			rows.className = "lines-rows";
+			rows.title = "Rows";
+			rows.addEventListener("change", () => setAttrs(editor, getPos, { rows: Math.min(maxRows, Math.max(1, Math.round(Number(rows.value)) || 1)) }));
+			dom.append(rows);
+			const render = (current: PmNode) => {
+				dom.dataset.kind = current.attrs.kind;
+				dom.style.setProperty("--rows", String(current.attrs.rows));
+				rows.value = String(current.attrs.rows);
+			};
+			render(node);
+			return {
+				dom,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => event.target === rows,
+				ignoreMutation: () => true,
+			};
+		};
 	},
 });
 
@@ -328,6 +371,7 @@ export const extensions = [
 	Box,
 	Columns,
 	ColumnsCleanup,
+	Lines,
 	Choice,
 	ChoiceItem,
 	MathInline,

@@ -330,6 +330,18 @@ const insertAfterCurrentBlock = (content: JSONContent) => {
 	editor.chain().insertContentAt($from.depth > 0 ? $from.after(1) : editor.state.doc.content.size, content).focus().run();
 };
 
+/** Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. */
+const insertInTaskOrAfter = (content: JSONContent) => {
+	const { $from } = editor.state.selection;
+	for (let depth = $from.depth - 1; depth > 0; depth--) {
+		if ($from.node(depth).type.name === "task") {
+			editor.chain().insertContentAt($from.after(depth + 1), content).focus().run();
+			return;
+		}
+	}
+	insertAfterCurrentBlock(content);
+};
+
 function caret(position: number): DOMRect {
 	const { left, top, bottom } = editor.view.coordsAtPos(position);
 	return new DOMRect(left, top, 0, bottom - top);
@@ -341,6 +353,8 @@ const blockTemplates: Record<string, JSONContent> = {
 	text: { type: "paragraph" },
 	task: { type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] },
 	choice: { type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
+	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
+	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
 };
 
 const commands: Record<string, () => void> = {
@@ -360,6 +374,8 @@ const commands: Record<string, () => void> = {
 			insertAfterCurrentBlock(blockTemplates.choice);
 		}
 	},
+	lines: () => insertInTaskOrAfter(blockTemplates.lines),
+	grid: () => insertInTaskOrAfter(blockTemplates.grid),
 	gap: async () => {
 		const { from, to } = editor.state.selection;
 		const answer = from === to ? await editValue(editor, caret(from), { ...gapOptions, value: "" }) : editor.state.doc.textBetween(from, to);

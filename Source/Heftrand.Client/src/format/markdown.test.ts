@@ -57,6 +57,7 @@ describe("worksheet markdown", () => {
 		"- not a list",
 		"Ends with backslash \\",
 		"Looks like :u[style]{c=red}, size:large and {braces}",
+		"::lines{rows=2}",
 	])("keeps the text %j literal", value => {
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: value }] }] } });
 
@@ -140,6 +141,24 @@ Plain task.
 
 		expect(markdown).toBe(":color[x is [[4]]]{c=red}\n");
 		expect(parseWorksheet(markdown).content.content![0].content).toEqual(content);
+	});
+
+	it("reads and writes writing lines and grids, also inside tasks and columns", () => {
+		const source = "::lines{rows=4}\n\n:::task{points=2}\nShow your work.\n\n::grid{rows=8}\n:::\n\n:::columns\n::lines{rows=1}\n\nName\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [lines, task] = parseWorksheet(source).content.content!;
+		expect(lines).toEqual({ type: "lines", attrs: { kind: "lines", rows: 4 } });
+		expect(task.content?.[1]).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
+	});
+
+	it("writes the default number of rows of lines without any", () => {
+		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
+	});
+
+	it.each(["::lines{rows=0}", "::lines{rows=41}", "::lines{rows=2.5}", "::grid{rows=2 color=red}", "::lines[label]{rows=2}"])("keeps %j as it is", source => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source + "\n")).toBe(source + "\n");
 	});
 
 	it("starts an empty file with an empty paragraph", () => {

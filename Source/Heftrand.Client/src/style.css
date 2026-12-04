@@ -988,6 +988,45 @@ body.dragging {
 	margin-bottom: 0;
 }
 
+.lines {
+	--row: 9mm;
+	--rule: #9aa3ad;
+	position: relative;
+	height: calc(var(--rows) * var(--row));
+	margin: 0.5rem 0 1rem;
+	background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row));
+	print-color-adjust: exact;
+}
+
+.lines[data-kind="grid"] {
+	--row: 5mm;
+	--rule: #c3c9d0;
+	border-right: 1px solid var(--rule);
+	border-bottom: 1px solid var(--rule);
+	background: linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / var(--row) var(--row),
+		linear-gradient(to bottom, var(--rule) 1px, transparent 1px) 0 0 / var(--row) var(--row);
+}
+
+.lines-rows {
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	width: 3.5rem;
+	padding: 0 0.2rem;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	background: white;
+	font: inherit;
+	text-align: right;
+	opacity: 0;
+}
+
+.lines:hover .lines-rows,
+.lines.ProseMirror-selectednode .lines-rows,
+.lines-rows:focus {
+	opacity: 1;
+}
+
 .ProseMirror mark {
 	background: #fff1a8;
 	color: inherit;
@@ -1179,7 +1218,8 @@ dialog input {
 	.palette,
 	.details,
 	.block-handle,
-	.block-tools {
+	.block-tools,
+	.lines-rows {
 		display: none;
 	}
 

@@ -290,3 +290,23 @@ describe("text format", () => {
 		expect(editor.getJSON().content![0].content![1].marks).toEqual([{ type: "underline" }]);
 	});
 });
+
+describe("blocks menu", () => {
+	const editor = (document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+	const click = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click();
+
+	it("adds writing space into the task the cursor is in and outside of tasks after the current block", () => {
+		editor.commands.setContent([
+			{ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph", content: [{ type: "text", text: "Explain." }] }, { type: "paragraph" }] },
+			{ type: "paragraph", content: [{ type: "text", text: "Below." }] },
+		]);
+		editor.commands.setTextSelection(4);
+		click("[data-command=lines]");
+		editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+		click("[data-command=grid]");
+
+		const [task, , grid] = editor.getJSON().content!;
+		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "lines", "paragraph"]);
+		expect(grid).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
+	});
+});

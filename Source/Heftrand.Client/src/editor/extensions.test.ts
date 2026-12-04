@@ -46,6 +46,27 @@ describe("editor schema", () => {
 		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::task{points=3 border=line}\nDo it.\n:::\n");
 	});
 
+	it("keeps writing lines and grids unchanged when they pass through the editor", () => {
+		const source = "::lines{rows=4}\n\n:::task{points=2}\nShow your work.\n\n::grid{rows=8}\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+	});
+
+	it("sizes writing lines by their rows and changes them in the rows field", () => {
+		const dom = load("::grid{rows=8}\n").view.dom;
+		const lines = dom.querySelector<HTMLElement>(".lines")!;
+		const rows = lines.querySelector<HTMLInputElement>(".lines-rows")!;
+
+		expect(lines.dataset.kind).toBe("grid");
+		expect(lines.style.getPropertyValue("--rows")).toBe("8");
+
+		rows.value = "99";
+		rows.dispatchEvent(new Event("change"));
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe("::grid{rows=40}\n");
+		expect(lines.style.getPropertyValue("--rows")).toBe("40");
+	});
+
 	it("lays out the blocks of columns side by side", () => {
 		const dom = load("::::columns\n:::task\nLeft\n:::\n\n:::task\nRight\n:::\n::::\n").view.dom;
 
