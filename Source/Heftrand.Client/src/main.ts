@@ -54,7 +54,7 @@ function queue<T>(work: () => Promise<T>): Promise<T> {
 
 function changed() {
 	updateTotal();
-	if (loading || !currentFile) {
+	if (loading || !repository) {
 		return;
 	}
 	setStatus("Unsaved changes", "pending");
@@ -82,12 +82,16 @@ function save(): Promise<void> {
 	clearTimeout(saveTimer);
 	saveTimer = undefined;
 	const file = currentFile;
-	if (!repository || !file) {
+	if (!repository) {
 		return Promise.resolve();
 	}
 	const markdown = currentMarkdown();
 	return queue(async () => {
-		await repository!.write(file, markdown);
+		const target = file ?? currentFile ?? (currentFile = await unusedFileName(title.value));
+		await repository!.write(target, markdown);
+		if (!file) {
+			await showFiles();
+		}
 		setStatus("Saved in this browser");
 		clearTimeout(commitTimer);
 		commitTimer = window.setTimeout(() => void commitAndSync(), 15000);
@@ -210,13 +214,28 @@ async function showHistory() {
 	}
 }
 
+function slugify(name: string): string {
+	return name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+}
+
+/** Names a worksheet that was written without creating it first after its title, without overwriting another one. */
+async function unusedFileName(name: string): Promise<string> {
+	const slug = slugify(name) || "untitled";
+	const files = await repository!.listWorksheets();
+	let file = `${slug}.md`;
+	for (let number = 2; files.includes(file); number++) {
+		file = `${slug}-${number}.md`;
+	}
+	return file;
+}
+
 async function newWorksheet() {
 	if (!repository) {
 		settingsDialog.showModal();
 		return;
 	}
 	const name = prompt("Name of the new worksheet");
-	const slug = name?.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+	const slug = slugify(name ?? "");
 	if (!name || !slug) {
 		return;
 	}
@@ -246,7 +265,7 @@ async function connect(settings: Settings) {
 		} else {
 			await showFiles();
 			if (synced) {
-				setStatus("Connected. Create your first worksheet with +");
+				setStatus("Connected. Start writing your first worksheet");
 			}
 		}
 	} catch (error) {
