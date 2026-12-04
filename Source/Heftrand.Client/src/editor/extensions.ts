@@ -815,6 +815,25 @@ export const Gap = Node.create({
 	},
 });
 
+/** An empty circle to tick, for answers that are no multiple choice task, such as a self-assessment in a table. */
+export const Circle = Node.create({
+	name: "circle",
+	group: "inline",
+	inline: true,
+	atom: true,
+	parseHTML() {
+		return [{ tag: "span.circle" }];
+	},
+	renderHTML() {
+		return ["span", { class: "circle" }];
+	},
+});
+
+/** A cell holds a single paragraph, so Enter starts a new line in it instead of doing nothing. */
+function newLineInCell(this: { name: string; editor: Editor }) {
+	return { Enter: () => this.editor.isActive(this.name) && this.editor.commands.setHardBreak() };
+}
+
 export const Raw = Node.create({
 	name: "raw",
 	group: "block",
@@ -852,7 +871,6 @@ export const extensions = [
 		bulletList: false,
 		code: false,
 		codeBlock: false,
-		hardBreak: false,
 		horizontalRule: false,
 		link: { openOnClick: false, defaultProtocol: "https" },
 		listItem: false,
@@ -872,8 +890,9 @@ export const extensions = [
 	PageBreak,
 	Table.configure({ resizable: false }),
 	TableRow,
-	TableHeader.extend({ content: "paragraph" }),
-	TableCell.extend({ content: "paragraph" }),
+	TableHeader.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),
+	TableCell.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),
+	Circle,
 	Qr,
 	Image,
 	Choice,

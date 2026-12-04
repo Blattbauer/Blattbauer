@@ -479,6 +479,19 @@ describe("blocks menu", () => {
 		expect(tools.hidden).toBe(true);
 	});
 
+	it("starts a new line in a table cell with Enter and adds answer circles to tick", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=table]");
+		editor.commands.insertContent("Title");
+		press(editor.view.dom, "Enter");
+		editor.commands.insertContent("Text");
+		click("[data-command=circle]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
+			"Before.\n\n| Title<br>Text:circle[] |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect(document.querySelectorAll(".ProseMirror th br:not(.ProseMirror-trailingBreak), .ProseMirror th .circle")).toHaveLength(2);
+	});
+
 	it("turns the highlighted first row of a table off and on again", () => {
 		const toggle = document.querySelector("[data-table=toggleHeaderRow]")!;
 		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });

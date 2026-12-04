@@ -315,7 +315,14 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONConten
 			case "inlineMath":
 				result.push(withMarks({ type: "math", attrs: { latex: node.value ?? "" } }, marks));
 				break;
+			case "html":
+				result.push(/^<br\s*\/?>$/i.test(node.value ?? "") ? withMarks({ type: "hardBreak" }, marks) : { type: "rawInline", attrs: { source: sourceOf(node, source) } });
+				break;
 			case "textDirective": {
+				if (node.name === "circle" && sourceOf(node, source) === ":circle[]") {
+					result.push(withMarks({ type: "circle" }, marks));
+					break;
+				}
 				const mark = directiveMark(node, source);
 				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark]) : [text(sourceOf(node, source), marks)]));
 				break;
@@ -575,6 +582,10 @@ function serializeInlineNode(node: JSONContent): string {
 			return `$${node.attrs?.latex ?? ""}$`;
 		case "gap":
 			return `[[${escapeText(String(node.attrs?.answer ?? ""))}]]`;
+		case "hardBreak":
+			return "<br>";
+		case "circle":
+			return ":circle[]";
 		case "rawInline":
 			return String(node.attrs?.source ?? "");
 		default:

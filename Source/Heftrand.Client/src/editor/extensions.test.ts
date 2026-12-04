@@ -37,6 +37,10 @@ describe("editor schema", () => {
 			"See [Link 1: **Video**](https://example.org/v?a=1&b=2) or <https://example.org/more>.\n",
 		],
 		[
+			"line breaks and answer circles, also in tables",
+			"First<br>**second** line.\n\n| Ich kann… | sehr gut | gut |\n| --- | --- | --- |\n| **Winkel**<br>ergänzen.<br><br>[[180°]] | :circle[] | :circle[] |\n",
+		],
+		[
 			"text styles around gaps and formulas",
 			"A :u[line], :mark[marker], :color[red **bold** [[gap]]]{c=red}, :large[big $x$] and :color[:small[tiny]]{c=blue}.\n",
 		],

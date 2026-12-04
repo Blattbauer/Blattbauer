@@ -454,7 +454,9 @@ const commands: Record<string, () => void> = {
 				: chain.setTextSelection({ from, to }).setLink({ href })).run();
 		}
 	},
-	math: async () => {		const { from, to } = editor.state.selection;
+	circle: () => editor.chain().focus().insertContent({ type: "circle" }).run(),
+	math: async () => {
+		const { from, to } = editor.state.selection;
 		const latex = await editValue(editor, caret(from), { ...formulaOptions, value: "" });
 		if (latex) {
 			editor.chain().focus().insertContentAt({ from, to }, { type: "math", attrs: { latex } }).run();

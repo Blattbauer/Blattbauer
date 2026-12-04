@@ -984,6 +984,15 @@ button.primary:hover {
 	cursor: pointer;
 }
 
+.circle {
+	display: inline-block;
+	width: 1rem;
+	height: 1rem;
+	border: 1.5px solid var(--ink);
+	border-radius: 50%;
+	vertical-align: -0.15rem;
+}
+
 .box {
 	margin: 1rem 0;
 }

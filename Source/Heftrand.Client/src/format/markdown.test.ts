@@ -117,6 +117,23 @@ describe("worksheet markdown", () => {
 		expect(parseWorksheet(markdown).content.content![0].content![0].marks![0].attrs!.href).toBe(href.replace(" ", "%20").replace("\\", "%5C"));
 	});
 
+	it.each([
+		"| Task | Notes |\n| --- | --- |\n| **Ein Dreieck skizzieren**<br>Lies den Kasten.<br><br>Online: Anleitung | [[180°]] |\n",
+		"| Ich kann… | sehr gut | gut |\n| --- | --- | --- |\n| Winkel ergänzen. | :circle[] | :circle[] |\n",
+		"First line<br>**second<br>line** and :circle[] Ja :circle[] Nein.\n",
+		"Text:circle[]:circle[] (:circle[]).\n",
+		"Kept as it is: <b>bold</b> and :circle.\n",
+	])("keeps line breaks and answer circles in %j unchanged", source => {
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("reads line breaks and answer circles in table cells", () => {
+		const [table] = parseWorksheet("| A |\n| --- |\n| Ja<br/>:circle[] |\n").content.content!;
+
+		expect(table.content![1].content![0].content![0].content).toEqual([{ type: "text", text: "Ja" }, { type: "hardBreak" }, { type: "circle" }]);
+		expect(roundTrip("| A |\n| --- |\n| Ja<br/>:circle[] |\n")).toBe("| A |\n| --- |\n| Ja<br>:circle[] |\n");
+	});
+
 	it("writes a task without points without attributes", () => {
 		expect(roundTrip(":::task\nDo it.\n:::\n")).toBe(":::task\nDo it.\n:::\n");
 	});

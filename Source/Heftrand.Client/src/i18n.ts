@@ -55,6 +55,8 @@ const german: Record<string, string> = {
 	"Address of the link": "Adresse des Links",
 	"The link can be clicked in the PDF.": "Der Link lässt sich im PDF anklicken.",
 	"Gap": "Lücke",
+	"Answer circle": "Ankreuzkreis",
+	"Circle to tick, for example in a table": "Kreis zum Ankreuzen, zum Beispiel in einer Tabelle",
 	"Blocks": "Blöcke",
 	"Heading": "Überschrift",
 	"Info text": "Infotext",
