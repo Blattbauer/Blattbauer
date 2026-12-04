@@ -1,0 +1,16 @@
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Heftrand.Web.Tests;
+
+public class StartPageTests
+{
+	[Test]
+	public async Task Root_ShouldServeTheStartPage()
+	{
+		await using var factory = new WebApplicationFactory<Program>();
+
+		var page = await factory.CreateClient().GetStringAsync("/");
+
+		await That(page).Contains("<title>Heftrand</title>");
+	}
+}
