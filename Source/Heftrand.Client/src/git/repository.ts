@@ -95,9 +95,21 @@ export class Repository {
 		}
 	}
 
-	async listWorksheets(): Promise<string[]> {
-		const files = await this.pfs.readdir(dir);
-		return files.filter(file => file.endsWith(".md") && file.toLowerCase() !== "readme.md").sort();
+	/** Lists the worksheets in all folders as paths like `Mathematics/fractions.md`, skipping hidden folders such as `.git`. */
+	async listWorksheets(folder = ""): Promise<string[]> {
+		const files: string[] = [];
+		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
+			const file = folder ? `${folder}/${name}` : name;
+			if (name.startsWith(".")) {
+				continue;
+			}
+			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
+				files.push(...await this.listWorksheets(file));
+			} else if (name.endsWith(".md") && name.toLowerCase() !== "readme.md") {
+				files.push(file);
+			}
+		}
+		return files.sort((a, b) => a.localeCompare(b));
 	}
 
 	async read(file: string): Promise<string> {
@@ -105,7 +117,17 @@ export class Repository {
 	}
 
 	async write(file: string, content: string): Promise<void> {
+		let folder = dir;
+		for (const name of file.split("/").slice(0, -1)) {
+			folder = `${folder}/${name}`;
+			await this.pfs.mkdir(folder).catch(() => undefined);
+		}
 		await this.pfs.writeFile(`${dir}/${file}`, content, { encoding: "utf8", mode: 0o666 });
+	}
+
+	async move(from: string, to: string): Promise<void> {
+		await this.write(to, await this.read(from));
+		await this.pfs.unlink(`${dir}/${from}`);
 	}
 
 	/** Returns whether there was anything to commit. */

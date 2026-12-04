@@ -3,7 +3,8 @@ import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { extensions, formulaOptions, gapOptions } from "./editor/extensions";
 import { editValue } from "./editor/popover";
-import { parseWorksheet, serializeWorksheet } from "./format/markdown";
+import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
+import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { Repository, type Settings } from "./git/repository";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -87,7 +88,7 @@ function save(): Promise<void> {
 	}
 	const markdown = currentMarkdown();
 	return queue(async () => {
-		const target = file ?? currentFile ?? (currentFile = await unusedFileName(title.value));
+		const target = file ?? currentFile ?? (currentFile = await unusedFileName(detailFolder(), slugify(title.value)));
 		await repository!.write(target, markdown);
 		if (!file) {
 			await showFiles();
@@ -153,6 +154,7 @@ function load(markdown: string) {
 	meta = worksheet.meta;
 	title.value = String(meta.title ?? "");
 	subject.value = String(meta.subject ?? "");
+	showDetails(meta, folderOf(currentFile));
 	loading = true;
 	editor.commands.setContent(worksheet.content);
 	loading = false;
@@ -172,10 +174,16 @@ async function open(file: string) {
 async function showFiles() {
 	const list = element("files");
 	list.replaceChildren();
-	element("file-name").textContent = currentFile ? (title.value.trim() || currentFile.replace(/\.md$/, "")) : "No worksheet";
-	for (const file of await repository?.listWorksheets() ?? []) {
+	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : "No worksheet";
+	const files = await repository?.listWorksheets() ?? [];
+	for (const file of files) {
 		const button = document.createElement("button");
-		button.textContent = file.replace(/\.md$/, "");
+		button.textContent = fileName(file);
+		if (folderOf(file)) {
+			const folder = document.createElement("small");
+			folder.textContent = folderOf(file);
+			button.append(folder);
+		}
 		button.classList.toggle("active", file === currentFile);
 		button.addEventListener("click", () => {
 			element("file-menu").hidePopover();
@@ -185,6 +193,43 @@ async function showFiles() {
 		item.append(button);
 		list.append(item);
 	}
+	await showSuggestions(files);
+}
+
+function fileName(file: string): string {
+	return file.slice(file.lastIndexOf("/") + 1).replace(/\.md$/, "");
+}
+
+/** Offers the folders and topics already in use, so the same topic is not entered with different spellings. */
+async function showSuggestions(files: string[]) {
+	const folders = new Set<string>();
+	const topics = new Set<string>();
+	for (const file of files) {
+		for (let folder = folderOf(file); folder; folder = folderOf(folder)) {
+			folders.add(folder);
+		}
+		const meta = readMeta(await repository!.read(file));
+		for (const topic of Array.isArray(meta.topics) ? meta.topics : []) {
+			topics.add(String(topic));
+		}
+	}
+	const sorted = (values: Set<string>) => [...values].sort((a, b) => a.localeCompare(b));
+	setSuggestions(sorted(folders), sorted(topics));
+}
+
+async function moveTo(folder: string) {
+	const from = currentFile;
+	if (!repository || !from || folderOf(from) === folder) {
+		return;
+	}
+	await save();
+	const to = await unusedFileName(folder, fileName(from));
+	await queue(() => repository!.move(from, to));
+	currentFile = to;
+	showDetails(meta, folder);
+	await showFiles();
+	await showHistory();
+	await commitAndSync();
 }
 
 async function showHistory() {
@@ -218,13 +263,13 @@ function slugify(name: string): string {
 	return name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 }
 
-/** Names a worksheet that was written without creating it first after its title, without overwriting another one. */
-async function unusedFileName(name: string): Promise<string> {
-	const slug = slugify(name) || "untitled";
+/** Finds a path in the folder for a new or moved worksheet that does not overwrite another one. */
+async function unusedFileName(folder: string, name: string): Promise<string> {
+	const path = `${folder ? `${folder}/` : ""}${name || "untitled"}`;
 	const files = await repository!.listWorksheets();
-	let file = `${slug}.md`;
+	let file = `${path}.md`;
 	for (let number = 2; files.includes(file); number++) {
-		file = `${slug}-${number}.md`;
+		file = `${path}-${number}.md`;
 	}
 	return file;
 }
@@ -239,7 +284,8 @@ async function newWorksheet() {
 	if (!name || !slug) {
 		return;
 	}
-	const file = `${slug}.md`;
+	const folder = detailFolder();
+	const file = `${folder ? `${folder}/` : ""}${slug}.md`;
 	if ((await repository.listWorksheets()).includes(file)) {
 		await open(file);
 		return;
@@ -320,6 +366,23 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command
 	button.addEventListener("click", () => commands[button.dataset.command!]());
 }
 
+onDetailChange(key => {
+	if (key === "folder") {
+		void moveTo(detailFolder());
+	} else {
+		applyDetail(meta, key);
+		changed();
+	}
+});
+const detailsPanel = element("details-panel");
+const detailsButton = element("details-button");
+function toggleDetails(open: boolean) {
+	detailsPanel.hidden = !open;
+	detailsButton.setAttribute("aria-pressed", String(open));
+	localStorage.setItem("heftrand.details", open ? "open" : "closed");
+}
+toggleDetails(localStorage.getItem("heftrand.details") !== "closed");
+detailsButton.addEventListener("click", () => toggleDetails(detailsButton.getAttribute("aria-pressed") !== "true"));
 title.addEventListener("input", () => changed());
 subject.addEventListener("input", () => changed());
 for (const radio of document.querySelectorAll<HTMLInputElement>("input[name=mode]")) {

@@ -8,6 +8,12 @@ A worksheet is one Markdown file (`.md`, UTF-8) in the teacher's repository. The
 ---
 title: Adding fractions
 subject: Mathematics
+grade: 6
+difficulty: 2
+topics:
+  - Fractions
+  - Addition
+description: Practice with like denominators, before the test.
 ---
 
 ## Warm-up
@@ -34,8 +40,16 @@ An optional YAML block at the top.
 |---|---|
 | `title` | Title of the worksheet, shown in the page header. |
 | `subject` | Subject, shown below the title. |
+| `grade` | The grade (school level) the worksheet is meant for, a number from 1 to 13. Not printed. |
+| `difficulty` | `1` easy, `2` medium or `3` hard. Not printed. |
+| `topics` | A list of topics, used to find worksheets. Not printed. |
+| `description` | A short note on what the worksheet is for. Not printed. |
 
-Other keys are kept as they are.
+All keys are optional. Heftrand leaves out empty ones, and keeps other keys and values it cannot show (for example a grade range typed by hand) as they are.
+
+## Folders
+
+Worksheets can be kept in folders of the repository, for example `Mathematics/Grade 6/adding-fractions.md`. Folders are a free grouping for the teacher; grade, difficulty and topics belong in the front matter, so a worksheet is found by them wherever it is kept. Files and folders whose names start with `.`, and files named `README.md`, are not worksheets.
 
 ## Blocks
 

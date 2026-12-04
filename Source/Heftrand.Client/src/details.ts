@@ -1,0 +1,114 @@
+export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description";
+
+const form = document.getElementById("details") as HTMLFormElement;
+const chips = document.getElementById("topics")!;
+const topicInput = document.getElementById("topic-input") as HTMLInputElement;
+const field = <T extends HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(name: string) => form.elements.namedItem(name) as T;
+const grade = field<HTMLSelectElement>("grade");
+const listeners: ((key: DetailKey) => void)[] = [];
+let topics: string[] = [];
+
+/** Turns any typed folder into the form used in paths: no empty, current or parent folders, `/` as separator. */
+export function normalizeFolder(folder: string): string {
+	return folder.split(/[\\/]/).map(name => name.trim()).filter(name => name && name !== "." && name !== "..").join("/");
+}
+
+export function folderOf(file: string | undefined): string {
+	return file?.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
+}
+
+export function onDetailChange(listener: (key: DetailKey) => void) {
+	listeners.push(listener);
+}
+
+export function detailFolder(): string {
+	return normalizeFolder(field<HTMLInputElement>("folder").value);
+}
+
+export function showDetails(meta: Record<string, unknown>, folder: string) {
+	field<HTMLInputElement>("folder").value = folder;
+	const value = meta.grade === undefined || meta.grade === null ? "" : String(meta.grade);
+	if (![...grade.options].some(option => option.value === value)) {
+		grade.add(new Option(value, value));
+	}
+	grade.value = value;
+	(form.elements.namedItem("difficulty") as RadioNodeList).value = String(meta.difficulty ?? "");
+	topics = Array.isArray(meta.topics) ? meta.topics.map(String) : typeof meta.topics === "string" ? [meta.topics] : [];
+	field<HTMLTextAreaElement>("description").value = typeof meta.description === "string" ? meta.description : "";
+	showTopics();
+}
+
+/**
+ * Writes one detail from the panel into the front matter and drops it when it is empty, so the file stays short.
+ * Only the detail the teacher changed is written, so values the panel cannot show, like a grade range typed by hand, stay as they are.
+ */
+export function applyDetail(meta: Record<string, unknown>, key: Exclude<DetailKey, "folder">) {
+	const difficulty = (form.elements.namedItem("difficulty") as RadioNodeList).value;
+	const value = {
+		grade: grade.value === "" ? undefined : Number.isNaN(Number(grade.value)) ? grade.value : Number(grade.value),
+		difficulty: difficulty ? Number(difficulty) : undefined,
+		topics: topics.length > 0 ? [...topics] : undefined,
+		description: field<HTMLTextAreaElement>("description").value.trim() || undefined,
+	}[key];
+	if (value === undefined) {
+		delete meta[key];
+	} else {
+		meta[key] = value;
+	}
+}
+
+export function setSuggestions(folders: string[], knownTopics: string[]) {
+	const fill = (id: string, values: string[]) =>
+		document.getElementById(id)!.replaceChildren(...values.map(value => new Option(value)));
+	fill("folder-suggestions", folders);
+	fill("topic-suggestions", knownTopics);
+}
+
+function showTopics() {
+	chips.replaceChildren(...topics.map(topic => {
+		const remove = document.createElement("button");
+		remove.type = "button";
+		remove.title = `Remove ${topic}`;
+		remove.textContent = `${topic} ×`;
+		remove.addEventListener("click", () => {
+			topics = topics.filter(other => other !== topic);
+			showTopics();
+			changed("topics");
+		});
+		const item = document.createElement("li");
+		item.append(remove);
+		return item;
+	}));
+}
+
+function addTopic() {
+	const topic = topicInput.value.trim();
+	topicInput.value = "";
+	if (topic && !topics.some(other => other.toLowerCase() === topic.toLowerCase())) {
+		topics.push(topic);
+		showTopics();
+		changed("topics");
+	}
+}
+
+function changed(key: DetailKey) {
+	for (const listener of listeners) {
+		listener(key);
+	}
+}
+
+form.addEventListener("submit", event => event.preventDefault());
+topicInput.addEventListener("keydown", event => {
+	if (event.key === "Enter" || event.key === ",") {
+		event.preventDefault();
+		addTopic();
+	}
+});
+topicInput.addEventListener("change", addTopic);
+form.addEventListener("change", event => {
+	const name = (event.target as HTMLInputElement).name;
+	if (name === "folder" || name === "grade" || name === "difficulty") {
+		changed(name);
+	}
+});
+field<HTMLTextAreaElement>("description").addEventListener("input", () => changed("description"));

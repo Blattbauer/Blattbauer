@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWorksheet, serializeWorksheet } from "./markdown";
+import { parseWorksheet, readMeta, serializeWorksheet } from "./markdown";
 
 const example = `---
 title: Adding fractions
@@ -84,5 +84,33 @@ describe("worksheet markdown", () => {
 
 	it("starts an empty file with an empty paragraph", () => {
 		expect(parseWorksheet("").content).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
+	});
+
+	it("keeps the details of a worksheet unchanged", () => {
+		const source = "---\ntitle: Fractions\ngrade: 6\ndifficulty: 2\ntopics:\n  - Fractions\n  - Addition\ndescription: Before the test.\n---\n\nText.\n";
+		expect(roundTrip(source)).toBe(source);
+	});
+});
+
+describe("reading only the front matter", () => {
+	it("reads the same details as the full parser", () => {
+		expect(readMeta(example)).toEqual(parseWorksheet(example).meta);
+	});
+
+	it("reads lists and numbers", () => {
+		expect(readMeta("---\ngrade: 6\ntopics: [Fractions, Addition]\n---\nText")).toEqual({ grade: 6, topics: ["Fractions", "Addition"] });
+	});
+
+	it("does not end the front matter at dashes inside a value", () => {
+		expect(readMeta("---\ndescription: a --- b\n---\n")).toEqual({ description: "a --- b" });
+	});
+
+	it.each([
+		["no front matter", "## Heading\n"],
+		["an empty front matter", "---\n---\n"],
+		["broken YAML", "---\ntitle: [\n---\n"],
+		["a list instead of keys", "---\n- a\n---\n"],
+	])("returns nothing for %s", (_, source) => {
+		expect(readMeta(source)).toEqual({});
 	});
 });

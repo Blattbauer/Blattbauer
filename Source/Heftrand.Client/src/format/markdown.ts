@@ -47,6 +47,17 @@ export function parseWorksheet(source: string): Worksheet {
 	return { meta, content: { type: "doc", content: blocks } };
 }
 
+/** Reads only the front matter, which is much faster than parsing the whole worksheet when listing many of them. */
+export function readMeta(source: string): Record<string, unknown> {
+	const frontMatter = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(source);
+	try {
+		const meta: unknown = YAML.parse(frontMatter?.[1] ?? "");
+		return meta && typeof meta === "object" && !Array.isArray(meta) ? meta as Record<string, unknown> : {};
+	} catch {
+		return {};
+	}
+}
+
 export function serializeWorksheet(worksheet: Worksheet): string {
 	const frontMatter = Object.keys(worksheet.meta).length > 0 ? `---\n${YAML.stringify(worksheet.meta)}---\n\n` : "";
 	return frontMatter + serializeBlocks(worksheet.content.content ?? []) + "\n";
