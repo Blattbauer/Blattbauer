@@ -38,7 +38,7 @@ cd ../..
 dotnet test
 ```
 
-The editor tests use Vitest and cover reading and writing the worksheet format. The tests in `Tests/Heftrand.Web.Tests` use TUnit and aweXpect and host the server with `WebApplicationFactory`; `dotnet test` needs the built editor.
+The editor tests use Vitest. They cover the worksheet format, the details panel and the library in jsdom, and the Git sync and the editor flows against real repositories, which a local server provides through `git http-backend`, so they need Git installed. The tests in `Tests/Heftrand.Web.Tests` use TUnit and aweXpect and host the server with `WebApplicationFactory`; `dotnet test` needs the built editor.
 
 ## Deployment
 

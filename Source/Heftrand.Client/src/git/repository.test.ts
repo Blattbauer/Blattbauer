@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { afterAll, describe, expect, it } from "vitest";
+import { GitServer, token } from "../test/git-server";
+
+declare const jsdom: { reconfigure(options: { url: string }): void };
+
+const server = new GitServer();
+await server.start();
+jsdom.reconfigure({ url: `${server.origin}/` });
+const { Repository } = await import("./repository");
+afterAll(() => server.stop());
+
+let repositories = 0;
+function newRepository() {
+	const name = `worksheets-${++repositories}`;
+	return { name, settings: { url: server.createRepository(name), token, name: "Teacher", email: "teacher@example.com" } };
+}
+
+describe("connecting", () => {
+	it("accepts a token that may push to the repository", async () => {
+		await expect(Repository.check(newRepository().settings)).resolves.toBeUndefined();
+	});
+
+	it("refuses a wrong token before anything is stored", async () => {
+		await expect(Repository.check({ ...newRepository().settings, token: "wrong" })).rejects.toThrow("403");
+	});
+
+	it("refuses an address without a repository", async () => {
+		await expect(Repository.check({ ...newRepository().settings, url: "https://github.com/test/missing" })).rejects.toThrow("404");
+	});
+
+	it("keeps work of the same repository across a reload, so offline work survives", async () => {
+		const { settings } = newRepository();
+		const first = await Repository.open(settings);
+		await first.write("offline.md", "# Offline\n");
+		await first.commit("Update offline.md");
+
+		const reopened = await Repository.open(settings);
+
+		expect(await reopened.listWorksheets()).toEqual(["offline.md"]);
+	});
+
+	it("starts over when another repository is connected", async () => {
+		const first = await Repository.open(newRepository().settings);
+		await first.write("old.md", "# Old\n");
+		await first.commit("Update old.md");
+
+		const other = await Repository.open(newRepository().settings);
+
+		expect(await other.listWorksheets()).toEqual([]);
+	});
+
+	it("never reuses a clone that failed, so work is not committed to a wrong branch", async () => {
+		const { name, settings } = newRepository();
+		const missing = { ...settings, url: "https://github.com/test/created-later" };
+		await expect(Repository.open(missing)).rejects.toThrow("404");
+		await expect(Repository.open(missing)).rejects.toThrow("404");
+		server.createRepository("created-later");
+
+		const repository = await Repository.open(missing);
+		await repository.write("first.md", "# First\n");
+		await repository.commit("Update first.md");
+		await repository.sync();
+
+		expect(server.branches("created-later")).toEqual(["main"]);
+		expect(server.branches(name)).toEqual([]);
+	});
+});
+
+describe("syncing", () => {
+	it("pushes the first worksheet into an empty repository on main", async () => {
+		const { name, settings } = newRepository();
+		const repository = await Repository.open(settings);
+		await repository.write("fractions.md", "# Fractions\n");
+		await repository.commit("Update fractions.md");
+
+		await repository.sync();
+
+		expect(server.branches(name)).toEqual(["main"]);
+		expect(server.show(name, "fractions.md")).toBe("# Fractions\n");
+	});
+
+	it("does nothing with an empty repository and nothing to push", async () => {
+		const { name, settings } = newRepository();
+		const repository = await Repository.open(settings);
+
+		await repository.sync();
+
+		expect(server.branches(name)).toEqual([]);
+	});
+
+	it("merges worksheets from another device with local changes", async () => {
+		const { name, settings } = newRepository();
+		server.commit(name, "from-school.md", "# School\n");
+		const repository = await Repository.open(settings);
+		server.commit(name, "from-home.md", "# Home\n");
+		await repository.write("here.md", "# Here\n");
+		await repository.commit("Update here.md");
+
+		await repository.sync();
+
+		expect(await repository.listWorksheets()).toEqual(["from-home.md", "from-school.md", "here.md"]);
+		expect(server.show(name, "from-home.md")).toBe("# Home\n");
+		expect(server.show(name, "here.md")).toBe("# Here\n");
+	});
+
+	it("reports nothing to commit when nothing changed", async () => {
+		const repository = await Repository.open(newRepository().settings);
+
+		expect(await repository.commit("Update worksheets")).toBe(false);
+	});
+});
+
+describe("folders", () => {
+	it("lists the worksheets of all folders, without READMEs and hidden folders", async () => {
+		const { name, settings } = newRepository();
+		server.commit(name, "README.md", "# Worksheets\n");
+		server.commit(name, ".github/notes.md", "Not a worksheet\n");
+		server.commit(name, "Physics/README.md", "# Physics\n");
+		const repository = await Repository.open(settings);
+		await repository.write("Mathematics/Grade 6/fractions.md", "# Fractions\n");
+		await repository.write("Physics/forces.md", "# Forces\n");
+		await repository.write("loose.md", "# Loose\n");
+
+		expect(await repository.listWorksheets()).toEqual(["loose.md", "Mathematics/Grade 6/fractions.md", "Physics/forces.md"]);
+		expect(await repository.read("Mathematics/Grade 6/fractions.md")).toBe("# Fractions\n");
+	});
+
+	it("moves a worksheet into another folder and syncs the move", async () => {
+		const { name, settings } = newRepository();
+		const repository = await Repository.open(settings);
+		await repository.write("fractions.md", "# Fractions\n");
+		await repository.commit("Update fractions.md");
+		await repository.sync();
+
+		await repository.move("fractions.md", "Mathematics/Grade 6/fractions.md");
+		await repository.commit("Update Mathematics/Grade 6/fractions.md");
+		await repository.sync();
+
+		expect(await repository.listWorksheets()).toEqual(["Mathematics/Grade 6/fractions.md"]);
+		expect(server.show(name, "Mathematics/Grade 6/fractions.md")).toBe("# Fractions\n");
+		expect(server.show(name, "fractions.md")).toBeUndefined();
+	});
+});
+
+it("keeps every saved version of a worksheet", async () => {
+	const repository = await Repository.open(newRepository().settings);
+	for (const text of ["First", "Second"]) {
+		await repository.write("fractions.md", `# ${text}\n`);
+		await repository.commit(`${text} version`);
+	}
+
+	const versions = await repository.history("fractions.md");
+
+	expect(versions.map(version => version.message)).toEqual(["Second version", "First version"]);
+	expect(await repository.readVersion(versions[1].oid, "fractions.md")).toBe("# First\n");
+});
