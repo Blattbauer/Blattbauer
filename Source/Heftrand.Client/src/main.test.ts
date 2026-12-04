@@ -416,6 +416,48 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content).toHaveLength(2);
 	});
 
+	it("puts a heading in place of the empty paragraph after a page break", () => {
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "pageBreak" }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		click("[data-command=heading]");
+
+		expect(editor.getJSON().content!.map(block => block.type).slice(0, 3)).toEqual(["paragraph", "pageBreak", "heading"]);
+	});
+
+	it("puts a QR code in place of the empty paragraph the cursor is in", async () => {
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		click("[data-command=qr]");
+		const input = [...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-1)!;
+		input.value = "https://example.org/video";
+		press(input, "Enter");
+		await until(() => editor.getJSON().content!.some(block => block.type === "qr"), "the QR code");
+
+		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "qr"]);
+	});
+
+	it("adds a multiple choice after a selected image and starts typing at its question", () => {
+		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
+		editor.commands.setNodeSelection(0);
+		click("[data-command=choice]");
+		editor.commands.insertContent("Which is right?");
+
+		const [image, task] = editor.getJSON().content!;
+		expect(image.type).toBe("image");
+		expect(task.content![0]).toEqual({ type: "paragraph", content: [{ type: "text", text: "Which is right?" }] });
+	});
+
+	it("adds a multiple choice after an image selected in a task instead of replacing it", () => {
+		editor.commands.setContent([{ type: "task", content: [
+			{ type: "paragraph", content: [{ type: "text", text: "Look." }] },
+			{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } },
+		] }]);
+		editor.commands.setNodeSelection(8);
+		click("[data-command=choice]");
+
+		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "image", "choice"]);
+	});
+
 	it("adds a page break after the block the cursor is in, also from inside a task", () => {
 		editor.commands.setContent([
 			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Check." }] }] },

@@ -2,6 +2,7 @@ import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
+import { NodeSelection } from "@tiptap/pm/state";
 import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
@@ -401,8 +402,23 @@ const insertAfterCurrentBlock = (content: JSONContent) => {
 	const { $from } = editor.state.selection;
 	const position = isEmptyParagraph($from, 1)
 		? { from: $from.before(1), to: $from.after(1) }
-		: $from.depth > 0 ? $from.after(1) : editor.state.doc.content.size;
+		: $from.depth > 0 ? $from.after(1) : editor.state.selection.to;
 	editor.chain().insertContentAt(position, content).focus().run();
+};
+
+/** Choices and subtasks join the task the cursor is in, after a selected block instead of in its place. Outside of tasks they start a new task, typed into at its question. */
+const insertTaskPart = (template: JSONContent) => {
+	const { selection } = editor.state;
+	const part = template.content![1];
+	if (selection instanceof NodeSelection ? selection.$from.parent.type.name === "task" : editor.isActive("task")) {
+		const chain = editor.chain().focus();
+		(selection instanceof NodeSelection ? chain.insertContentAt(selection.to, part) : chain.insertContent(part)).run();
+		return;
+	}
+	insertAfterCurrentBlock(template);
+	const { $from } = editor.state.selection;
+	const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "task")!;
+	editor.commands.setTextSelection($from.start(depth) + 1);
 };
 
 /** Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction. */
@@ -465,20 +481,8 @@ const commands: Record<string, () => void> = {
 	underline: () => editor.chain().focus().toggleUnderline().run(),
 	highlight: () => editor.chain().focus().toggleMark("highlight").run(),
 	task: () => insertAfterCurrentBlock(blockTemplates.task),
-	choice: () => {
-		if (editor.isActive("task")) {
-			editor.chain().focus().insertContent(blockTemplates.choice.content![1]).run();
-		} else {
-			insertAfterCurrentBlock(blockTemplates.choice);
-		}
-	},
-	subtasks: () => {
-		if (editor.isActive("task")) {
-			editor.chain().focus().insertContent(blockTemplates.subtasks.content![1]).run();
-		} else {
-			insertAfterCurrentBlock(blockTemplates.subtasks);
-		}
-	},
+	choice: () => insertTaskPart(blockTemplates.choice),
+	subtasks: () => insertTaskPart(blockTemplates.subtasks),
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	grid: () => insertInTaskOrAfter(blockTemplates.grid),
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
