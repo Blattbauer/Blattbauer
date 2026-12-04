@@ -192,6 +192,20 @@ button:hover {
 	font-weight: 500;
 }
 
+/* A hidden bold copy keeps the label as wide as when it turns bold, so the toolbar does not shift. */
+.switch-label {
+	display: grid;
+}
+
+.switch-label > * {
+	grid-area: 1 / 1;
+}
+
+.switch-label > [aria-hidden] {
+	visibility: hidden;
+	font-weight: 500;
+}
+
 .switch:has(:checked) .track {
 	background: var(--solution);
 }
