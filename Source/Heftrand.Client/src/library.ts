@@ -1,0 +1,201 @@
+import { folderOf } from "./details";
+
+export interface Entry {
+	file: string;
+	folder: string;
+	title: string;
+	subject: string;
+	grade: string;
+	difficulty: string;
+	topics: string[];
+	description: string;
+}
+
+type Facet = "grade" | "difficulty" | "topic";
+
+const difficulties: Record<string, string> = { 1: "Easy", 2: "Medium", 3: "Hard" };
+const library = document.getElementById("library")!;
+const search = document.getElementById("library-search") as HTMLInputElement;
+const filters = document.getElementById("library-filters")!;
+const folders = document.getElementById("library-folders")!;
+const list = document.getElementById("library-list")!;
+const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
+let entries: Entry[] = [];
+let current: string | undefined;
+let folder = "";
+let openFile: (file: string) => void = () => undefined;
+
+export function entryOf(file: string, meta: Record<string, unknown>): Entry {
+	const text = (value: unknown) => value === undefined || value === null ? "" : String(value);
+	const name = file.slice(file.lastIndexOf("/") + 1).replace(/\.md$/, "");
+	return {
+		file,
+		folder: folderOf(file),
+		title: text(meta.title) || name,
+		subject: text(meta.subject),
+		grade: text(meta.grade),
+		difficulty: text(meta.difficulty),
+		topics: Array.isArray(meta.topics) ? meta.topics.map(String) : meta.topics ? [String(meta.topics)] : [],
+		description: text(meta.description),
+	};
+}
+
+export function isLibraryOpen(): boolean {
+	return !library.hidden;
+}
+
+export function showLibrary(all: Entry[], currentFile: string | undefined, onOpen: (file: string) => void) {
+	openFile = onOpen;
+	library.hidden = false;
+	updateLibrary(all, currentFile);
+	search.focus();
+}
+
+export function hideLibrary() {
+	library.hidden = true;
+}
+
+export function updateLibrary(all: Entry[], currentFile: string | undefined) {
+	entries = all;
+	current = currentFile;
+	if (isLibraryOpen()) {
+		render();
+	}
+}
+
+function render() {
+	showFilters();
+	showFolders();
+	showEntries();
+}
+
+function showFilters() {
+	const grades = unique(entries.map(entry => entry.grade)).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+	const topics = unique(entries.flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
+	filters.replaceChildren(
+		...filterGroup("Grade", "grade", grades.map(grade => [grade, grade])),
+		...filterGroup("Difficulty", "difficulty", Object.entries(difficulties)),
+		...filterGroup("Topics", "topic", topics.map(topic => [topic, topic])),
+	);
+}
+
+function filterGroup(label: string, facet: Facet, values: [string, string][]): HTMLElement[] {
+	for (const value of selected[facet]) {
+		if (!values.some(([known]) => known === value)) {
+			selected[facet].delete(value);
+		}
+	}
+	if (values.length === 0) {
+		return [];
+	}
+	const group = document.createElement("div");
+	group.className = "filter-group";
+	group.append(label);
+	for (const [value, text] of values) {
+		const button = document.createElement("button");
+		button.textContent = text;
+		button.setAttribute("aria-pressed", String(selected[facet].has(value)));
+		button.addEventListener("click", () => {
+			if (!selected[facet].delete(value)) {
+				selected[facet].add(value);
+			}
+			render();
+		});
+		group.append(button);
+	}
+	return [group];
+}
+
+function showFolders() {
+	const paths = unique(entries.flatMap(entry => ancestors(entry.folder))).sort((a, b) => a.localeCompare(b));
+	if (folder && !paths.includes(folder)) {
+		folder = "";
+	}
+	folders.replaceChildren(folderButton("", "All worksheets", 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)));
+}
+
+function folderButton(path: string, label: string, depth: number): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.style.paddingLeft = `${0.65 + depth * 0.9}rem`;
+	button.classList.toggle("active", path === folder);
+	const count = document.createElement("small");
+	count.textContent = String(entries.filter(entry => inFolder(entry, path)).length);
+	const name = document.createElement("span");
+	name.textContent = label;
+	button.append(name, count);
+	button.addEventListener("click", () => {
+		folder = path;
+		render();
+	});
+	return button;
+}
+
+function showEntries() {
+	const query = search.value.trim().toLowerCase();
+	const matches = entries
+		.filter(entry => inFolder(entry, folder)
+			&& matchesFacet("grade", [entry.grade])
+			&& matchesFacet("difficulty", [entry.difficulty])
+			&& matchesFacet("topic", entry.topics)
+			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
+		.sort((a, b) => a.title.localeCompare(b.title));
+	list.dataset.empty = entries.length === 0 ? "No worksheets yet. Create one with New." : "No worksheet matches these filters.";
+	list.replaceChildren(...matches.map(entry => {
+		const button = document.createElement("button");
+		button.classList.toggle("active", entry.file === current);
+		const title = document.createElement("strong");
+		title.textContent = entry.title;
+		const details = document.createElement("span");
+		details.className = "entry-meta";
+		details.textContent = [
+			entry.subject,
+			entry.grade && `Grade ${entry.grade}`,
+			difficulties[entry.difficulty] ?? entry.difficulty,
+			entry.topics.join(", "),
+			entry.folder,
+		].filter(Boolean).join(" · ");
+		button.append(title, details);
+		if (entry.description) {
+			const description = document.createElement("span");
+			description.className = "entry-description";
+			description.textContent = entry.description;
+			button.append(description);
+		}
+		button.addEventListener("click", () => {
+			hideLibrary();
+			openFile(entry.file);
+		});
+		const item = document.createElement("li");
+		item.append(button);
+		return item;
+	}));
+}
+
+/** Values of one facet widen the result, different facets narrow it down. */
+function matchesFacet(facet: Facet, values: string[]): boolean {
+	return selected[facet].size === 0 || values.some(value => selected[facet].has(value));
+}
+
+function inFolder(entry: Entry, path: string): boolean {
+	return !path || entry.folder === path || entry.folder.startsWith(`${path}/`);
+}
+
+function ancestors(path: string): string[] {
+	const result: string[] = [];
+	for (let current = path; current; current = folderOf(current)) {
+		result.push(current);
+	}
+	return result;
+}
+
+function unique(values: string[]): string[] {
+	return [...new Set(values.filter(Boolean))];
+}
+
+search.addEventListener("input", showEntries);
+document.getElementById("library-close")!.addEventListener("click", hideLibrary);
+library.addEventListener("keydown", event => {
+	if (event.key === "Escape") {
+		hideLibrary();
+	}
+});

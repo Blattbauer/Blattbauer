@@ -5,6 +5,7 @@ import { extensions, formulaOptions, gapOptions } from "./editor/extensions";
 import { editValue } from "./editor/popover";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
+import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -171,50 +172,31 @@ async function open(file: string) {
 	await showHistory();
 }
 
+/** Refreshes everything that lists the worksheets: the name in the header, the suggestions in the details and the library. */
 async function showFiles() {
-	const list = element("files");
-	list.replaceChildren();
 	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : "No worksheet";
-	const files = await repository?.listWorksheets() ?? [];
-	for (const file of files) {
-		const button = document.createElement("button");
-		button.textContent = fileName(file);
-		if (folderOf(file)) {
-			const folder = document.createElement("small");
-			folder.textContent = folderOf(file);
-			button.append(folder);
+	const entries = await catalog();
+	const folders = new Set<string>();
+	for (const entry of entries) {
+		for (let folder = entry.folder; folder; folder = folderOf(folder)) {
+			folders.add(folder);
 		}
-		button.classList.toggle("active", file === currentFile);
-		button.addEventListener("click", () => {
-			element("file-menu").hidePopover();
-			void open(file);
-		});
-		const item = document.createElement("li");
-		item.append(button);
-		list.append(item);
 	}
-	await showSuggestions(files);
+	const sorted = (values: Iterable<string>) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+	setSuggestions(sorted(folders), sorted(entries.flatMap(entry => entry.topics)));
+	updateLibrary(entries, currentFile);
+}
+
+async function catalog(): Promise<Entry[]> {
+	const entries: Entry[] = [];
+	for (const file of await repository?.listWorksheets() ?? []) {
+		entries.push(entryOf(file, readMeta(await repository!.read(file))));
+	}
+	return entries;
 }
 
 function fileName(file: string): string {
 	return file.slice(file.lastIndexOf("/") + 1).replace(/\.md$/, "");
-}
-
-/** Offers the folders and topics already in use, so the same topic is not entered with different spellings. */
-async function showSuggestions(files: string[]) {
-	const folders = new Set<string>();
-	const topics = new Set<string>();
-	for (const file of files) {
-		for (let folder = folderOf(file); folder; folder = folderOf(folder)) {
-			folders.add(folder);
-		}
-		const meta = readMeta(await repository!.read(file));
-		for (const topic of Array.isArray(meta.topics) ? meta.topics : []) {
-			topics.add(String(topic));
-		}
-	}
-	const sorted = (values: Set<string>) => [...values].sort((a, b) => a.localeCompare(b));
-	setSuggestions(sorted(folders), sorted(topics));
 }
 
 async function moveTo(folder: string) {
@@ -400,7 +382,17 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 }
 element("print").addEventListener("click", () => window.print());
 element("sync").addEventListener("click", () => void commitAndSync());
-element("new-file").addEventListener("click", () => void newWorksheet());
+element("new-file").addEventListener("click", () => {
+	hideLibrary();
+	void newWorksheet();
+});
+element("file-button").addEventListener("click", async () => {
+	if (isLibraryOpen()) {
+		hideLibrary();
+	} else {
+		showLibrary(await catalog(), currentFile, file => void open(file));
+	}
+});
 element("open-settings").addEventListener("click", () => {
 	const settings = readSettings();
 	for (const [key, value] of Object.entries(settings ?? {})) {
