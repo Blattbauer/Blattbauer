@@ -35,7 +35,7 @@ describe("worksheet markdown", () => {
 		expect(worksheet.meta).toEqual({ title: "Adding fractions", subject: "Mathematics" });
 		expect(worksheet.content.content?.map(block => block.type)).toEqual(["heading", "paragraph", "task", "task"]);
 		const [, , gapTask, choiceTask] = worksheet.content.content!;
-		expect(gapTask.attrs).toEqual({ points: 2, label: "", border: null, background: null, pattern: null, align: null });
+		expect(gapTask.attrs).toEqual({ points: 2, label: "", border: null, background: null, pattern: null, icon: null, align: null });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "gap", attrs: { answer: "5/6" } });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "math", attrs: { latex: "\\frac{1}{2} + \\frac{1}{3} =" } });
 		expect(choiceTask.content?.[1]).toMatchObject({
@@ -242,11 +242,11 @@ Striped.
 
 		expect(roundTrip(source)).toBe(source);
 		const [box, columns, task, striped] = parseWorksheet(source).content.content!;
-		expect(striped.attrs).toEqual({ border: "line", background: "blue", pattern: "stripes", align: null });
+		expect(striped.attrs).toEqual({ border: "line", background: "blue", pattern: "stripes", icon: null, align: null });
 		expect(box).toMatchObject({ type: "box", attrs: { border: "line", background: "yellow" } });
 		expect(box.content?.map(block => block.type)).toEqual(["heading", "paragraph"]);
 		expect(columns.content?.map(block => block.type)).toEqual(["task", "paragraph"]);
-		expect(task.attrs).toEqual({ points: 0, label: "", border: null, background: "blue", pattern: null, align: null });
+		expect(task.attrs).toEqual({ points: 0, label: "", border: null, background: "blue", pattern: null, icon: null, align: null });
 	});
 
 	it("keeps columns inside columns and blocks with unsupported content as they are", () => {
@@ -313,7 +313,6 @@ Striped.
 		["starting at another number", ":::task\n3. Third\n4. Fourth\n:::\n"],
 		["with more than one paragraph in an item", ":::task\n1. First\n\n   More\n2. Second\n:::\n"],
 		["with a nested list", ":::task\n1. First\n   - nested\n:::\n"],
-		["with bullets", ":::task\n- First\n- Second\n:::\n"],
 	])("keeps a list %s as it is", (_, source) => {
 		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("subtask");
 		expect(roundTrip(source)).toBe(source);
@@ -384,6 +383,60 @@ Striped.
 
 		expect(markdown).toBe("[[$x_1$ or 5 \\$]]\n");
 		expect(parseWorksheet(markdown).content.content![0].content).toEqual([gap]);
+	});
+
+	it("reads and writes bullet lists in tasks, columns and on their own next to choices and subtasks", () => {
+		const source = "- Ruler\n- **Pencil** and $\\pi$\n-\n\n:::task\nWhat do you need?\n\n- [x] Ruler\n- [ ] Eraser\n\n* Hint one\n* [[gap]]\n\n1. First\n:::\n\n:::columns\n- Left\n\nRight\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [list, task, columns] = parseWorksheet(source).content.content!;
+		expect(list).toEqual({
+			type: "bulletList",
+			content: [
+				{ type: "bulletItem", content: [{ type: "text", text: "Ruler" }] },
+				{ type: "bulletItem", content: [{ type: "text", text: "Pencil", marks: [{ type: "bold" }] }, { type: "text", text: " and " }, { type: "math", attrs: { latex: "\\pi" } }] },
+				{ type: "bulletItem" },
+			],
+		});
+		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "choice", "bulletList", "subtasks"]);
+		expect(columns.content!.map(block => block.type)).toEqual(["bulletList", "paragraph"]);
+	});
+
+	it("writes a list of dashes right after another one with stars, so they do not join", () => {
+		const item = (text: string) => ({ type: "bulletItem", content: [{ type: "text", text }] });
+		const blocks = [{ type: "bulletList", content: [item("a")] }, { type: "bulletList", content: [item("b")] }, { type: "bulletList", content: [item("c")] }];
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: blocks } });
+
+		expect(markdown).toBe("- a\n\n* b\n\n- c\n");
+		expect(parseWorksheet(markdown).content.content).toEqual(blocks);
+	});
+
+	it("keeps text in a bullet that looks like a list or a choice literal", () => {
+		const item = (text: string) => ({ type: "bulletItem", content: [{ type: "text", text }] });
+		const list = { type: "bulletList", content: [item("[ ] not a choice"), item("1. not a list"), item("- not nested")] };
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [list] } });
+
+		expect(markdown).toBe("- \\[ \\] not a choice\n- 1\\. not a list\n- \\- not nested\n");
+		expect(parseWorksheet(markdown).content.content).toEqual([list]);
+	});
+
+	it.each([
+		["with a nested list", "- First\n  - nested\n"],
+		["with more than one paragraph in an item", "- First\n\n  More\n"],
+		["mixed with choices", ":::task\n- [ ] Choice\n- Bullet\n:::\n"],
+	])("keeps a bullet list %s as it is", (_, source) => {
+		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("bullet");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("reads and writes the icon and the speech bubble of styled blocks", () => {
+		const source = ":::block{border=bubble background=yellow icon=idea}\nRemember the units.\n:::\n\n:::block{icon=warning align=center}\nCareful!\n:::\n\n:::task{border=bubble}\nAnswer.\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [bubble, warning, task] = parseWorksheet(source).content.content!;
+		expect(bubble.attrs).toEqual({ border: "bubble", background: "yellow", pattern: null, icon: "idea", align: null });
+		expect(warning.attrs).toEqual({ border: null, background: null, pattern: null, icon: "warning", align: "center" });
+		expect(task.attrs).toMatchObject({ border: "bubble", icon: null });
 	});
 
 	it("reads a gap with a time in it, which contains a colon", () => {

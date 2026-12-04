@@ -204,6 +204,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					content: (node.children ?? []).map(item => withContent({ type: "subtask" }, parseInline(item.children?.[0]?.children ?? [], source, []))),
 				};
 			}
+			if (isBulletList(node)) {
+				return {
+					type: "bulletList",
+					content: (node.children ?? []).map(item => withContent({ type: "bulletItem" }, parseInline(item.children?.[0]?.children ?? [], source, []))),
+				};
+			}
 			break;
 	}
 	return { type: "raw", attrs: { source: sourceOf(node, source) } };
@@ -321,7 +327,7 @@ function serializeTimelineEntry(entry: JSONContent): string {
 }
 
 /** The attributes that style tasks and boxes. */
-export const styleKeys = ["border", "background", "pattern", "align"] as const;
+export const styleKeys = ["border", "background", "pattern", "icon", "align"] as const;
 
 export type BlockStyle = Record<typeof styleKeys[number], string | null>;
 
@@ -339,6 +345,14 @@ function isChoiceList(list: MdNode): boolean {
 /** Only a list numbered from 1 with one line of text per item is written back the same, so other lists are kept as they are. */
 function isSubtaskList(list: MdNode): boolean {
 	return list.ordered === true && list.start === 1 && (list.children ?? []).every(item =>
+		item.checked == null &&
+		(item.children ?? []).length <= 1 &&
+		(item.children ?? []).every(child => child.type === "paragraph"));
+}
+
+/** Only bullets with one line of text per item are written back the same, so task lists and nested lists are kept as they are. */
+function isBulletList(list: MdNode): boolean {
+	return !list.ordered && (list.children ?? []).every(item =>
 		item.checked == null &&
 		(item.children ?? []).length <= 1 &&
 		(item.children ?? []).every(child => child.type === "paragraph"));
@@ -477,11 +491,16 @@ function sourceOf(node: MdNode, source: string): string {
 	return source.slice(node.position?.start.offset ?? 0, node.position?.end.offset ?? 0);
 }
 
+/** A list right after another one with the same marker would join it, so every other list of dashes is written with `*`. */
 function serializeBlocks(blocks: JSONContent[]): string {
-	return blocks.map(serializeBlock).filter(block => block !== "").join("\n\n");
+	let marker = "";
+	return blocks.map(block => {
+		marker = block.type === "choice" || block.type === "bulletList" ? marker === "-" ? "*" : "-" : "";
+		return serializeBlock(block, marker);
+	}).filter(block => block !== "").join("\n\n");
 }
 
-function serializeBlock(node: JSONContent): string {
+function serializeBlock(node: JSONContent, marker: string): string {
 	switch (node.type) {
 		case "heading":
 			return "## " + serializeInline(node.content ?? []);
@@ -506,7 +525,11 @@ function serializeBlock(node: JSONContent): string {
 			return container("columns", [validWidths(node.attrs?.widths, node.content?.length ?? 0) ? `widths=${node.attrs!.widths.join(",")}` : ""], serializeBlocks(node.content ?? []));
 		case "choice":
 			return (node.content ?? [])
-				.map(item => `- [${item.attrs?.correct ? "x" : " "}] ${serializeInline(item.content ?? [])}`)
+				.map(item => `${marker} [${item.attrs?.correct ? "x" : " "}] ${serializeInline(item.content ?? [])}`)
+				.join("\n");
+		case "bulletList":
+			return (node.content ?? [])
+				.map(item => `${marker}${item.content?.length ? " " + escapeLineStart(serializeInline(item.content)) : ""}`)
 				.join("\n");
 		case "subtasks":
 			return (node.content ?? [])

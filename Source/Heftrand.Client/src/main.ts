@@ -437,6 +437,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	task: { type: "task", content: [{ type: "paragraph" }] },
 	choice: { type: "task", content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
 	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask" }] }] },
+	bullets: { type: "bulletList", content: [{ type: "bulletItem" }] },
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	note: { type: "note", content: [{ type: "paragraph" }] },
 	/** The texts go onto the sheet, so they are in the language of the worksheet, read when the summary is added. */
@@ -495,6 +496,12 @@ const commands: Record<string, () => void> = {
 		insertInTaskOrAfter(blockTemplates.note);
 		const { $from } = editor.state.selection;
 		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "note")!;
+		editor.commands.setTextSelection($from.start(depth) + 1);
+	},
+	bullets: () => {
+		insertInTaskOrAfter(blockTemplates.bullets);
+		const { $from } = editor.state.selection;
+		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "bulletList")!;
 		editor.commands.setTextSelection($from.start(depth) + 1);
 	},
 	timeline: () => {
@@ -613,6 +620,7 @@ function showBlockStyle() {
 showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"), element("block-tools"), block => {
 	selected = block;
 	element("block-style").hidden = !block || !isStyleable(block);
+	element("style-icons").hidden = block?.node.type.name === "task";
 	element("block-points").hidden = block?.node.type.name !== "task";
 	element("block-points").setAttribute("aria-pressed", String(!!block && hasPoints(block)));
 	showBlockStyle();

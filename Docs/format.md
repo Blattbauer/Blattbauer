@@ -60,9 +60,10 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 |---|---|---|
 | Heading | `## Text` | Structures the worksheet into sections. |
 | Information text | A paragraph | Text for the students that is not a task. |
-| Task | `:::task{points=2 label=P}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0, which shows no points. A task with points shows a blank for the score, then `/ 2` and the `label`, for example `___ / 2 P`. A `label` with spaces is quoted, `label="von 2 P"`. Contains paragraphs, multiple choice lists, subtasks, timelines, sticky notes, writing space, tables, QR codes and images. |
+| Task | `:::task{points=2 label=P}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0, which shows no points. A task with points shows a blank for the score, then `/ 2` and the `label`, for example `___ / 2 P`. A `label` with spaces is quoted, `label="von 2 P"`. Contains paragraphs, multiple choice lists, subtasks, bullet lists, timelines, sticky notes, writing space, tables, QR codes and images. |
 | Multiple choice | `- [x] Right` / `- [ ] Wrong` | A task list inside a task. `[x]` marks a correct answer. |
 | Subtasks | `1. First` / `2. Second` | A numbered list inside a task, lettered a), b), c) on the worksheet. Each subtask is one line of text, formulas and gaps. Other numbered lists, for example ones that start at another number or have more than one paragraph in an item, are kept as they are. |
+| Bullet list | `- First` / `- Second` | A plain list, inside a task or on its own. Each item is one line of text, formulas and gaps. A list right after another list of dashes, such as a multiple choice, is written with `*`, so the two stay apart. Lists with nested lists or more than one paragraph in an item are kept as they are. |
 | Timeline | `:::timeline{color=purple}` / `- **08:00** Start` / `:::` | Entries with a date or time on the left, joined by a line with a circle for each entry. The bold text at the start of an entry is its date or time, the rest is its text; both hold text, formulas and gaps. An entry without a date or time is written without the bold part, or with `**&nbsp;**` when its text starts in bold. `color` is `blue` (default), `green`, `red`, `orange`, `purple` or `gray`. Timelines with other content are kept as they are. |
 | Sticky note | `:::note{color=pink align=right}` ... `:::` | A hint on a slightly tilted paper note. Holds paragraphs with text, formulas and gaps. `color` is `yellow` (default), `pink`, `green` or `blue`; `align` is `center` or `right`, left when left out. Notes with other content are kept as they are. |
 | Point summary | `:::score{pass=60%}` / `Du hast :field von :total Punkten (bestanden bei :pass).` / `:::` | A box that adds up the points of the tasks before it, back to the previous summary. Its text is written like any paragraph, with places Heftrand fills in or draws: `:total` is the sum of the points, `:pass` the points needed to pass, `:field` a box to write in, `:field{fill}` a box to the end of the line, and the answer circle `:circle[]` works in it as in any text. Right before a letter they are written with `{}`, for example `:total{}P`. `pass` is a share of the total, rounded up, such as `50%` (default), or a number of points. `background` is left out for the color of the page header, or `none`, `gray`, `yellow`, `blue`, `green` or `pink`. `align` is `center` or `right`, left when left out, and `size=small` sets the summary in smaller text, for example `:::score{align=right size=small}`. Not inside tasks. Summaries with other content are kept as they are. |
@@ -80,16 +81,17 @@ A container uses one colon more than the containers inside it, so a task inside 
 
 ### Block style
 
-Tasks and styled text take the optional attributes `border`, `background`, `pattern` and `align`, for example `:::task{points=2 border=dashed background=blue pattern=stripes}`. Centered or right-aligned text is a block with only an alignment, `:::block{align=center}`.
+Tasks and styled text take the optional attributes `border`, `background`, `pattern`, `icon` and `align`, for example `:::task{points=2 border=dashed background=blue pattern=stripes}` or `:::block{border=bubble icon=idea}`. Centered or right-aligned text is a block with only an alignment, `:::block{align=center}`.
 
 | Attribute | Values |
 |---|---|
-| `border` | `line`, `dashed`, `bold` |
+| `border` | `line`, `dashed`, `bold`, `bubble` for a speech bubble with a tail at the bottom left |
 | `background` | `gray`, `yellow`, `blue`, `green`, `pink` |
 | `pattern` | `stripes`, `dots`, `grid`, drawn over the background |
+| `icon` | `idea`, `question`, `warning`, shown at the top left of styled text; tasks show their number there instead |
 | `align` | `center`, `right`; text is left-aligned otherwise |
 
-Backgrounds and patterns are printed even when the browser leaves out background graphics.
+Backgrounds, patterns and icons are printed even when the browser leaves out background graphics.
 
 ## Inline elements
 

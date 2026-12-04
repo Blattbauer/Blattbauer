@@ -57,6 +57,12 @@ describe("editor schema", () => {
 		expect(dom.querySelector(".text-size")?.getAttribute("data-size")).toBe("large");
 	});
 
+	it("shows the icon and the speech bubble of a box as data attributes that the style sheet draws", () => {
+		const dom = load(":::block{border=bubble icon=question}\nWhy?\n:::\n").view.dom;
+
+		expect(dom.querySelector<HTMLElement>(".box")?.dataset).toMatchObject({ border: "bubble", icon: "question" });
+	});
+
 	it("keeps the style of a task when its points change", () => {
 		const points = load(":::task{points=1 border=line}\nDo it.\n:::\n").view.dom.querySelector<HTMLInputElement>(".task-points")!;
 
@@ -285,6 +291,39 @@ describe("subtasks", () => {
 		editor!.commands.keyboardShortcut("Enter");
 
 		expect(markdown()).toBe(":::task\n1.\n2.\n3. Second\n:::\n");
+	});
+});
+
+describe("bullet lists", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const endOf = (text: string) => {
+		let end = 0;
+		editor!.state.doc.descendants((node, position) => {
+			if (node.isTextblock && node.textContent === text) {
+				end = position + node.nodeSize - 1;
+			}
+		});
+		return end;
+	};
+
+	it("keeps bullet lists unchanged and shows them as a list", () => {
+		const source = "- Ruler\n- Pencil\n\n:::task\nWhat do you need?\n\n- [ ] Glue\n\n* $\\pi$ and [[gap]]\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect([...editor!.view.dom.querySelectorAll("ul.bullets > li.bullet")]).toHaveLength(3);
+	});
+
+	it("adds the next bullet with Enter and ends the list with Enter in an empty last bullet", () => {
+		load("- First\n");
+		editor!.commands.setTextSelection(endOf("First"));
+
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.insertContent("Second");
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.insertContent("After.");
+
+		expect(markdown()).toBe("- First\n- Second\n\nAfter.\n");
 	});
 });
 

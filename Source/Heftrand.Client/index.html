@@ -42,6 +42,7 @@
 		<symbol id="i-task" viewBox="0 0 24 24"><path d="M11 6h9M11 12h9M11 18h9M4 6h1v4M4 10h2M4 14.5a1.5 1.5 0 0 1 3 0c0 1-3 2.5-3 3.5h3"/></symbol>
 		<symbol id="i-choice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 5-5"/></symbol>
 		<symbol id="i-subtasks" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M11 17h9M6.5 9V6.2a1.2 1.2 0 0 0-2.4 0M4 7.6h2.5M4 14v5M4 17.5a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0"/></symbol>
+		<symbol id="i-bullets" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="18" r="1"/></symbol>
 		<symbol id="i-timeline" viewBox="0 0 24 24"><path d="M7 7.5v3M7 13.5v3M11 6h9M11 12h9M11 18h9"/><circle cx="7" cy="6" r="1.5"/><circle cx="7" cy="12" r="1.5"/><circle cx="7" cy="18" r="1.5"/></symbol>
 		<symbol id="i-score" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><rect x="6" y="9" width="5" height="3" rx="1"/><circle cx="7.5" cy="15" r="1"/><path d="M14 10.5h4M14 15h4"/></symbol>
 		<symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v10l-6 6H5z"/><path d="M19 14h-6v6M8 9h8M8 12h5"/></symbol>
@@ -163,6 +164,7 @@
 			<button data-command="task" title="Task"><svg class="icon"><use href="#i-task"/></svg><span>Task</span></button>
 			<button data-command="choice" title="Multiple choice"><svg class="icon"><use href="#i-choice"/></svg><span>Multiple choice</span></button>
 			<button data-command="subtasks" title="Subtasks a), b), c)"><svg class="icon"><use href="#i-subtasks"/></svg><span>Subtasks</span></button>
+			<button data-command="bullets" title="Bullet list"><svg class="icon"><use href="#i-bullets"/></svg><span>Bullet list</span></button>
 			<button data-command="timeline" title="Timeline with dates or times"><svg class="icon"><use href="#i-timeline"/></svg><span>Timeline</span></button>
 			<button data-command="note" title="Sticky note for a hint"><svg class="icon"><use href="#i-note"/></svg><span>Sticky note</span></button>
 			<button data-command="lines" title="Writing lines"><svg class="icon"><use href="#i-lines"/></svg><span>Writing lines</span></button>
@@ -188,6 +190,7 @@
 				<button data-border="line"><span class="border-sample" data-border="line"></span>Line</button>
 				<button data-border="dashed"><span class="border-sample" data-border="dashed"></span>Dashed</button>
 				<button data-border="bold"><span class="border-sample" data-border="bold"></span>Bold</button>
+				<button data-border="bubble"><span class="border-sample" data-border="bubble"></span>Speech bubble</button>
 			</div>
 			<h3>Background</h3>
 			<div class="style-options">
@@ -204,6 +207,15 @@
 				<button data-pattern="stripes" title="Stripes"><span class="swatch" data-pattern="stripes"></span></button>
 				<button data-pattern="dots" title="Dots"><span class="swatch" data-pattern="dots"></span></button>
 				<button data-pattern="grid" title="Grid"><span class="swatch" data-pattern="grid"></span></button>
+			</div>
+			<div id="style-icons">
+				<h3>Icon</h3>
+				<div class="style-options">
+					<button data-icon="" title="None"><span class="swatch"></span></button>
+					<button data-icon="idea" title="Idea"><span class="icon-sample" data-icon="idea"></span></button>
+					<button data-icon="question" title="Question"><span class="icon-sample" data-icon="question"></span></button>
+					<button data-icon="warning" title="Warning"><span class="icon-sample" data-icon="warning"></span></button>
+				</div>
 			</div>
 		</div>
 		<div id="color-menu" class="menu format-menu" popover>

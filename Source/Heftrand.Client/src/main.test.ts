@@ -626,6 +626,39 @@ describe("blocks menu", () => {
 		expect(document.querySelector("#style-menu [data-pattern='']")!.getAttribute("aria-pressed")).toBe("false");
 	});
 
+	it("gives the selected block a speech bubble and an icon from the style menu, but no icon to a task", () => {
+		editor.commands.setContent([
+			{ type: "paragraph", content: [{ type: "text", text: "Hint" }] },
+			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Do it." }] }] },
+		]);
+		editor.commands.setNodeSelection(0);
+		expect(element("style-icons").hidden).toBe(false);
+		click("#style-menu [data-border=bubble]");
+		click("#style-menu [data-icon=idea]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::block{border=bubble icon=idea}\nHint\n:::\n\n:::task\nDo it.\n:::\n");
+		expect(document.querySelector("#style-menu [data-icon=idea]")!.getAttribute("aria-pressed")).toBe("true");
+		click("#style-menu [data-icon='']");
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toMatch(/^:::block\{border=bubble\}\n/);
+		editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
+		expect(element("style-icons").hidden).toBe(true);
+	});
+
+	it("adds a bullet list into the task the cursor is in and after the current block outside of tasks", () => {
+		editor.commands.setContent([
+			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "You need:" }] }] },
+			{ type: "paragraph", content: [{ type: "text", text: "Below." }] },
+		]);
+		editor.commands.setTextSelection(5);
+		click("[data-command=bullets]");
+		editor.commands.insertContent("Ruler");
+		editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+		click("[data-command=bullets]");
+		editor.commands.insertContent("More");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nYou need:\n\n- Ruler\n:::\n\nBelow.\n\n- More\n");
+	});
+
 	it("centers the text the cursor is in and shows its alignment", () => {
 		editor.commands.setContent("<p>Title page</p>");
 		editor.commands.setTextSelection(3);

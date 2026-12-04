@@ -1381,6 +1381,12 @@ button.primary:hover {
 	left: 0;
 }
 
+.bullets {
+	margin: 0.25rem 0 0.75rem;
+	padding-left: 1.5rem;
+	list-style: disc;
+}
+
 .timeline {
 	--time-width: 6.5rem;
 	--rail: 1.75rem;
@@ -1752,11 +1758,48 @@ button.primary:hover {
 	margin-bottom: 0;
 }
 
-.box:is([data-border], [data-background], [data-pattern]),
+.box:is([data-border], [data-background], [data-pattern], [data-icon]),
 .task:is([data-border], [data-background], [data-pattern]) {
 	padding: 0.5rem 0.75rem;
 	border-radius: 6px;
 	print-color-adjust: exact;
+}
+
+.box[data-icon] {
+	position: relative;
+	padding-left: 2.6rem;
+}
+
+.box[data-icon]::before {
+	content: "";
+	position: absolute;
+	left: 0.65rem;
+	top: 0.55rem;
+	width: 1.4rem;
+	height: 1.4rem;
+	background: var(--block-icon) center / contain no-repeat;
+}
+
+.box[data-border="bubble"],
+.task[data-border="bubble"] {
+	position: relative;
+	margin-bottom: 1.75rem;
+	border-radius: 1rem;
+}
+
+/* A square turned on its corner, covering the border where it leaves the bubble, draws the tail. */
+.box[data-border="bubble"]::after,
+.task[data-border="bubble"]::after {
+	content: "";
+	position: absolute;
+	left: 1.5rem;
+	bottom: calc(-0.45rem - 1px);
+	width: 0.9rem;
+	height: 0.9rem;
+	border-right: var(--block-border);
+	border-bottom: var(--block-border);
+	background: var(--block-background, white);
+	transform: rotate(45deg);
 }
 
 .task:is([data-border], [data-background], [data-pattern]) {
@@ -1816,6 +1859,32 @@ button.primary:hover {
 
 [data-border="bold"] {
 	--block-border: 2px solid var(--ink);
+}
+
+[data-border="bubble"] {
+	--block-border: 1.5px solid var(--ink);
+}
+
+.border-sample[data-border="bubble"] {
+	border-radius: 50% 50% 50% 0;
+}
+
+[data-icon="idea"] {
+	--block-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c98a00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'/></svg>");
+}
+
+[data-icon="question"] {
+	--block-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a6fb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01'/></svg>");
+}
+
+[data-icon="warning"] {
+	--block-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c0392b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3 2 20h20z'/><path d='M12 10v4M12 17h.01'/></svg>");
+}
+
+.icon-sample {
+	width: 1.3rem;
+	height: 1.3rem;
+	background: var(--block-icon) center / contain no-repeat;
 }
 
 [data-background="gray"] {

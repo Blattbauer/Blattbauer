@@ -32,7 +32,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|timeline|note|lines|table|qr|image)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, label: { default: "" }, ...styleAttributes() };
@@ -574,21 +574,49 @@ export const Subtask = Node.create({
 		return ["li", mergeAttributes(HTMLAttributes, { class: "subtask" }), 0];
 	},
 	addKeyboardShortcuts() {
-		return {
-			/** Enter in an empty last subtask ends the list, so the task can go on with text, writing space or a table. */
-			Enter: ({ editor }) => {
-				const { $from, empty } = editor.state.selection;
-				if (!empty || $from.parent.type.name !== this.name || $from.parent.content.size > 0 || $from.indexAfter(-1) !== $from.node(-1).childCount) {
-					return false;
-				}
-				const { tr, schema } = editor.state;
-				const after = $from.after(-1);
-				const [from, to] = $from.node(-1).childCount === 1 ? [$from.before(-1), after] : [$from.before(), $from.after()];
-				tr.insert(after, schema.nodes.paragraph.create()).delete(from, to);
-				editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + 1)).scrollIntoView());
-				return true;
-			},
-		};
+		return { Enter: ({ editor }) => endListOnEnter(editor, this.name) };
+	},
+});
+
+/** Enter in an empty last item ends the list, so the task or worksheet can go on with text, writing space or a table. */
+function endListOnEnter(editor: Editor, item: string): boolean {
+	const { $from, empty } = editor.state.selection;
+	if (!empty || $from.parent.type.name !== item || $from.parent.content.size > 0 || $from.indexAfter(-1) !== $from.node(-1).childCount) {
+		return false;
+	}
+	const { tr, schema } = editor.state;
+	const after = $from.after(-1);
+	const [from, to] = $from.node(-1).childCount === 1 ? [$from.before(-1), after] : [$from.before(), $from.after()];
+	tr.insert(after, schema.nodes.paragraph.create()).delete(from, to);
+	editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + 1)).scrollIntoView());
+	return true;
+}
+
+/** A plain list of one line per item, inside a task or on its own. */
+export const BulletList = Node.create({
+	name: "bulletList",
+	group: "block",
+	content: "bulletItem+",
+	parseHTML() {
+		return [{ tag: "ul.bullets" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["ul", mergeAttributes(HTMLAttributes, { class: "bullets" }), 0];
+	},
+});
+
+export const BulletItem = Node.create({
+	name: "bulletItem",
+	content: "inline*",
+	defining: true,
+	parseHTML() {
+		return [{ tag: "li.bullet" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["li", mergeAttributes(HTMLAttributes, { class: "bullet" }), 0];
+	},
+	addKeyboardShortcuts() {
+		return { Enter: ({ editor }) => endListOnEnter(editor, this.name) };
 	},
 });
 
@@ -1437,6 +1465,8 @@ export const extensions = [
 	ChoiceItem,
 	Subtasks,
 	Subtask,
+	BulletList,
+	BulletItem,
 	Note,
 	Score,
 	ScoreLine,
