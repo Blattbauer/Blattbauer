@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { parseWorksheet, serializeWorksheet } from "../format/markdown";
+import { addMissingBrowserApis } from "../test/page";
+import { enableDrag, type DragItem } from "./drag";
+import { extensions } from "./extensions";
+
+addMissingBrowserApis();
+
+let editor: Editor;
+afterEach(() => editor.destroy());
+
+const rowHeight = 100;
+const width = 400;
+
+function load(source: string) {
+	editor = new Editor({ element: document.createElement("div"), extensions, content: parseWorksheet(source).content });
+}
+
+const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+
+/** Lays the blocks out like the browser would: rows of 100px below each other, and blocks in columns sharing the width equally. */
+function layOut() {
+	editor.state.doc.forEach((row, rowPos, index) => {
+		const top = index * rowHeight;
+		const place = (pos: number, left: number, right: number) => {
+			(editor.view.nodeDOM(pos) as HTMLElement).getBoundingClientRect = () => new DOMRect(left, top, right - left, rowHeight - 10);
+		};
+		place(rowPos, 0, width);
+		if (row.type.name === "columns") {
+			const share = width / row.childCount;
+			row.forEach((_, offset, column) => place(rowPos + 1 + offset, column * share, (column + 1) * share));
+		}
+	});
+}
+
+function blockAt(...path: number[]): DragItem {
+	let pos = 0;
+	let parent = editor.state.doc;
+	for (const [depth, index] of path.entries()) {
+		pos += depth > 0 ? 1 : 0;
+		for (let child = 0; child < index; child++) {
+			pos += parent.child(child).nodeSize;
+		}
+		parent = parent.child(index);
+	}
+	return { node: parent, pos, label: parent.type.name };
+}
+
+function drag(item: DragItem, x: number, y: number) {
+	layOut();
+	const handle = document.createElement("button");
+	enableDrag(handle, editor, document.createElement("div"), () => item);
+	handle.dispatchEvent(new MouseEvent("pointerdown", { button: 0, clientX: -50, clientY: -50 }));
+	window.dispatchEvent(new MouseEvent("pointermove", { clientX: x, clientY: y }));
+	window.dispatchEvent(new MouseEvent("pointerup", { clientX: x, clientY: y }));
+}
+
+describe("dragging blocks", () => {
+	it("moves a block below the lower half of another one", () => {
+		load("First.\n\nSecond.\n\nThird.\n");
+
+		drag(blockAt(0), 200, rowHeight + 70);
+
+		expect(markdown()).toBe("Second.\n\nFirst.\n\nThird.\n");
+	});
+
+	it("puts a block beside another one when dropped on its outer edge", () => {
+		load("Text.\n\n:::task\nDo it.\n:::\n");
+
+		drag(blockAt(0), width - 10, rowHeight + 40);
+
+		expect(markdown()).toBe("::::columns\n:::task\nDo it.\n:::\n\nText.\n::::\n");
+	});
+
+	it("adds a third column to existing columns", () => {
+		load(":::columns\nA\n\nB\n:::\n\nC\n");
+
+		drag(blockAt(1), 5, 40);
+
+		expect(markdown()).toBe(":::columns\nC\n\nA\n\nB\n:::\n");
+	});
+
+	it("puts a block above full columns instead of making a fourth one", () => {
+		load(":::columns\nA\n\nB\n\nC\n:::\n\nD\n");
+
+		drag(blockAt(1), 5, 20);
+
+		expect(markdown()).toBe("D\n\n:::columns\nA\n\nB\n\nC\n:::\n");
+	});
+
+	it("reorders blocks within full columns", () => {
+		load(":::columns\nA\n\nB\n\nC\n:::\n");
+
+		drag(blockAt(0, 0), width - 5, 40);
+
+		expect(markdown()).toBe(":::columns\nB\n\nC\n\nA\n:::\n");
+	});
+
+	it("dissolves columns when a block is dragged out of them", () => {
+		load(":::columns\nA\n\nB\n:::\n\nC\n");
+
+		drag(blockAt(0, 1), 200, rowHeight + 70);
+
+		expect(markdown()).toBe("A\n\nC\n\nB\n");
+	});
+
+	it("inserts a new block from the menu where it is dropped", () => {
+		load("First.\n\nSecond.\n");
+		const heading = editor.schema.nodeFromJSON({ type: "heading", attrs: { level: 2 } });
+
+		drag({ node: heading, label: "Heading" }, 200, rowHeight + 20);
+
+		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["paragraph", "heading", "paragraph"]);
+		expect(editor.state.selection.$from.parent.type.name).toBe("heading");
+	});
+
+	it("leaves the worksheet alone when a block is dropped onto itself", () => {
+		load("First.\n\nSecond.\n");
+
+		drag(blockAt(0), 200, 40);
+
+		expect(markdown()).toBe("First.\n\nSecond.\n");
+	});
+});

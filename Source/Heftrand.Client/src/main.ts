@@ -3,6 +3,7 @@ import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { extensions, formulaOptions, gapOptions } from "./editor/extensions";
 import { type Block, deleteBlock, duplicateBlock, isStyleable, setBlockStyle, showBlockTools, styleOf } from "./editor/blocks";
+import { enableDrag } from "./editor/drag";
 import { editValue } from "./editor/popover";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
@@ -334,22 +335,29 @@ function caret(position: number): DOMRect {
 	return new DOMRect(left, top, 0, bottom - top);
 }
 
+/** The blocks of the menu, which are added after the cursor on a click or dragged to their place. */
+const blockTemplates: Record<string, JSONContent> = {
+	heading: { type: "heading", attrs: { level: 2 } },
+	text: { type: "paragraph" },
+	task: { type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] },
+	choice: { type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
+};
+
 const commands: Record<string, () => void> = {
 	undo: () => editor.chain().focus().undo().run(),
 	redo: () => editor.chain().focus().redo().run(),
-	heading: () => insertAfterCurrentBlock({ type: "heading", attrs: { level: 2 } }),
-	text: () => insertAfterCurrentBlock({ type: "paragraph" }),
+	heading: () => insertAfterCurrentBlock(blockTemplates.heading),
+	text: () => insertAfterCurrentBlock(blockTemplates.text),
 	bold: () => editor.chain().focus().toggleBold().run(),
 	italic: () => editor.chain().focus().toggleItalic().run(),
 	underline: () => editor.chain().focus().toggleUnderline().run(),
 	highlight: () => editor.chain().focus().toggleMark("highlight").run(),
-	task: () => insertAfterCurrentBlock({ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] }),
+	task: () => insertAfterCurrentBlock(blockTemplates.task),
 	choice: () => {
-		const choice = { type: "choice", content: [{ type: "choiceItem" }] };
 		if (editor.isActive("task")) {
-			editor.chain().focus().insertContent(choice).run();
+			editor.chain().focus().insertContent(blockTemplates.choice.content![1]).run();
 		} else {
-			insertAfterCurrentBlock({ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }, choice] });
+			insertAfterCurrentBlock(blockTemplates.choice);
 		}
 	},
 	gap: async () => {
@@ -371,6 +379,10 @@ const commands: Record<string, () => void> = {
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command]")) {
 	button.addEventListener("mousedown", event => event.preventDefault());
 	button.addEventListener("click", () => commands[button.dataset.command!]());
+	const template = blockTemplates[button.dataset.command!];
+	if (template) {
+		enableDrag(button, editor, document.querySelector(".sheet")!, () => ({ node: editor.schema.nodeFromJSON(template), label: button.title }));
+	}
 }
 
 /** Applies a mark with one attribute, or removes it for the empty value that stands for the default. */

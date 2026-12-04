@@ -1,6 +1,7 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
+import { enableDrag } from "./drag";
 
 export interface Block {
 	pos: number;
@@ -45,6 +46,11 @@ export function selectedBlock(editor: Editor): Block | undefined {
 		return { pos: selection.from, node: selection.node, dom };
 	}
 	return undefined;
+}
+
+export function labelOf(node: PmNode): string {
+	const text = node.textContent.trim();
+	return text.length > 40 ? `${text.slice(0, 40)}…` : text || node.type.name;
 }
 
 export function isStyleable(block: Block): boolean {
@@ -114,8 +120,8 @@ export const ColumnsCleanup = Extension.create({
 });
 
 /**
- * Shows a handle next to the block under the mouse, which selects the block, and a toolbar above
- * the selected block. Both sit in the sheet, so they scroll with it.
+ * Shows a handle next to the block under the mouse, which selects the block on a click and moves it
+ * on a drag, and a toolbar above the selected block. Both sit in the sheet, so they scroll with it.
  */
 export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLElement, tools: HTMLElement, onSelect: (block: Block | undefined) => void) {
 	let hovered: Block | undefined;
@@ -133,12 +139,22 @@ export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLE
 		handle.hidden = false;
 		place(handle, block.dom.getBoundingClientRect(), -handle.offsetWidth - 6, 0);
 	});
-	sheet.addEventListener("mouseleave", () => handle.hidden = true);
+	sheet.addEventListener("mouseleave", () => {
+		if (!document.body.classList.contains("dragging")) {
+			handle.hidden = true;
+		}
+	});
+	const current = () => hovered && blockAt(editor, hovered.dom);
 	handle.addEventListener("mousedown", event => event.preventDefault());
 	handle.addEventListener("click", () => {
-		if (hovered) {
-			editor.chain().setNodeSelection(hovered.pos).focus().run();
+		const block = current();
+		if (block) {
+			editor.chain().setNodeSelection(block.pos).focus().run();
 		}
+	});
+	enableDrag(handle, editor, sheet, () => {
+		const block = current();
+		return block && { node: block.node, pos: block.pos, label: labelOf(block.node) };
 	});
 	const update = () => {
 		const block = selectedBlock(editor);
