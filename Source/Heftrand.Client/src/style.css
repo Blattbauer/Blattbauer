@@ -826,6 +826,86 @@ button.primary:hover {
 	left: 0;
 }
 
+.timeline {
+	--time-width: 6.5rem;
+	--rail: 1.75rem;
+	position: relative;
+	margin: 0.75rem 0;
+}
+
+.timeline-entry {
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--time-width) var(--rail) minmax(0, 1fr);
+	padding-bottom: 0.6rem;
+	break-inside: avoid;
+}
+
+.timeline-entry::before {
+	content: "";
+	position: absolute;
+	top: 0.4rem;
+	left: calc(var(--time-width) + var(--rail) / 2 - 0.4rem);
+	z-index: 1;
+	box-sizing: border-box;
+	width: 0.8rem;
+	height: 0.8rem;
+	border: 2px solid var(--text-color);
+	border-radius: 50%;
+	background: white;
+	print-color-adjust: exact;
+}
+
+.timeline-entry:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 0.8rem;
+	bottom: -0.8rem;
+	left: calc(var(--time-width) + var(--rail) / 2 - 1px);
+	width: 2px;
+	background: var(--text-color);
+	print-color-adjust: exact;
+}
+
+.timeline-time {
+	grid-column: 1;
+	text-align: right;
+}
+
+.timeline-text {
+	grid-column: 3;
+}
+
+.timeline-time:has(> .ProseMirror-trailingBreak:only-child)::before,
+.timeline-text:has(> .ProseMirror-trailingBreak:only-child)::before {
+	content: attr(data-placeholder);
+	color: var(--muted);
+	pointer-events: none;
+}
+
+.block-colors {
+	position: absolute;
+	top: -0.25rem;
+	right: 0;
+	z-index: 2;
+	display: flex;
+	gap: 0.1rem;
+	padding: 0.15rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	opacity: 0;
+}
+
+.timeline:hover > .block-colors,
+.block-colors:focus-within {
+	opacity: 1;
+}
+
+.block-colors button[aria-pressed="true"] {
+	background: var(--hover);
+}
+
 .gap {
 	display: inline-block;
 	min-width: calc(var(--gap-length, 6) * 0.6em);
@@ -1450,8 +1530,14 @@ dialog input {
 	.block-tools,
 	.lines-rows,
 	.image-tools,
-	.image-resize {
+	.image-resize,
+	.block-colors {
 		display: none;
+	}
+
+	.timeline-time::before,
+	.timeline-text::before {
+		content: none;
 	}
 
 	.ProseMirror-selectednode {

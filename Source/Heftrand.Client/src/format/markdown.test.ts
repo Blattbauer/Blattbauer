@@ -197,6 +197,63 @@ Striped.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads a gap with a time in it, which contains a colon", () => {
+		const source = "The bus leaves at [[12:30]] and **[[13:45]]**.\n";
+
+		expect(parseWorksheet(source).content.content![0].content!.filter(node => node.type === "gap").map(gap => gap.attrs!.answer)).toEqual(["12:30", "13:45"]);
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("reads and writes a timeline with the date or time in bold before each entry", () => {
+		const source = ":::timeline{color=purple}\n- **20.02.2017** Ausflug nach Leipzig\n- **08:00** Treffen auf dem *Schulgelände*\n- **[[10:00]]** Ankunft bei $\\frac{1}{2}$\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0]).toEqual({
+			type: "timeline",
+			attrs: { color: "purple" },
+			content: [
+				{ type: "timelineEntry", content: [{ type: "timelineTime", content: [{ type: "text", text: "20.02.2017" }] }, { type: "timelineText", content: [{ type: "text", text: "Ausflug nach Leipzig" }] }] },
+				expect.anything(),
+				expect.anything(),
+			],
+		});
+	});
+
+	it("reads and writes timelines inside tasks and columns and leaves out the default color", () => {
+		const source = "::::task\nOrder the events.\n\n:::timeline\n- **1914** Start\n:::\n::::\n\n::::columns\n:::timeline{color=green}\n- **1** One\n:::\n\nNext to it.\n::::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(roundTrip(":::timeline{color=blue}\n- **1914** Start\n:::\n")).toBe(":::timeline\n- **1914** Start\n:::\n");
+		const [task, columns] = parseWorksheet(source).content.content!;
+		expect([task.content![1].type, columns.content![0].type]).toEqual(["timeline", "timeline"]);
+	});
+
+	it.each([
+		["without a time", "- Ankunft", "- Ankunft"],
+		["without a time and with bold text", "- **&nbsp;** **Wichtig:** Abfahrt", "- **&nbsp;** **Wichtig:** Abfahrt"],
+		["empty", "-", "-"],
+		["with text that looks like a heading", "- \\# eins", "- \\# eins"],
+	])("writes an entry %s so that it reads back the same", (_, entry, written) => {
+		const source = `:::timeline\n${entry}\n:::\n`;
+		const content = parseWorksheet(source).content;
+
+		expect(serializeWorksheet({ meta: {}, content })).toBe(`:::timeline\n${written}\n:::\n`);
+		expect(parseWorksheet(serializeWorksheet({ meta: {}, content })).content).toEqual(content);
+		expect(content.content![0].content![0].content![0].content).toBeUndefined();
+	});
+
+	it.each([
+		["an unknown color", ":::timeline{color=black}\n- **1** One\n:::\n"],
+		["other attributes", ":::timeline{size=large}\n- **1** One\n:::\n"],
+		["a numbered list", ":::timeline\n1. **1** One\n:::\n"],
+		["a task list", ":::timeline\n- [ ] **1** One\n:::\n"],
+		["more than a list", ":::timeline\n- **1** One\n\nText\n:::\n"],
+		["entries with more than one paragraph", ":::timeline\n- **1** One\n\n  More\n:::\n"],
+	])("keeps a timeline with %s as it is", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes the default number of rows of lines without any", () => {
 		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
 	});

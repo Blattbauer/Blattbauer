@@ -383,6 +383,16 @@ describe("blocks menu", () => {
 		expect(document.querySelector(".subtask")!.textContent).toBe("-1; 3");
 	});
 
+	it("adds a timeline after the current block and starts typing at its first date", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=timeline]");
+		editor.commands.insertContent("1914");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n:::timeline\n- **1914**\n:::\n");
+		expect(document.querySelector(".timeline-text")!.getAttribute("data-placeholder")).toBe("Event");
+	});
+
 	it("gives the selected block a background and a pattern from the style menu", () => {
 		editor.commands.setContent("<p>Goals</p>");
 		editor.commands.setNodeSelection(0);

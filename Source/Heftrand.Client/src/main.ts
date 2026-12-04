@@ -364,6 +364,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	task: { type: "task", content: [{ type: "paragraph" }] },
 	choice: { type: "task", content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
 	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask" }] }] },
+	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
 	table: {
@@ -405,6 +406,12 @@ const commands: Record<string, () => void> = {
 		}
 	},
 	image: () => element("image-input").click(),
+	timeline: () => {
+		insertInTaskOrAfter(blockTemplates.timeline);
+		const { $from } = editor.state.selection;
+		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "timeline")!;
+		editor.commands.setTextSelection($from.start(depth) + 2);
+	},
 	table: () => {
 		insertInTaskOrAfter(blockTemplates.table);
 		const { $from } = editor.state.selection;

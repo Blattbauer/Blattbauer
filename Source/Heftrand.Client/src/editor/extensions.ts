@@ -5,7 +5,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { maxImageHeight, maxRows, minImageHeight, styleKeys } from "../format/markdown";
+import { maxImageHeight, maxRows, minImageHeight, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -30,7 +30,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|lines|table|qr|image)+",
+	content: "(paragraph|choice|subtasks|timeline|lines|table|qr|image)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, label: { default: "" }, ...styleAttributes() };
@@ -481,6 +481,179 @@ export const Subtask = Node.create({
 	},
 });
 
+/** Swatches that pick the color of a block, shown while the pointer is on it like the image tools. */
+function colorTools(colors: readonly string[], swatchAttribute: string, pick: (color: string) => void) {
+	const tools = document.createElement("span");
+	tools.className = "block-colors";
+	tools.contentEditable = "false";
+	const buttons = colors.map(color => {
+		const button = tools.appendChild(document.createElement("button"));
+		button.type = "button";
+		button.className = "icon-button";
+		button.dataset.value = color;
+		button.title = t(color[0].toUpperCase() + color.slice(1));
+		const swatch = button.appendChild(document.createElement("span"));
+		swatch.className = "swatch";
+		swatch.dataset[swatchAttribute] = color;
+		button.addEventListener("mousedown", event => event.preventDefault());
+		button.addEventListener("click", () => pick(color));
+		return button;
+	});
+	return {
+		tools,
+		show(current: string) {
+			for (const button of buttons) {
+				button.setAttribute("aria-pressed", String(button.dataset.value === current));
+			}
+		},
+	};
+}
+
+/** Entries with a date or time on the left, joined by a colored line with a circle for each entry. */
+export const Timeline = Node.create({
+	name: "timeline",
+	group: "block",
+	content: "timelineEntry+",
+	addAttributes() {
+		return { color: { default: "blue" } };
+	},
+	parseHTML() {
+		return [{ tag: "div.timeline", getAttrs: element => ({ color: element.dataset.color }) }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "timeline", "data-color": node.attrs.color }, ["div", { class: "timeline-entries" }, 0]];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "timeline";
+			const colors = colorTools(timelineColors, "color", color => setAttrs(editor, getPos, { color }));
+			const contentDOM = document.createElement("div");
+			contentDOM.className = "timeline-entries";
+			dom.append(colors.tools, contentDOM);
+			const render = (current: PmNode) => {
+				dom.dataset.color = current.attrs.color;
+				colors.show(current.attrs.color);
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => colors.tools.contains(event.target as globalThis.Node),
+				ignoreMutation: mutation => colors.tools.contains(mutation.target),
+			};
+		};
+	},
+});
+
+export const TimelineEntry = Node.create({
+	name: "timelineEntry",
+	content: "timelineTime timelineText",
+	defining: true,
+	parseHTML() {
+		return [{ tag: "div.timeline-entry" }];
+	},
+	renderHTML() {
+		return ["div", { class: "timeline-entry" }, 0];
+	},
+});
+
+/** Ends the timeline at an empty last entry, so the worksheet can go on with text after it. */
+function leaveTimeline(editor: Editor): boolean {
+	const { $from, empty } = editor.state.selection;
+	const entry = $from.node(-1);
+	const timeline = $from.node(-2);
+	if (!empty || entry.textContent !== "" || entry.content.size !== 4 || $from.indexAfter(-2) !== timeline.childCount) {
+		return false;
+	}
+	const { tr, schema } = editor.state;
+	const after = $from.after(-2);
+	const [from, to] = timeline.childCount === 1 ? [$from.before(-2), after] : [$from.before(-1), $from.after(-1)];
+	tr.insert(after, schema.nodes.paragraph.create()).delete(from, to);
+	editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + 1)).scrollIntoView());
+	return true;
+}
+
+export const TimelineTime = Node.create({
+	name: "timelineTime",
+	content: "inline*",
+	parseHTML() {
+		return [{ tag: "div.timeline-time" }];
+	},
+	renderHTML() {
+		return ["div", { class: "timeline-time", "data-placeholder": t("Date or time") }, 0];
+	},
+	addKeyboardShortcuts() {
+		const inTime = (editor: Editor) => editor.state.selection.empty && editor.state.selection.$from.parent.type.name === this.name;
+		return {
+			/** Enter goes on to the text of the entry, because a date or time is one line. */
+			Enter: ({ editor }) => {
+				if (!inTime(editor)) {
+					return false;
+				}
+				if (leaveTimeline(editor)) {
+					return true;
+				}
+				const { $from } = editor.state.selection;
+				return editor.commands.setTextSelection($from.after() + 1);
+			},
+			/** Backspace at the start of an empty entry removes it and goes back to the text of the entry before. */
+			Backspace: ({ editor }) => {
+				const { $from } = editor.state.selection;
+				if (!inTime(editor) || $from.parentOffset > 0) {
+					return false;
+				}
+				if ($from.node(-1).textContent !== "" || $from.index(-2) === 0) {
+					return true;
+				}
+				const tr = editor.state.tr.delete($from.before(-1), $from.after(-1));
+				editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.before(-1) - 2)));
+				return true;
+			},
+		};
+	},
+});
+
+export const TimelineText = Node.create({
+	name: "timelineText",
+	content: "inline*",
+	parseHTML() {
+		return [{ tag: "div.timeline-text" }];
+	},
+	renderHTML() {
+		return ["div", { class: "timeline-text", "data-placeholder": t("Event") }, 0];
+	},
+	addKeyboardShortcuts() {
+		const inText = (editor: Editor) => editor.state.selection.empty && editor.state.selection.$from.parent.type.name === this.name;
+		return {
+			/** Enter starts the next entry with its date or time. */
+			Enter: ({ editor }) => {
+				if (!inText(editor)) {
+					return false;
+				}
+				if (leaveTimeline(editor)) {
+					return true;
+				}
+				const { $from } = editor.state.selection;
+				const { tr, schema } = editor.state;
+				const after = $from.after(-1);
+				tr.insert(after, schema.nodes.timelineEntry.create(null, [schema.nodes.timelineTime.create(), schema.nodes.timelineText.create()]));
+				editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 2)).scrollIntoView());
+				return true;
+			},
+			/** Backspace at the start of the text goes back to the date or time instead of merging the two. */
+			Backspace: ({ editor }) => {
+				const { $from } = editor.state.selection;
+				if (!inText(editor) || $from.parentOffset > 0) {
+					return false;
+				}
+				return editor.commands.setTextSelection($from.before() - 1);
+			},
+		};
+	},
+});
+
 function atomView(className: string, attribute: string, render: (element: HTMLElement, value: string) => void, options: Omit<EditOptions, "value">) {
 	return ({ node, getPos, editor }: { node: PmNode; getPos: GetPos; editor: Editor }) => {
 		const dom = document.createElement("span");
@@ -627,6 +800,10 @@ export const extensions = [
 	ChoiceItem,
 	Subtasks,
 	Subtask,
+	Timeline,
+	TimelineEntry,
+	TimelineTime,
+	TimelineText,
 	MathInline,
 	Gap,
 	Raw,

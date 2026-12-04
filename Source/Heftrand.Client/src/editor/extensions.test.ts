@@ -182,3 +182,84 @@ describe("subtasks", () => {
 		expect(markdown()).toBe(":::task\n1.\n2.\n3. Second\n:::\n");
 	});
 });
+
+describe("timeline", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	const startOf = (type: string, index = 0) => {
+		const starts: number[] = [];
+		editor!.state.doc.descendants((node, position) => {
+			if (node.type.name === type) {
+				starts.push(position + 1);
+			}
+		});
+		return starts.at(index)!;
+	};
+
+	it("keeps a timeline unchanged and shows the time, a circle and the text of each entry", () => {
+		const source = ":::timeline{color=purple}\n- **20.02.2017** Ausflug nach Leipzig\n- **08:00** Treffen\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		const timeline = editor!.view.dom.querySelector<HTMLElement>(".timeline")!;
+		expect(timeline.dataset.color).toBe("purple");
+		expect([...timeline.querySelectorAll(".timeline-entry")].map(entry => [entry.querySelector(".timeline-time")!.textContent, entry.querySelector(".timeline-text")!.textContent]))
+			.toEqual([["20.02.2017", "Ausflug nach Leipzig"], ["08:00", "Treffen"]]);
+	});
+
+	it("changes the color of the line with the swatches", () => {
+		load(":::timeline\n- **1** One\n:::\n");
+		const swatch = (color: string) => editor!.view.dom.querySelector<HTMLButtonElement>(`.block-colors [data-value=${color}]`)!;
+		expect(swatch("blue").getAttribute("aria-pressed")).toBe("true");
+
+		swatch("green").click();
+
+		expect(markdown()).toBe(":::timeline{color=green}\n- **1** One\n:::\n");
+		expect(swatch("green").getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("goes from the time to the text with Enter and adds the next entry with Enter in the text", () => {
+		load(":::timeline\n-\n:::\n");
+		editor!.commands.setTextSelection(startOf("timelineTime"));
+
+		editor!.commands.insertContent("08:00");
+		press("Enter");
+		editor!.commands.insertContent("Treffen");
+		press("Enter");
+		editor!.commands.insertContent("08:30");
+		press("Enter");
+		editor!.commands.insertContent("Abfahrt");
+
+		expect(markdown()).toBe(":::timeline\n- **08:00** Treffen\n- **08:30** Abfahrt\n:::\n");
+	});
+
+	it("ends the timeline with Enter in an empty last entry and goes on with text after it", () => {
+		load("::::task\nOrder the events.\n\n:::timeline\n- **1** One\n:::\n::::\n");
+		editor!.commands.setTextSelection(startOf("timelineText") + 3);
+
+		press("Enter");
+		press("Enter");
+		editor!.commands.insertContent("Explain.");
+
+		expect(markdown()).toBe("::::task\nOrder the events.\n\n:::timeline\n- **1** One\n:::\n\nExplain.\n::::\n");
+	});
+
+	it("removes an empty entry with Backspace and goes back to the text before it", () => {
+		load(":::timeline\n- **1** One\n-\n:::\n");
+		editor!.commands.setTextSelection(startOf("timelineTime", 1));
+
+		press("Backspace");
+		editor!.commands.insertContent("!");
+
+		expect(markdown()).toBe(":::timeline\n- **1** One!\n:::\n");
+	});
+
+	it("goes back from the start of the text to the time with Backspace instead of merging them", () => {
+		load(":::timeline\n- **1** One\n:::\n");
+		editor!.commands.setTextSelection(startOf("timelineText"));
+
+		press("Backspace");
+		editor!.commands.insertContent("0");
+
+		expect(markdown()).toBe(":::timeline\n- **10** One\n:::\n");
+	});
+});

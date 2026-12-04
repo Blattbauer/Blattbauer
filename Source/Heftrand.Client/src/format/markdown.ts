@@ -118,6 +118,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					return { type: "box", attrs: styleOf(node), content };
 				}
 			}
+			if (node.name === "timeline") {
+				const timeline = timelineOf(node, source);
+				if (timeline) {
+					return timeline;
+				}
+			}
 			const [table, ...rest] = node.children ?? [];
 			const onlyHeader = Object.keys(node.attributes ?? {}).join() === "header" && node.attributes?.header === "none";
 			if (node.name === "table" && onlyHeader && table?.type === "table" && !table.align?.some(Boolean) && rest.length === 0) {
@@ -191,6 +197,53 @@ function imageOf(paragraph: MdNode): JSONContent | undefined {
 	return { type: "image", attrs };
 }
 
+export const timelineColors = ["blue", "green", "red", "orange", "purple", "gray"] as const;
+
+/**
+ * A list whose items start with the date or time in bold, so a timeline reads as a list without Heftrand.
+ * Other content is kept as it is, because it would not be written back the same.
+ */
+function timelineOf(node: MdNode, source: string): JSONContent | undefined {
+	const [list, ...rest] = node.children ?? [];
+	const color = node.attributes?.color ?? "blue";
+	const valid = rest.length === 0 && list?.type === "list" && !list.ordered
+		&& Object.keys(node.attributes ?? {}).every(key => key === "color") && (timelineColors as readonly string[]).includes(color)
+		&& (list.children ?? []).every(item => item.checked == null && (item.children ?? []).length <= 1 && (item.children ?? []).every(child => child.type === "paragraph"));
+	if (!valid) {
+		return undefined;
+	}
+	return {
+		type: "timeline",
+		attrs: { color },
+		content: list.children!.map(item => {
+			const [first, ...others] = item.children?.[0]?.children ?? [];
+			const timed = first?.type === "strong";
+			const time = timed ? parseInline(first.children ?? [], source, []) : [];
+			const text = parseInline(timed ? others : item.children?.[0]?.children ?? [], source, []);
+			if (text[0]?.type === "text") {
+				text[0] = { ...text[0], text: text[0].text!.trimStart() };
+				if (!text[0].text) {
+					text.shift();
+				}
+			}
+			const blank = time.every(part => part.type === "text" && !part.text?.trim());
+			return {
+				type: "timelineEntry",
+				content: [withContent({ type: "timelineTime" }, blank ? [] : time), withContent({ type: "timelineText" }, text)],
+			};
+		}),
+	};
+}
+
+/** An entry without a time whose text starts in bold gets a blank time, so the bold text is not read back as the time. */
+function serializeTimelineEntry(entry: JSONContent): string {
+	const [time, text] = entry.content ?? [];
+	const when = serializeInline(time?.content ?? []).trim();
+	const what = serializeInline(text?.content ?? []);
+	const head = when ? `**${when}**` : text?.content?.[0]?.marks?.some(mark => mark.type === "bold") ? "**&nbsp;**" : "";
+	return ["-", head, head ? what : escapeLineStart(what)].filter(Boolean).join(" ");
+}
+
 /** The attributes that style tasks and boxes. */
 export const styleKeys = ["border", "background", "pattern", "align"] as const;
 
@@ -220,7 +273,7 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONConten
 	for (const node of nodes) {
 		switch (node.type) {
 			case "text":
-				result.push(...parseText(node.value ?? "", marks));
+				result.push(text(node.value ?? "", marks));
 				break;
 			case "strong":
 				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "bold" }]));
@@ -233,14 +286,14 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONConten
 				break;
 			case "textDirective": {
 				const mark = directiveMark(node, source);
-				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark]) : parseText(sourceOf(node, source), marks)));
+				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark]) : [text(sourceOf(node, source), marks)]));
 				break;
 			}
 			default:
 				result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
 		}
 	}
-	return mergeText(result);
+	return mergeText(result).flatMap(node => node.type === "text" ? parseText(node.text!, (node.marks ?? []) as Mark[]) : [node]);
 }
 
 /** Only directives with a label are styles, so a `:large` in plain text such as `size:large` stays text. */
@@ -262,7 +315,7 @@ function directiveMark(node: MdNode, source: string): Mark | undefined {
 	return undefined;
 }
 
-/** Text directives such as the `:30` in `12:30` are no Heftrand syntax, so they are read back as text and must merge with their neighbours. */
+/** Text directives such as the `:30` in `12:30` are no Heftrand syntax, so they are read back as text and must merge with their neighbours before gaps like `[[12:30]]` are found. */
 function mergeText(nodes: JSONContent[]): JSONContent[] {
 	const result: JSONContent[] = [];
 	for (const node of nodes) {
@@ -335,6 +388,8 @@ function serializeBlock(node: JSONContent): string {
 			return (node.content ?? [])
 				.map((item, index) => `${index + 1}.${item.content?.length ? " " + escapeLineStart(serializeInline(item.content)) : ""}`)
 				.join("\n");
+		case "timeline":
+			return container("timeline", [node.attrs?.color && node.attrs.color !== "blue" ? `color=${node.attrs.color}` : ""], (node.content ?? []).map(serializeTimelineEntry).join("\n"));
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
 		case "image": {
