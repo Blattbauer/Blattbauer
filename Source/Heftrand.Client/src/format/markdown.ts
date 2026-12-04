@@ -135,9 +135,10 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 				}
 			}
 			const [table, ...rest] = node.children ?? [];
-			const onlyHeader = Object.keys(node.attributes ?? {}).join() === "header" && node.attributes?.header === "none";
-			if (node.name === "table" && onlyHeader && table?.type === "table" && !table.align?.some(Boolean) && rest.length === 0) {
-				return tableOf(table, source, false);
+			const tableOptions = Object.entries(node.attributes ?? {});
+			const knownOptions = tableOptions.length > 0 && tableOptions.every(([key, value]) => (key === "header" && value === "none") || (key === "striped" && value === ""));
+			if (node.name === "table" && knownOptions && table?.type === "table" && !table.align?.some(Boolean) && rest.length === 0) {
+				return { ...tableOf(table, source, node.attributes?.header !== "none"), attrs: { striped: "striped" in node.attributes! } };
 			}
 			if (node.name === "columns" && context === "top" && (node.children ?? []).length > 0) {
 				return { type: "columns", content: node.children!.map(child => parseBlock(child, source, "column")) };
@@ -446,7 +447,8 @@ function serializeBlock(node: JSONContent): string {
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
 			const table = [line(header), line(header.map(() => "---")), ...body.map(line)].join("\n");
 			const highlighted = node.content?.[0]?.content?.every(cell => cell.type === "tableHeader") ?? true;
-			return highlighted ? table : container("table", ["header=none"], table);
+			const options = [highlighted ? "" : "header=none", node.attrs?.striped ? "striped" : ""].filter(Boolean);
+			return options.length > 0 ? container("table", options, table) : table;
 		}
 		case "raw":
 			return String(node.attrs?.source ?? "");
@@ -463,7 +465,7 @@ function serializeCell(cell: JSONContent): string {
 	return (cell.content ?? []).map(paragraph => serializeInline(paragraph.content ?? [])).join(" ").replace(/(?<!\\)((?:\\\\)*)\|/g, "$1\\|");
 }
 
-/** GFM always has a header row, so a table whose first row is not highlighted comes in a `:::table{header=none}` container. */
+/** GFM always has a header row, so a table whose first row is not highlighted, or whose rows are striped, comes in a `:::table{header=none striped}` container. */
 function tableOf(node: MdNode, source: string, header: boolean): JSONContent {
 	const width = node.children?.[0]?.children?.length ?? 0;
 	return {

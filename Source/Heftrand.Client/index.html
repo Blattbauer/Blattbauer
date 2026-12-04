@@ -46,6 +46,7 @@
 		<symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 17 5-4 4 3 3-2 4 3"/></symbol>
 		<symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h1M19 14h1"/></symbol>
 		<symbol id="i-table" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M4 14.5h16M10 5v14"/></symbol>
+		<symbol id="i-table-stripes" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M5 10h14v4H5z" fill="currentColor" stroke="none"/></symbol>
 		<symbol id="i-row-add" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1"/><path d="M12 14v6M9 17h6"/></symbol>
 		<symbol id="i-column-add" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="16" rx="1"/><path d="M14 12h6M17 9v6"/></symbol>
 		<symbol id="i-row-delete" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1"/><path d="M9 17h6"/></symbol>
@@ -201,6 +202,7 @@
 				</div>
 				<div id="table-tools" class="block-tools" hidden>
 					<button class="icon-button" data-table="toggleHeaderRow" title="Highlight the first row" aria-pressed="true"><svg class="icon"><use href="#i-table-header"/></svg></button>
+					<button class="icon-button" data-table="toggleStripes" title="Shade every other row" aria-pressed="false"><svg class="icon"><use href="#i-table-stripes"/></svg></button>
 					<button class="icon-button" data-table="addRowAfter" title="Add row below"><svg class="icon"><use href="#i-row-add"/></svg></button>
 					<button class="icon-button" data-table="addColumnAfter" title="Add column to the right"><svg class="icon"><use href="#i-column-add"/></svg></button>
 					<button class="icon-button" data-table="deleteRow" title="Delete row"><svg class="icon"><use href="#i-row-delete"/></svg></button>

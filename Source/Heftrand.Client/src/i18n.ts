@@ -102,6 +102,7 @@ const german: Record<string, string> = {
 	"Duplicate": "Duplizieren",
 	"Delete": "Löschen",
 	"Highlight the first row": "Erste Zeile hervorheben",
+	"Shade every other row": "Jede zweite Zeile hinterlegen",
 	"Add row below": "Zeile darunter einfügen",
 	"Add column to the right": "Spalte rechts einfügen",
 	"Delete row": "Zeile löschen",

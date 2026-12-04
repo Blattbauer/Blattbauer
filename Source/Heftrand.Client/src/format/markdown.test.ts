@@ -134,6 +134,26 @@ describe("worksheet markdown", () => {
 		expect(roundTrip("| A |\n| --- |\n| Ja<br/>:circle[] |\n")).toBe("| A |\n| --- |\n| Ja<br>:circle[] |\n");
 	});
 
+	it.each([
+		[":::table{striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", true, "tableHeader"],
+		[":::table{header=none striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", true, "tableCell"],
+		[":::table{header=none}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", false, "tableCell"],
+	])("reads and writes the options of %j", (source, striped, firstCell) => {
+		const [table] = parseWorksheet(source).content.content!;
+
+		expect(table.attrs).toEqual({ striped });
+		expect(table.content![0].content![0].type).toBe(firstCell);
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it.each([
+		":::table{striped=no}\n| A |\n| --- |\n| 1 |\n:::\n",
+		":::table{color=red}\n| A |\n| --- |\n| 1 |\n:::\n",
+	])("keeps a table with unknown options as it is in %j", source => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes a task without points without attributes", () => {
 		expect(roundTrip(":::task\nDo it.\n:::\n")).toBe(":::task\nDo it.\n:::\n");
 	});

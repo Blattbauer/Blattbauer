@@ -1419,6 +1419,11 @@ body.dragging {
 	print-color-adjust: exact;
 }
 
+.ProseMirror table[data-striped] tr:nth-child(even) > td {
+	background: #e6e6e6;
+	print-color-adjust: exact;
+}
+
 .ProseMirror th p,
 .ProseMirror td p {
 	margin: 0;

@@ -815,6 +815,42 @@ export const Gap = Node.create({
 	},
 });
 
+declare module "@tiptap/core" {
+	interface Commands<ReturnType> {
+		stripedTable: { toggleStripes: () => ReturnType };
+	}
+}
+
+/** Rows shaded in turn, which guide the eye along long rows such as those of a self-assessment. */
+export const StripedTable = Table.extend({
+	addAttributes() {
+		return {
+			...this.parent?.(),
+			striped: {
+				default: false,
+				parseHTML: element => element.hasAttribute("data-striped"),
+				renderHTML: attributes => attributes.striped ? { "data-striped": "" } : {},
+			},
+		};
+	},
+	addCommands() {
+		return {
+			...this.parent?.(),
+			toggleStripes: () => ({ state, tr, dispatch }) => {
+				const { $from } = state.selection;
+				for (let depth = $from.depth; depth > 0; depth--) {
+					const node = $from.node(depth);
+					if (node.type.name === this.name) {
+						dispatch?.(tr.setNodeMarkup($from.before(depth), undefined, { ...node.attrs, striped: !node.attrs.striped }));
+						return true;
+					}
+				}
+				return false;
+			},
+		};
+	},
+});
+
 /** An empty circle to tick, for answers that are no multiple choice task, such as a self-assessment in a table. */
 export const Circle = Node.create({
 	name: "circle",
@@ -888,7 +924,7 @@ export const extensions = [
 	ColumnsCleanup,
 	Lines,
 	PageBreak,
-	Table.configure({ resizable: false }),
+	StripedTable.configure({ resizable: false }),
 	TableRow,
 	TableHeader.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),
 	TableCell.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),

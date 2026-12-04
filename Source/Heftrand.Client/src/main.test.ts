@@ -492,6 +492,23 @@ describe("blocks menu", () => {
 		expect(document.querySelectorAll(".ProseMirror th br:not(.ProseMirror-trailingBreak), .ProseMirror th .circle")).toHaveLength(2);
 	});
 
+	it("shades every other row of the table the cursor is in and turns it off again", () => {
+		const toggle = document.querySelector("[data-table=toggleStripes]")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=table]");
+		expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+		click("[data-table=toggleStripes]");
+		expect(markdown()).toBe("Before.\n\n:::table{striped}\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n:::\n");
+		expect(toggle.getAttribute("aria-pressed")).toBe("true");
+		expect(document.querySelector(".ProseMirror table")!.hasAttribute("data-striped")).toBe(true);
+
+		click("[data-table=toggleStripes]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect(toggle.getAttribute("aria-pressed")).toBe("false");
+	});
+
 	it("turns the highlighted first row of a table off and on again", () => {
 		const toggle = document.querySelector("[data-table=toggleHeaderRow]")!;
 		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
