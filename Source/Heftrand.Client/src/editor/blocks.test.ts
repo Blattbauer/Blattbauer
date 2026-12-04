@@ -128,9 +128,20 @@ describe("block tools", () => {
 		const header = editor.view.dom.querySelector(".task-header")!;
 
 		expect(header.querySelector(".task-score")).not.toBeNull();
-		expect(header.textContent).toBe(" / ");
 		expect(header.querySelector<HTMLInputElement>(".task-points")!.value).toBe("4");
 		expect(header.querySelector<HTMLInputElement>(".task-points-label")!.value).toBe("Punkte");
+		expect(header.textContent).toBe(" / 4 Punkte");
+	});
+
+	it("prints the points and their text as text, without the width of the fields", () => {
+		load(":::task{points=2 label=P}\nDo it.\n:::\n\n:::task{points=3}\nDo it.\n:::\n");
+		const printed = () => [...editor.view.dom.querySelectorAll(".task-points-print")].map(text => text.textContent);
+		expect(printed()).toEqual(["2 P", "3"]);
+
+		const label = editor.view.dom.querySelector<HTMLInputElement>(".task-points-label")!;
+		label.value = "Pkt.";
+		label.dispatchEvent(new Event("change"));
+		expect(printed()).toEqual(["2 Pkt.", "3"]);
 	});
 
 	it("keeps the points a worksheet already has", () => {

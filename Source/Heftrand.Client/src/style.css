@@ -762,6 +762,10 @@ button.primary:hover {
 	border-bottom: 1px solid var(--ink);
 }
 
+.task-points-print {
+	display: none;
+}
+
 .task-body p {
 	margin: 0 0 0.5rem;
 }
@@ -1471,19 +1475,13 @@ dialog input {
 		box-shadow: none;
 	}
 
-	.task-points {
-		appearance: textfield;
-		field-sizing: content;
-		width: auto;
-		padding: 0;
-		border: none;
+	.task-points,
+	.task-points-label {
+		display: none;
 	}
 
-	.task-points-label {
-		min-width: 0;
-		margin-left: 0.1rem;
-		padding: 0;
-		border: none;
+	.task-points-print {
+		display: inline;
 	}
 
 	.task,

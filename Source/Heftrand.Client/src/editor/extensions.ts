@@ -65,13 +65,16 @@ export const Task = Node.create({
 				rememberPointsLabel(text);
 				setAttrs(editor, getPos, { label: text });
 			});
-			header.append(score, " / ", points, label);
+			const printed = document.createElement("span");
+			printed.className = "task-points-print";
+			header.append(score, " / ", points, label, printed);
 			const contentDOM = document.createElement("div");
 			contentDOM.className = "task-body";
 			dom.append(header, contentDOM);
 			const render = (current: PmNode) => {
 				points.value = String(current.attrs.points);
 				label.value = current.attrs.label;
+				printed.textContent = `${current.attrs.points} ${current.attrs.label}`.trim();
 				dom.dataset.points = String(current.attrs.points);
 				for (const key of styleKeys) {
 					if (current.attrs[key]) {
