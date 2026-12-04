@@ -33,12 +33,15 @@ export class Repository {
 	 * IIS on the hosting checks every `Authorization` header against its own accounts and answers with a 401 and a browser login prompt.
 	 */
 	private get remote() {
+		const headers: Record<string, string> = this.settings.token
+			? { "X-Git-Authorization": `Basic ${btoa(`${this.settings.token}:x-oauth-basic`)}` }
+			: {};
 		return {
 			fs: this.fs,
 			http,
 			dir,
 			corsProxy,
-			headers: { "X-Git-Authorization": `Basic ${btoa(`${this.settings.token}:x-oauth-basic`)}` },
+			headers,
 		};
 	}
 
@@ -46,30 +49,42 @@ export class Repository {
 		return { name: this.settings.name, email: this.settings.email };
 	}
 
-	/** Reuses the local clone when it belongs to the same repository, so offline work survives a reload. */
+	/**
+	 * Reuses the local clone when it belongs to the same repository, so offline work survives a reload.
+	 * A clone counts only once it is complete: a failed clone leaves a repository on `master` behind,
+	 * because the browser file system cannot remove it, and work committed there would go to the wrong branch.
+	 */
 	static async open(settings: Settings): Promise<Repository> {
 		const fs = new LightningFS("heftrand");
 		const repository = new Repository(fs, settings);
-		if (await repository.remoteUrl() === settings.url) {
+		if (await repository.config("heftrand.url") === settings.url) {
 			return repository;
 		}
-		fs.init("heftrand", { wipe: true });
-		await repository.pfs.mkdir(dir).catch(() => undefined);
+		const wipe = async () => {
+			fs.init("heftrand", { wipe: true });
+			await repository.pfs.mkdir(dir).catch(() => undefined);
+		};
+		await wipe();
 		try {
 			await git.clone({ ...repository.remote, url: settings.url, singleBranch: true });
 		} catch (error) {
+			await wipe();
 			if (!(error instanceof Errors.NotFoundError) && !(error instanceof Errors.EmptyServerResponseError)) {
 				throw error;
 			}
-			await git.init({ fs: repository.fs, dir, defaultBranch: "main" });
-			await git.addRemote({ fs: repository.fs, dir, remote: "origin", url: settings.url, force: true });
+			await git.init({ fs, dir, defaultBranch: "main" });
+			await git.addRemote({ fs, dir, remote: "origin", url: settings.url });
 		}
+		if (!await repository.resolve("HEAD")) {
+			await git.writeRef({ fs, dir, ref: "HEAD", value: "refs/heads/main", symbolic: true, force: true });
+		}
+		await git.setConfig({ fs, dir, path: "heftrand.url", value: settings.url });
 		return repository;
 	}
 
-	private async remoteUrl(): Promise<string | undefined> {
+	private async config(path: string): Promise<string | undefined> {
 		try {
-			return await git.getConfig({ fs: this.fs, dir, path: "remote.origin.url" });
+			return await git.getConfig({ fs: this.fs, dir, path });
 		} catch {
 			return undefined;
 		}
