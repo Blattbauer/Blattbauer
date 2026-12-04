@@ -118,6 +118,8 @@ const german: Record<string, string> = {
 	"Add a topic and press Enter": "Thema eingeben und Enter drücken",
 	"Remove {topic}": "{topic} entfernen",
 	"Description": "Beschreibung",
+	"Language of the worksheet": "Sprache des Arbeitsblatts",
+	"Printed words are hyphenated by the rules of this language.": "Gedruckte Wörter werden nach den Regeln dieser Sprache getrennt.",
 	"What the worksheet is for, for the library": "Wofür das Arbeitsblatt gedacht ist, für die Bibliothek",
 	"Print": "Druck",
 	"Header color": "Farbe der Kopfzeile",

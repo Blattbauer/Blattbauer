@@ -89,6 +89,22 @@ describe("details", () => {
 		expect(written).toEqual({ title: "Fractions" });
 	});
 
+	it("shows, writes and removes the language of the worksheet, also one the panel does not offer", () => {
+		const written: Record<string, unknown> = { language: "fr" };
+		details.showDetails(written, "");
+		expect(field<HTMLSelectElement>("language").value).toBe("fr");
+
+		field<HTMLSelectElement>("language").value = "de";
+		fire(field("language"), "change");
+		details.applyDetail(written, "language");
+		expect(changes).toEqual(["language"]);
+		expect(written).toEqual({ language: "de" });
+
+		field<HTMLSelectElement>("language").value = "";
+		details.applyDetail(written, "language");
+		expect(written).toEqual({});
+	});
+
 	it("keeps a value the panel cannot show when another detail changes", () => {
 		const written: Record<string, unknown> = { grade: "5-6", difficulty: "tricky" };
 		details.showDetails(written, "");

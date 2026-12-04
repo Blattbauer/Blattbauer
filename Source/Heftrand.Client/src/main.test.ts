@@ -506,4 +506,19 @@ describe("header and footer", () => {
 
 		expect(header.dataset.color).toBeUndefined();
 	});
+
+	it("gives the sheet the language of the worksheet, so its words are hyphenated by the right rules", async () => {
+		const sheet = document.querySelector<HTMLElement>(".sheet")!;
+		const language = form.elements.namedItem("language") as HTMLSelectElement;
+		language.value = "de";
+		fire(language, "change");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		expect(sheet.lang).toBe("de");
+		expect(server.show("other", "number-line.md")).toContain("language: de\n");
+		language.value = "";
+		fire(language, "change");
+		expect(sheet.hasAttribute("lang")).toBe(false);
+	});
 });

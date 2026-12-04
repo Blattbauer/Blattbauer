@@ -691,6 +691,10 @@ button.primary:hover {
 	flex: 1;
 }
 
+.sheet[lang] .ProseMirror {
+	hyphens: auto;
+}
+
 .ProseMirror {
 	outline: none;
 	line-height: 1.6;

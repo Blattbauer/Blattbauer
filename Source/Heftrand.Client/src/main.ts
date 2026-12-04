@@ -177,6 +177,12 @@ function showPrintDetails() {
 		delete header.dataset.color;
 	}
 	showFooter(typeof meta.footer === "string" ? meta.footer : "");
+	const sheet = document.querySelector<HTMLElement>(".sheet")!;
+	if (typeof meta.language === "string") {
+		sheet.lang = meta.language;
+	} else {
+		sheet.removeAttribute("lang");
+	}
 }
 
 async function open(file: string) {
