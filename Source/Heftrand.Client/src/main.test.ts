@@ -408,8 +408,24 @@ describe("blocks menu", () => {
 		expect(markdown()).toBe("Before.\n\n| x |  |  |  |\n| --- | --- | --- | --- |\n|  |  |  |  |\n|  |  |  |  |\n|  |  |  |  |\n");
 		click("[data-table=deleteRow]");
 		click("[data-table=deleteColumn]");
-		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect(markdown()).toBe("Before.\n\n:::table{header=none}\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n:::\n");
 		editor.commands.setTextSelection(3);
 		expect(tools.hidden).toBe(true);
+	});
+
+	it("turns the highlighted first row of a table off and on again", () => {
+		const toggle = document.querySelector("[data-table=toggleHeaderRow]")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=table]");
+		expect(toggle.getAttribute("aria-pressed")).toBe("true");
+
+		click("[data-table=toggleHeaderRow]");
+		expect(markdown()).toBe("Before.\n\n:::table{header=none}\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n:::\n");
+		expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+		click("[data-table=toggleHeaderRow]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect(toggle.getAttribute("aria-pressed")).toBe("true");
 	});
 });

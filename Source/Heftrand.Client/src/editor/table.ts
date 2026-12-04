@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 
-type TableCommand = "addRowAfter" | "addColumnAfter" | "deleteRow" | "deleteColumn";
+type TableCommand = "addRowAfter" | "addColumnAfter" | "deleteRow" | "deleteColumn" | "toggleHeaderRow";
 
 /** Finds the table around the cursor, because rows and columns are changed where the cursor is. */
 export function tableAtCursor(editor: Editor): HTMLElement | undefined {
@@ -24,6 +24,8 @@ export function showTableTools(editor: Editor, sheet: HTMLElement, tools: HTMLEl
 		const table = tableAtCursor(editor);
 		tools.hidden = !table;
 		if (table) {
+			const header = table.querySelector("tr")?.querySelector(":scope > th") !== null;
+			tools.querySelector("[data-table=toggleHeaderRow]")?.setAttribute("aria-pressed", String(header));
 			const rect = table.getBoundingClientRect();
 			const sheetRect = sheet.getBoundingClientRect();
 			tools.style.left = `${rect.right - sheetRect.left - tools.offsetWidth}px`;

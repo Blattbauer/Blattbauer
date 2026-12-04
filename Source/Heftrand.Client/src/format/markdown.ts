@@ -118,6 +118,11 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					return { type: "box", attrs: styleOf(node), content };
 				}
 			}
+			const [table, ...rest] = node.children ?? [];
+			const onlyHeader = Object.keys(node.attributes ?? {}).join() === "header" && node.attributes?.header === "none";
+			if (node.name === "table" && onlyHeader && table?.type === "table" && !table.align?.some(Boolean) && rest.length === 0) {
+				return tableOf(table, source, false);
+			}
 			if (node.name === "columns" && context === "top" && (node.children ?? []).length > 0) {
 				return { type: "columns", content: node.children!.map(child => parseBlock(child, source, "column")) };
 			}
@@ -136,17 +141,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 		}
 		case "table":
 			if (!node.align?.some(Boolean)) {
-				const width = node.children?.[0]?.children?.length ?? 0;
-				return {
-					type: "table",
-					content: (node.children ?? []).map((row, index) => ({
-						type: "tableRow",
-						content: Array.from({ length: width }, (_, column) => ({
-							type: index === 0 ? "tableHeader" : "tableCell",
-							content: [withContent({ type: "paragraph" }, unescapeCellMath(parseInline(row.children?.[column]?.children ?? [], source, [])))],
-						})),
-					})),
-				};
+				return tableOf(node, source, true);
 			}
 			break;
 		case "list":
@@ -351,7 +346,9 @@ function serializeBlock(node: JSONContent): string {
 		case "table": {
 			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
-			return [line(header), line(header.map(() => "---")), ...body.map(line)].join("\n");
+			const table = [line(header), line(header.map(() => "---")), ...body.map(line)].join("\n");
+			const highlighted = node.content?.[0]?.content?.every(cell => cell.type === "tableHeader") ?? true;
+			return highlighted ? table : container("table", ["header=none"], table);
 		}
 		case "raw":
 			return String(node.attrs?.source ?? "");
@@ -366,6 +363,21 @@ function serializeBlock(node: JSONContent): string {
  */
 function serializeCell(cell: JSONContent): string {
 	return (cell.content ?? []).map(paragraph => serializeInline(paragraph.content ?? [])).join(" ").replace(/(?<!\\)((?:\\\\)*)\|/g, "$1\\|");
+}
+
+/** GFM always has a header row, so a table whose first row is not highlighted comes in a `:::table{header=none}` container. */
+function tableOf(node: MdNode, source: string, header: boolean): JSONContent {
+	const width = node.children?.[0]?.children?.length ?? 0;
+	return {
+		type: "table",
+		content: (node.children ?? []).map((row, index) => ({
+			type: "tableRow",
+			content: Array.from({ length: width }, (_, column) => ({
+				type: index === 0 && header ? "tableHeader" : "tableCell",
+				content: [withContent({ type: "paragraph" }, unescapeCellMath(parseInline(row.children?.[column]?.children ?? [], source, [])))],
+			})),
+		})),
+	};
 }
 
 /** The math parser keeps the escaped pipes of a cell, which text and gaps lose by themselves. */

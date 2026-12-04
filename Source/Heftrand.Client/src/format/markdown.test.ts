@@ -266,6 +266,24 @@ Striped.
 		expect(task.content![1].type).toBe("table");
 	});
 
+	it("reads and writes tables without a highlighted first row, also inside tasks", () => {
+		const source = ":::table{header=none}\n| 1 | 2 |\n| --- | --- |\n| 3 | 4 |\n:::\n\n::::task\nAdd them.\n\n:::table{header=none}\n| a | b |\n| --- | --- |\n:::\n::::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [table, task] = parseWorksheet(source).content.content!;
+		expect(table.content!.map(row => row.content!.map(cell => cell.type))).toEqual([["tableCell", "tableCell"], ["tableCell", "tableCell"]]);
+		expect(task.content![1].content![0].content![0].type).toBe("tableCell");
+	});
+
+	it.each([
+		":::table{header=none x=1}\n| 1 |\n| --- |\n:::",
+		":::table{header=bold}\n| 1 |\n| --- |\n:::",
+		":::table{header=none}\n| 1 |\n| --- |\n\nText\n:::",
+	])("keeps the unknown table container %j as it is", source => {
+		expect(parseWorksheet(source).content.content![0].type).not.toBe("table");
+		expect(roundTrip(source)).toBe(`${source}\n`);
+	});
+
 	it("writes tables in one style and fills short rows with empty cells", () => {
 		expect(roundTrip("|a|b|\n|-|-|\n|1|\n")).toBe("| a | b |\n| --- | --- |\n| 1 |  |\n");
 	});
