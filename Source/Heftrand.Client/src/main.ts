@@ -246,6 +246,18 @@ async function moveTo(folder: string) {
 	await commitAndSync();
 }
 
+/** Today only the time, then "Yesterday", then the day; the full date is in the tooltip. */
+function shortDate(date: Date): string {
+	const day = (offset: number) => new Date(Date.now() - offset * 86400000).toDateString();
+	if (date.toDateString() === day(0)) {
+		return date.toLocaleTimeString(undefined, { timeStyle: "short" });
+	}
+	if (date.toDateString() === day(1)) {
+		return t("Yesterday");
+	}
+	return date.toLocaleDateString(undefined, date.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { dateStyle: "medium" });
+}
+
 async function showHistory() {
 	const list = element("history");
 	list.replaceChildren();
@@ -255,12 +267,12 @@ async function showHistory() {
 	const file = currentFile;
 	for (const version of await repository.history(file)) {
 		const button = document.createElement("button");
-		const date = document.createElement("span");
-		date.textContent = version.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-		const message = document.createElement("small");
-		message.textContent = version.message;
-		button.append(date, message);
-		button.title = t("Restore this version");
+		const message = document.createElement("span");
+		message.textContent = version.message.replace(file, file.slice(file.lastIndexOf("/") + 1));
+		const date = document.createElement("small");
+		date.textContent = shortDate(version.date);
+		button.append(message, date);
+		button.title = t("Restore the version from {date}", { date: version.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) });
 		button.addEventListener("click", async () => {
 			if (confirm(t("Restore the version from {date}? Your current version stays in the history.", { date: version.date.toLocaleString() }))) {
 				load(await repository!.readVersion(version.oid, file));
