@@ -2260,13 +2260,14 @@ body.dragging {
 	opacity: 1;
 }
 
-/* In a narrow column the tools wrap below the code instead of squeezing it. */
 .qr {
+	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
 	gap: 0.5rem;
 	margin: 0.5rem 0 1rem;
+	break-inside: avoid;
 }
 
 .qr > span {
@@ -2277,6 +2278,25 @@ body.dragging {
 	cursor: pointer;
 }
 
+.qr-caption {
+	flex: 1 0 100%;
+	order: 1;
+	white-space: pre-line;
+}
+
+/* Beside the code while at least 4 cm are left, below it otherwise. */
+.qr[data-placement="right"] .qr-caption {
+	flex: 1 1 4cm;
+	order: 0;
+	min-width: 0;
+}
+
+.qr-caption a {
+	display: block;
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
 .qr[data-size="small"] > span {
 	width: 2cm;
 }
@@ -2285,21 +2305,47 @@ body.dragging {
 	width: 4.5cm;
 }
 
+/* Floats below the code, so the tools never take room from the code or its caption. */
 .qr-tools {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 1;
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	gap: 0.15rem;
+	max-width: 100%;
+	box-sizing: border-box;
 	padding: 0.15rem;
 	border: 1px solid var(--line);
 	border-radius: 6px;
 	background: white;
 	font-size: 0.8rem;
 	opacity: 0;
+	pointer-events: none;
 }
 
 .qr:hover .qr-tools,
 .qr.ProseMirror-selectednode .qr-tools,
 .qr-tools:focus-within {
 	opacity: 1;
+	pointer-events: auto;
+}
+
+.qr-tools label {
+	display: flex;
+	align-items: center;
+	padding: 0 0.4rem;
+}
+
+.qr-caption-input {
+	flex: 1 1 10rem;
+	min-width: 0;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	font: inherit;
+	resize: vertical;
 }
 
 .qr-tools button {

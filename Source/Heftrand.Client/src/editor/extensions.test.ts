@@ -544,6 +544,48 @@ describe("QR code", () => {
 		size("medium").click();
 		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe("::qr{url=\"https://example.org\"}\n");
 	});
+
+	it("changes its caption, shown link and placement with its tools and shows them next to the code", () => {
+		load("::qr{url=\"https://example.org\"}\n");
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+		const qr = editor!.view.dom.querySelector<HTMLElement>(".qr")!;
+		const caption = qr.querySelector<HTMLTextAreaElement>(".qr-tools textarea")!;
+		const showLink = qr.querySelector<HTMLInputElement>(".qr-tools input[type=checkbox]")!;
+		const placement = (value: string) => qr.querySelector<HTMLButtonElement>(`.qr-tools [data-placement=${value}]`)!;
+		const shown = qr.querySelector<HTMLElement>(".qr-caption")!;
+		expect(shown.hidden).toBe(true);
+		expect(placement("below").getAttribute("aria-pressed")).toBe("true");
+
+		caption.value = "  Link 1:\r\nVideo ";
+		caption.dispatchEvent(new Event("change"));
+		showLink.checked = true;
+		showLink.dispatchEvent(new Event("change"));
+		placement("right").click();
+
+		expect(markdown()).toBe("::qr{url=\"https://example.org\" caption=\"Link 1:&#10;Video\" link placement=right}\n");
+		expect(shown.hidden).toBe(false);
+		expect(shown.textContent).toBe("Link 1:\nVideohttps://example.org");
+		expect(shown.querySelector("a")!.getAttribute("href")).toBe("https://example.org");
+		expect(qr.dataset.placement).toBe("right");
+		expect(placement("right").getAttribute("aria-pressed")).toBe("true");
+
+		caption.value = "";
+		caption.dispatchEvent(new Event("change"));
+		showLink.checked = false;
+		showLink.dispatchEvent(new Event("change"));
+		placement("below").click();
+
+		expect(markdown()).toBe("::qr{url=\"https://example.org\"}\n");
+		expect(shown.hidden).toBe(true);
+		expect(shown.querySelector("a")).toBeNull();
+		expect(qr.dataset.placement).toBeUndefined();
+	});
+
+	it("keeps the caption, shown link and placement when it passes through the editor", () => {
+		const source = "::qr{url=\"https://example.org\" caption=\"Say &quot;hi&quot; &amp;&#10;wave\" link placement=right size=small}\n";
+
+		expect(throughEditor(source)).toBe(source);
+	});
 });
 
 describe("Home and End", () => {

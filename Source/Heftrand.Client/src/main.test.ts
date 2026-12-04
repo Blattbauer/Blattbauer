@@ -523,7 +523,7 @@ describe("blocks menu", () => {
 		press(input, "Enter");
 		await until(() => editor.getJSON().content!.length > 1, "the QR code");
 
-		expect(editor.getJSON().content![1]).toEqual({ type: "qr", attrs: { url: "https://example.org/video", size: "medium" } });
+		expect(editor.getJSON().content![1]).toEqual({ type: "qr", attrs: { url: "https://example.org/video", size: "medium", caption: "", link: false, placement: "below" } });
 	});
 
 	it("stores a chosen image in the repository and syncs it with the worksheet", async () => {

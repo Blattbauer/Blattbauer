@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrSizes, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -408,34 +408,94 @@ export const Qr = Node.create({
 	group: "block",
 	atom: true,
 	addAttributes() {
-		return { url: { default: "" }, size: { default: "medium" } };
+		return { url: { default: "" }, size: { default: "medium" }, caption: { default: "" }, link: { default: false }, placement: { default: "below" } };
 	},
 	parseHTML() {
-		return [{ tag: "div.qr", getAttrs: element => ({ url: element.dataset.url, size: element.dataset.size ?? "medium" }) }];
+		return [{
+			tag: "div.qr",
+			getAttrs: element => ({
+				url: element.dataset.url,
+				size: element.dataset.size ?? "medium",
+				caption: element.dataset.caption ?? "",
+				link: element.dataset.link === "true",
+				placement: element.dataset.placement ?? "below",
+			}),
+		}];
 	},
 	renderHTML({ node }) {
-		return ["div", { class: "qr", "data-url": node.attrs.url, "data-size": node.attrs.size }];
+		const { url, size, caption, link, placement } = node.attrs;
+		return ["div", { class: "qr", "data-url": url, "data-size": size, "data-caption": caption, "data-link": String(link), "data-placement": placement }];
 	},
 	addNodeView() {
 		return ({ node, getPos, editor }) => {
 			const dom = document.createElement("div");
 			dom.className = "qr";
-			dom.dataset.size = node.attrs.size;
 			const code = dom.appendChild(document.createElement("span"));
 			renderQr(code, node.attrs.url);
+			const captionBox = dom.appendChild(document.createElement("div"));
+			captionBox.className = "qr-caption";
+			const captionText = captionBox.appendChild(document.createElement("span"));
+			const link = document.createElement("a");
+			link.target = "_blank";
+			link.rel = "noopener";
 			const tools = dom.appendChild(document.createElement("div"));
 			tools.className = "qr-tools";
 			tools.contentEditable = "false";
-			const sizeButtons = qrSizes.map(size => {
+			const toggle = (text: string, data: Record<string, string>, attrs: Record<string, unknown>) => {
 				const button = tools.appendChild(document.createElement("button"));
 				button.type = "button";
-				button.dataset.size = size;
-				button.textContent = t({ small: "Small", medium: "Medium", large: "Large" }[size]);
-				button.setAttribute("aria-pressed", String(size === node.attrs.size));
+				Object.assign(button.dataset, data);
+				button.textContent = text;
 				button.addEventListener("mousedown", event => event.preventDefault());
-				button.addEventListener("click", () => setAttrs(editor, getPos, { size }));
+				button.addEventListener("click", () => setAttrs(editor, getPos, attrs));
 				return button;
-			});
+			};
+			const sizeButtons = qrSizes.map(size => toggle(t({ small: "Small", medium: "Medium", large: "Large" }[size]), { size }, { size }));
+			const placementButtons = qrPlacements.map(placement => toggle(t({ below: "Below", right: "Right" }[placement]), { placement }, { placement }));
+			const showLinkLabel = tools.appendChild(document.createElement("label"));
+			const showLink = showLinkLabel.appendChild(document.createElement("input"));
+			showLink.type = "checkbox";
+			showLinkLabel.append(" ", t("Show link"));
+			showLink.addEventListener("change", () => setAttrs(editor, getPos, { link: showLink.checked }));
+			const caption = tools.appendChild(document.createElement("textarea"));
+			caption.className = "qr-caption-input";
+			caption.rows = 2;
+			caption.placeholder = t("Caption");
+			caption.setAttribute("aria-label", t("Caption"));
+			caption.addEventListener("change", () => setAttrs(editor, getPos, { caption: caption.value.replace(/\r\n?/g, "\n").trim() }));
+			const show = (current: PmNode) => {
+				const { url, size, caption: text, link: linked, placement } = current.attrs;
+				dom.dataset.size = size;
+				if (placement === "right") {
+					dom.dataset.placement = placement;
+				} else {
+					delete dom.dataset.placement;
+				}
+				captionBox.hidden = !text && !linked;
+				captionText.textContent = text;
+				if (/^https?:/i.test(url)) {
+					link.href = url;
+				} else {
+					link.removeAttribute("href");
+				}
+				link.textContent = url;
+				if (linked) {
+					captionBox.append(link);
+				} else {
+					link.remove();
+				}
+				showLink.checked = linked;
+				if (document.activeElement !== caption) {
+					caption.value = text;
+				}
+				for (const button of sizeButtons) {
+					button.setAttribute("aria-pressed", String(button.dataset.size === size));
+				}
+				for (const button of placementButtons) {
+					button.setAttribute("aria-pressed", String(button.dataset.placement === placement));
+				}
+			};
+			show(node);
 			code.addEventListener("click", async () => {
 				const url = await editValue(editor, code.getBoundingClientRect(), { ...qrOptions, value: node.attrs.url });
 				if (url) {
@@ -451,10 +511,7 @@ export const Qr = Node.create({
 					if (updated.attrs.url !== node.attrs.url) {
 						renderQr(code, updated.attrs.url);
 					}
-					dom.dataset.size = updated.attrs.size;
-					for (const button of sizeButtons) {
-						button.setAttribute("aria-pressed", String(button.dataset.size === updated.attrs.size));
-					}
+					show(updated);
 					node = updated;
 					return true;
 				},

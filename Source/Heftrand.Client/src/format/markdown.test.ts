@@ -714,7 +714,31 @@ Watch the video first.
 		const source = "::qr{url=\"https://example.org/video\"}\n\n:::task\nWatch the video.\n\n::qr{url=\"https://example.org/a\"}\n:::\n";
 
 		expect(roundTrip(source)).toBe(source);
-		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "qr", attrs: { url: "https://example.org/video", size: "medium" } });
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "qr", attrs: { url: "https://example.org/video", size: "medium", caption: "", link: false, placement: "below" } });
+	});
+
+	it("reads and writes the caption, the shown link and the placement of QR codes", () => {
+		const source = "::qr{url=\"https://example.org/a\" caption=\"Link1: Interaktive Erklärung: Dreiecke beschriften\" link placement=right size=small}\n\n::qr{url=\"https://example.org/b\" link}\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content!.map(qr => qr.attrs)).toEqual([
+			{ url: "https://example.org/a", size: "small", caption: "Link1: Interaktive Erklärung: Dreiecke beschriften", link: true, placement: "right" },
+			{ url: "https://example.org/b", size: "medium", caption: "", link: true, placement: "below" },
+		]);
+		expect(roundTrip("::qr{size=large placement=below url=\"https://example.org/c\" caption=\"\"}\n")).toBe("::qr{url=\"https://example.org/c\" size=large}\n");
+	});
+
+	it.each(["Line one\nline two", "Say \"hi\" & <b>wave</b>", "A literal &#10; and &amp; {x}", "\n"])("keeps the caption %j of a QR code", caption => {
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "qr", attrs: { url: "https://a.org", caption } }] } });
+
+		expect(markdown.trimEnd().split("\n")).toHaveLength(1);
+		expect(parseWorksheet(markdown).content.content).toEqual([{ type: "qr", attrs: { url: "https://a.org", size: "medium", caption, link: false, placement: "below" } }]);
+	});
+
+	it("writes line breaks in the caption of a QR code as character references", () => {
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "qr", attrs: { url: "https://a.org", caption: "Link 1:\nVideo" } }] } });
+
+		expect(markdown).toBe("::qr{url=\"https://a.org\" caption=\"Link 1:&#10;Video\"}\n");
 	});
 
 	it("reads and writes the size of QR codes and leaves out the default size", () => {
@@ -728,10 +752,18 @@ Watch the video first.
 	it.each(["https://example.org/?a=1&b=2", "https://example.org/?q=\"quoted\"&amp;", "https://example.org/{x} y"])("keeps the link %j of a QR code", url => {
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "qr", attrs: { url } }] } });
 
-		expect(parseWorksheet(markdown).content.content).toEqual([{ type: "qr", attrs: { url, size: "medium" } }]);
+		expect(parseWorksheet(markdown).content.content).toEqual([{ type: "qr", attrs: { url, size: "medium", caption: "", link: false, placement: "below" } }]);
 	});
 
-	it.each(["::qr", "::qr{url=\"\"}", "::qr{url=\"https://a.org\" size=2}", "::qr{url=\"https://a.org\" color=red}", "::qr[label]{url=\"https://a.org\"}"])("keeps %j as it is", source => {
+	it.each([
+		"::qr",
+		"::qr{url=\"\"}",
+		"::qr{url=\"https://a.org\" size=2}",
+		"::qr{url=\"https://a.org\" color=red}",
+		"::qr[label]{url=\"https://a.org\"}",
+		"::qr{url=\"https://a.org\" placement=left}",
+		"::qr{url=\"https://a.org\" link=yes}",
+	])("keeps %j as it is", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 	});
 

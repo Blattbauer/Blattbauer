@@ -182,9 +182,10 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if ((lineKinds as readonly (string | undefined)[]).includes(node.name) && onlyRows && Number.isInteger(rows) && rows >= 1 && rows <= maxRows) {
 				return { type: "lines", attrs: { kind: node.name, rows } };
 			}
-			const { url, size = "medium", ...otherQr } = node.attributes ?? {};
-			if (node.name === "qr" && url && Object.keys(otherQr).length === 0 && (qrSizes as readonly (string | null)[]).includes(size) && !node.children?.length) {
-				return { type: "qr", attrs: { url, size } };
+			const { url, size = "medium", caption = "", link, placement = "below", ...otherQr } = node.attributes ?? {};
+			if (node.name === "qr" && url && Object.keys(otherQr).length === 0 && (qrSizes as readonly (string | null)[]).includes(size)
+				&& (qrPlacements as readonly (string | null)[]).includes(placement) && (link == null || link === "") && !node.children?.length) {
+				return { type: "qr", attrs: { url, size, caption: caption ?? "", link: link === "", placement } };
 			}
 			if (node.name === "pagebreak" && context === "top" && !Object.keys(node.attributes ?? {}).length && !node.children?.length) {
 				return { type: "pageBreak" };
@@ -282,6 +283,12 @@ function isScore(node: MdNode): boolean {
 
 /** Codes 2, 3 and 4.5 cm wide; medium is the default. */
 export const qrSizes = ["small", "medium", "large"] as const;
+
+/** Where the caption goes; below is the default. */
+export const qrPlacements = ["below", "right"] as const;
+
+/** Line breaks become `&#10;`, because a directive and its attributes stay on one line. */
+const qrAttribute = (value: unknown) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/\r?\n/g, "&#10;");
 
 export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 
@@ -571,10 +578,20 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		}
 		case "figure":
 			return container("figure", [], String(node.attrs?.source ?? "").trimEnd());
-		case "qr":
-			return node.attrs?.url
-				? `::qr{url="${String(node.attrs.url).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"${node.attrs.size && node.attrs.size !== "medium" ? ` size=${node.attrs.size}` : ""}}`
-				: "";
+		case "qr": {
+			if (!node.attrs?.url) {
+				return "";
+			}
+			const { url, caption, link, placement, size } = node.attrs;
+			const options = [
+				`url="${qrAttribute(url)}"`,
+				caption ? `caption="${qrAttribute(caption)}"` : "",
+				link ? "link" : "",
+				placement && placement !== "below" ? `placement=${placement}` : "",
+				size && size !== "medium" ? `size=${size}` : "",
+			];
+			return `::qr{${options.filter(Boolean).join(" ")}}`;
+		}
 		case "table": {
 			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
