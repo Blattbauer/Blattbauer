@@ -28,13 +28,14 @@ export class Repository {
 		return this.fs.promises;
 	}
 
+	/** Sends the token with every request instead of waiting for a 401, because the hosting turns every 401 into a browser login prompt. */
 	private get remote() {
 		return {
 			fs: this.fs,
 			http,
 			dir,
 			corsProxy,
-			onAuth: () => ({ username: this.settings.token, password: "x-oauth-basic" }),
+			headers: { Authorization: `Basic ${btoa(`${this.settings.token}:x-oauth-basic`)}` },
 		};
 	}
 

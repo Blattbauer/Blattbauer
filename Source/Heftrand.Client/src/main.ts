@@ -28,6 +28,13 @@ const editor = new Editor({
 	onUpdate: () => changed(),
 });
 
+function describe(error: unknown): string {
+	const message = (error as Error).message;
+	return message.includes("403")
+		? "GitHub refused access. Check that the token is valid and has Contents: Read and write on this repository."
+		: message;
+}
+
 function setStatus(text: string, isError = false) {
 	status.textContent = text;
 	status.classList.toggle("error", isError);
@@ -127,7 +134,7 @@ async function sync(): Promise<boolean> {
 		await showHistory();
 		return true;
 	} catch (error) {
-		setStatus(`Sync failed: ${(error as Error).message}`, true);
+		setStatus(`Sync failed: ${describe(error)}`, true);
 		return false;
 	}
 }
@@ -230,7 +237,7 @@ async function connect(settings: Settings) {
 			}
 		}
 	} catch (error) {
-		setStatus(`Could not open the repository: ${(error as Error).message}`, true);
+		setStatus(`Could not open the repository: ${describe(error)}`, true);
 	}
 }
 

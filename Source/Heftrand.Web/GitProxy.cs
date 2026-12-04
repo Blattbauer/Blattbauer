@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Heftrand.Web;
 
 /// <summary>
@@ -5,6 +7,7 @@ namespace Heftrand.Web;
 /// </summary>
 /// <remarks>
 ///     Only the Git endpoints of allowed hosts are relayed, so the proxy cannot be misused to reach anything else. Nothing is stored or logged.
+///     A rejected token is reported as 403 instead of 401, because IIS on the hosting adds a login challenge to every 401 and the browser would show its own password prompt.
 /// </remarks>
 public static class GitProxy
 {
@@ -49,7 +52,9 @@ public static class GitProxy
 
 		using var response = await clientFactory.CreateClient(ClientName)
 			.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
-		context.Response.StatusCode = (int)response.StatusCode;
+		context.Response.StatusCode = response.StatusCode == HttpStatusCode.Unauthorized
+			? StatusCodes.Status403Forbidden
+			: (int)response.StatusCode;
 		context.Response.ContentType = response.Content.Headers.ContentType?.ToString();
 		context.Response.Headers.CacheControl = "no-store";
 		await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);

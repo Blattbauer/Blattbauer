@@ -71,7 +71,8 @@ public class GitProxyTests
 
 		var response = await factory.CreateClient().GetAsync("/git-proxy/github.com/owner/repo.git/info/refs?service=git-upload-pack");
 
-		await That(response.StatusCode).IsEqualTo(HttpStatusCode.Unauthorized);
+		await That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden)
+			.Because("IIS on the hosting adds a login challenge to every 401");
 		await That(response.Headers.WwwAuthenticate).IsEmpty()
 			.Because("the browser would show its own login prompt instead of letting the editor ask for a token");
 	}
