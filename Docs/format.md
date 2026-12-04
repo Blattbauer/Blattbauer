@@ -60,7 +60,7 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 |---|---|---|
 | Heading | `## Text` | Structures the worksheet into sections. |
 | Information text | A paragraph | Text for the students that is not a task. |
-| Task | `:::task{points=2}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0. Contains paragraphs, multiple choice lists, subtasks, writing space, tables, QR codes and images. |
+| Task | `:::task{points=2 label=P}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0, which shows no points. A task with points shows a blank for the score, then `/ 2` and the `label`, for example `___ / 2 P`. A `label` with spaces is quoted, `label="von 2 P"`. Contains paragraphs, multiple choice lists, subtasks, writing space, tables, QR codes and images. |
 | Multiple choice | `- [x] Right` / `- [ ] Wrong` | A task list inside a task. `[x]` marks a correct answer. |
 | Subtasks | `1. First` / `2. Second` | A numbered list inside a task, lettered a), b), c) on the worksheet. Each subtask is one line of text, formulas and gaps. Other numbered lists, for example ones that start at another number or have more than one paragraph in an item, are kept as they are. |
 | Writing lines | `::lines{rows=3}` | Ruled lines 9 mm apart for the students to write on. `rows` is 1 to 40 and defaults to 3. |

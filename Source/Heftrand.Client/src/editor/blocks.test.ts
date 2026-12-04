@@ -93,19 +93,44 @@ describe("block tools", () => {
 	});
 
 	it("turns the points of a task on and off and keeps its style and the selection", () => {
+		localStorage.clear();
 		load(":::task{border=line}\nDo it.\n:::\n");
 		const task = editor.view.dom.querySelector<HTMLElement>(".task")!;
 		expect(hasPoints(selectFirst())).toBe(false);
 		expect(task.dataset.points).toBe("0");
 
 		toggleBlockPoints(editor, selectFirst());
-		expect(markdown()).toBe(":::task{points=1 border=line}\nDo it.\n:::\n");
+		expect(markdown()).toBe(":::task{points=1 label=P border=line}\nDo it.\n:::\n");
 		expect(hasPoints(selectFirst())).toBe(true);
 		expect(task.dataset.points).toBe("1");
 
 		toggleBlockPoints(editor, selectFirst());
 		expect(markdown()).toBe(":::task{border=line}\nDo it.\n:::\n");
 		expect(selectedBlock(editor)?.node.type.name).toBe("task");
+	});
+
+	it("starts the points of the next task with the text typed last after the points", () => {
+		localStorage.clear();
+		load(":::task{points=4 label=P}\nFirst.\n:::\n\n:::task\nSecond.\n:::\n");
+		const label = editor.view.dom.querySelector<HTMLInputElement>(".task-points-label")!;
+		expect(label.value).toBe("P");
+
+		label.value = " Pkt. ";
+		label.dispatchEvent(new Event("change"));
+		editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
+		toggleBlockPoints(editor, selectedBlock(editor)!);
+
+		expect(markdown()).toBe(":::task{points=4 label=Pkt.}\nFirst.\n:::\n\n:::task{points=1 label=Pkt.}\nSecond.\n:::\n");
+	});
+
+	it("shows a task with points as a blank, the points and their text", () => {
+		load(":::task{points=4 label=\"Punkte\"}\nDo it.\n:::\n");
+		const header = editor.view.dom.querySelector(".task-header")!;
+
+		expect(header.querySelector(".task-score")).not.toBeNull();
+		expect(header.textContent).toBe(" / ");
+		expect(header.querySelector<HTMLInputElement>(".task-points")!.value).toBe("4");
+		expect(header.querySelector<HTMLInputElement>(".task-points-label")!.value).toBe("Punkte");
 	});
 
 	it("keeps the points a worksheet already has", () => {

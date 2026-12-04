@@ -107,9 +107,19 @@ export function alignBlock(editor: Editor, block: Block, align: "left" | "center
 
 export const hasPoints = (block: Block) => block.node.type.name === "task" && Number(block.node.attrs.points) > 0;
 
+const pointsLabelKey = "heftrand.pointsLabel";
+
+/** The text after the points that the teacher typed last, which the next task with points starts with. */
+export const lastPointsLabel = () => localStorage.getItem(pointsLabelKey) ?? "P";
+
+export function rememberPointsLabel(label: string) {
+	localStorage.setItem(pointsLabelKey, label);
+}
+
 /** Points are off at 0, so a task without points stays plain in the Markdown; turning them on starts at one point. */
 export function toggleBlockPoints(editor: Editor, block: Block) {
-	const tr = editor.state.tr.setNodeMarkup(block.pos, undefined, { ...block.node.attrs, points: hasPoints(block) ? 0 : 1 });
+	const attrs = hasPoints(block) ? { points: 0, label: "" } : { points: 1, label: lastPointsLabel() };
+	const tr = editor.state.tr.setNodeMarkup(block.pos, undefined, { ...block.node.attrs, ...attrs });
 	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, block.pos)));
 }
 

@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
 import { maxImageHeight, maxRows, minImageHeight, styleKeys } from "../format/markdown";
-import { ColumnsCleanup } from "./blocks";
+import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
 import { editValue, type EditOptions } from "./popover";
 
@@ -32,7 +32,7 @@ export const Task = Node.create({
 	content: "(paragraph|choice|subtasks|lines|table|qr|image)+",
 	defining: true,
 	addAttributes() {
-		return { points: { default: 0 }, ...styleAttributes() };
+		return { points: { default: 0 }, label: { default: "" }, ...styleAttributes() };
 	},
 	parseHTML() {
 		return [{ tag: "section.task" }];
@@ -47,21 +47,30 @@ export const Task = Node.create({
 			const header = document.createElement("div");
 			header.className = "task-header";
 			header.contentEditable = "false";
+			const score = document.createElement("span");
+			score.className = "task-score";
 			const points = document.createElement("input");
 			points.type = "number";
 			points.min = "0";
 			points.className = "task-points";
 			points.title = "Points";
 			points.addEventListener("change", () => setAttrs(editor, getPos, { points: Math.max(0, Number(points.value) || 0) }));
-			const label = document.createElement("span");
+			const label = document.createElement("input");
 			label.className = "task-points-label";
-			header.append(points, label);
+			label.title = "Text after the points";
+			label.placeholder = "P";
+			label.addEventListener("change", () => {
+				const text = label.value.trim();
+				rememberPointsLabel(text);
+				setAttrs(editor, getPos, { label: text });
+			});
+			header.append(score, " / ", points, label);
 			const contentDOM = document.createElement("div");
 			contentDOM.className = "task-body";
 			dom.append(header, contentDOM);
 			const render = (current: PmNode) => {
 				points.value = String(current.attrs.points);
-				label.textContent = current.attrs.points === 1 ? "point" : "points";
+				label.value = current.attrs.label;
 				dom.dataset.points = String(current.attrs.points);
 				for (const key of styleKeys) {
 					if (current.attrs[key]) {

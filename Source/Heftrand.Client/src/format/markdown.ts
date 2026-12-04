@@ -108,7 +108,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 				const content = (node.children ?? []).map(child => parseBlock(child, source, "task"));
 				return {
 					type: "task",
-					attrs: { points: Number(node.attributes?.points ?? 0) || 0, ...styleOf(node) },
+					attrs: { points: Number(node.attributes?.points ?? 0) || 0, label: node.attributes?.label ?? "", ...styleOf(node) },
 					content: content.length > 0 ? content : [{ type: "paragraph" }],
 				};
 			}
@@ -320,7 +320,8 @@ function serializeBlock(node: JSONContent): string {
 			return escapeLineStart(serializeInline(node.content ?? []));
 		case "task": {
 			const points = Number(node.attrs?.points ?? 0);
-			return container("task", [points > 0 ? `points=${points}` : "", ...styleAttributes(node)], serializeBlocks(node.content ?? []));
+			const label = node.attrs?.label ? `label=${attributeValue(String(node.attrs.label))}` : "";
+			return container("task", [points > 0 ? `points=${points}` : "", label, ...styleAttributes(node)], serializeBlocks(node.content ?? []));
 		}
 		case "box":
 			return container("block", styleAttributes(node), serializeBlocks(node.content ?? []));
@@ -387,6 +388,11 @@ function unescapeCellMath(nodes: JSONContent[]): JSONContent[] {
 
 function styleAttributes(node: JSONContent): string[] {
 	return styleKeys.map(key => node.attrs?.[key] ? `${key}=${node.attrs[key]}` : "");
+}
+
+/** A directive attribute value, quoted only when it has characters that would end it. */
+function attributeValue(value: string): string {
+	return /^[^\s"'=<>`{}&]+$/.test(value) ? value : `"${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`;
 }
 
 /** Uses one colon more than the longest fence inside, so that nested containers close where they should. */
