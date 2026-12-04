@@ -47,6 +47,7 @@ Every push to `main` builds, tests and uploads the app by FTPS to the IONOS Wind
 - **Out-of-process hosting:** an IONOS package has only one IIS application pool, so every ASP.NET Core app on it must run out-of-process (`AspNetCoreHostingModel` in the project file).
 - **FTP access:** the repository secrets `FTP_USERNAME` and `FTP_PASSWORD` belong to an FTP user whose root is the app's own folder on the webspace.
 - **Zero-touch update:** the deploy uploads `app_offline.htm` first, so IIS stops the app and releases its files, and removes it after the upload. If the upload fails, the file stays and visitors see a short maintenance notice instead of a half-updated app.
+- **Outbound proxy:** IONOS lets apps reach the internet only through `winproxy.server.lan:3128`, so the Git proxy sends its requests to GitHub through it (`GitProxy:OutboundProxy` in `appsettings.json`). `appsettings.Development.json` turns it off for local runs.
 - **HTTPS:** the app cannot tell HTTPS from HTTP behind IONOS, so it does not redirect itself. The `.htaccess` in the project, published with the app, makes IONOS redirect `http://` to `https://heftrand.grox.at`. Adjust the domain there if it changes.
 
 ## License
