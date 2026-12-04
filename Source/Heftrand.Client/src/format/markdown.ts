@@ -369,9 +369,14 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = fal
 	const result: JSONContent[] = [];
 	for (const node of nodes) {
 		switch (node.type) {
-			case "text":
-				result.push(text(node.value ?? "", marks));
+			case "text": {
+				/** The editor keeps spaces, so a space written after `<br>` would indent the next line. */
+				const value = result[result.length - 1]?.type === "hardBreak" ? (node.value ?? "").replace(/^[ \t]+/, "") : node.value ?? "";
+				if (value) {
+					result.push(text(value, marks));
+				}
 				break;
+			}
 			case "strong":
 				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "bold" }], score));
 				break;

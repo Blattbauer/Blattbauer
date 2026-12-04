@@ -649,6 +649,14 @@ for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
 		}
 	});
 }
+/** ProseMirror cancels Escape, so the browser does not close the menus that leave the focus in the editor. */
+editor.view.dom.addEventListener("keydown", event => {
+	if (event.key === "Escape") {
+		for (const menu of ["style-menu", "size-menu", "color-menu"]) {
+			element(menu).hidePopover();
+		}
+	}
+});
 for (const id of ["block-style", "block-points", "block-beside", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }

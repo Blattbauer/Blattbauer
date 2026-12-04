@@ -674,6 +674,15 @@ describe("blocks menu", () => {
 		expect(element("style-icons").hidden).toBe(true);
 	});
 
+	it.each(["style-menu", "size-menu", "color-menu"])("closes the %s with Escape while the editor keeps the focus", id => {
+		editor.commands.setContent("<p>Goals</p>");
+		editor.commands.setNodeSelection(0);
+		element(id).showPopover();
+		press(editor.view.dom, "Escape");
+
+		expect(element(id).dataset.popoverOpen).toBeUndefined();
+	});
+
 	it("adds a bullet list into the task the cursor is in and after the current block outside of tasks", () => {
 		editor.commands.setContent([
 			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "You need:" }] }] },

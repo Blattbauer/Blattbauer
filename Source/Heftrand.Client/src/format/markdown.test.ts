@@ -134,6 +134,18 @@ describe("worksheet markdown", () => {
 		expect(roundTrip("| A |\n| --- |\n| Ja<br/>:circle[] |\n")).toBe("| A |\n| --- |\n| Ja<br>:circle[] |\n");
 	});
 
+	it("drops the spaces after a line break, which the editor would show at the start of the next line", () => {
+		const [table] = parseWorksheet("| A |\n| --- |\n| Seitenlängen und<br> Winkelgrößen<br>  **messen** |\n").content.content!;
+
+		expect(table.content![1].content![0].content![0].content).toEqual([
+			{ type: "text", text: "Seitenlängen und" },
+			{ type: "hardBreak" },
+			{ type: "text", text: "Winkelgrößen" },
+			{ type: "hardBreak" },
+			{ type: "text", text: "messen", marks: [{ type: "bold" }] },
+		]);
+	});
+
 	it.each([
 		[":::table{striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: true, borderless: false, valign: null }, "tableHeader"],
 		[":::table{header=none striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: true, borderless: false, valign: null }, "tableCell"],
