@@ -733,6 +733,121 @@ button.primary:hover {
 	cursor: pointer;
 }
 
+.box {
+	margin: 1rem 0;
+}
+
+.box > :first-child {
+	margin-top: 0;
+}
+
+.box > :last-child {
+	margin-bottom: 0;
+}
+
+.box[data-border],
+.box[data-background],
+.task[data-border],
+.task[data-background] {
+	padding: 0.5rem 0.75rem;
+	border-radius: 6px;
+	print-color-adjust: exact;
+}
+
+.task[data-border],
+.task[data-background] {
+	padding-left: 2.95rem;
+}
+
+.task[data-border]::before,
+.task[data-background]::before {
+	left: 0.75rem;
+	top: 0.65rem;
+}
+
+[data-border="line"] {
+	border: 1px solid var(--ink);
+}
+
+[data-border="dashed"] {
+	border: 1px dashed var(--ink);
+}
+
+[data-border="bold"] {
+	border: 2px solid var(--ink);
+}
+
+[data-background="gray"] {
+	background: #f1efe8;
+}
+
+[data-background="yellow"] {
+	background: #faeeda;
+}
+
+[data-background="blue"] {
+	background: #e6f1fb;
+}
+
+[data-background="green"] {
+	background: #eaf3de;
+}
+
+[data-background="pink"] {
+	background: #fbeaf0;
+}
+
+.columns {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 1.5rem;
+	margin: 1rem 0;
+}
+
+.columns > * {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+.ProseMirror mark {
+	background: #fff1a8;
+	color: inherit;
+	print-color-adjust: exact;
+}
+
+.text-color {
+	print-color-adjust: exact;
+}
+
+.text-color[data-color="red"] {
+	color: #c0392b;
+}
+
+.text-color[data-color="blue"] {
+	color: #2f6fdb;
+}
+
+.text-color[data-color="green"] {
+	color: #2e7d32;
+}
+
+.text-color[data-color="orange"] {
+	color: #d9730d;
+}
+
+.text-color[data-color="purple"] {
+	color: #7b3fb5;
+}
+
+.text-size[data-size="small"] {
+	font-size: 0.85em;
+}
+
+.text-size[data-size="large"] {
+	font-size: 1.25em;
+}
+
 .raw {
 	background: #f6f7f9;
 	border: 1px dashed var(--line);

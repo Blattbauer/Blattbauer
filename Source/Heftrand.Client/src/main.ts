@@ -65,8 +65,13 @@ function changed() {
 }
 
 function updateTotal() {
-	const tasks = editor.getJSON().content?.filter(node => node.type === "task") ?? [];
-	element("total").textContent = String(tasks.reduce((sum, task) => sum + Number(task.attrs?.points ?? 0), 0));
+	let total = 0;
+	editor.state.doc.descendants(node => {
+		if (node.type.name === "task") {
+			total += Number(node.attrs.points) || 0;
+		}
+	});
+	element("total").textContent = String(total);
 }
 
 function currentMarkdown(): string {

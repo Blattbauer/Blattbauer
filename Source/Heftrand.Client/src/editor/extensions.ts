@@ -1,4 +1,4 @@
-import { Node, mergeAttributes, type Editor } from "@tiptap/core";
+import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
@@ -9,9 +9,16 @@ type GetPos = () => number | undefined;
 function setAttrs(editor: Editor, getPos: GetPos, attrs: Record<string, unknown>) {
 	const pos = getPos();
 	if (pos !== undefined) {
-		editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, attrs));
+		editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)?.attrs, ...attrs }));
 	}
 }
+
+/** Border and background of a block, shown through data attributes that the style sheet colors. */
+const styleAttributes = () => Object.fromEntries(["border", "background"].map(key => [key, {
+	default: null,
+	parseHTML: (element: HTMLElement) => element.dataset[key] ?? null,
+	renderHTML: (attributes: Record<string, unknown>) => attributes[key] ? { [`data-${key}`]: attributes[key] } : {},
+}]));
 
 export const Task = Node.create({
 	name: "task",
@@ -19,7 +26,7 @@ export const Task = Node.create({
 	content: "(paragraph|choice)+",
 	defining: true,
 	addAttributes() {
-		return { points: { default: 0 } };
+		return { points: { default: 0 }, ...styleAttributes() };
 	},
 	parseHTML() {
 		return [{ tag: "section.task" }];
@@ -50,6 +57,13 @@ export const Task = Node.create({
 				points.value = String(current.attrs.points);
 				label.textContent = current.attrs.points === 1 ? "point" : "points";
 				dom.dataset.points = String(current.attrs.points);
+				for (const key of ["border", "background"]) {
+					if (current.attrs[key]) {
+						dom.dataset[key] = current.attrs[key];
+					} else {
+						delete dom.dataset[key];
+					}
+				}
 			};
 			render(node);
 			return {
@@ -60,6 +74,70 @@ export const Task = Node.create({
 				ignoreMutation: mutation => header.contains(mutation.target),
 			};
 		};
+	},
+});
+
+export const Box = Node.create({
+	name: "box",
+	group: "block",
+	content: "(paragraph|heading)+",
+	defining: true,
+	addAttributes() {
+		return styleAttributes();
+	},
+	parseHTML() {
+		return [{ tag: "div.box" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["div", mergeAttributes(HTMLAttributes, { class: "box" }), 0];
+	},
+});
+
+export const Columns = Node.create({
+	name: "columns",
+	group: "block",
+	content: "block+",
+	parseHTML() {
+		return [{ tag: "div.columns" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["div", mergeAttributes(HTMLAttributes, { class: "columns" }), 0];
+	},
+});
+
+export const Highlight = Mark.create({
+	name: "highlight",
+	parseHTML() {
+		return [{ tag: "mark" }];
+	},
+	renderHTML() {
+		return ["mark", 0];
+	},
+});
+
+export const TextColor = Mark.create({
+	name: "textColor",
+	addAttributes() {
+		return { color: { default: null, parseHTML: element => element.dataset.color, renderHTML: attributes => ({ "data-color": attributes.color }) } };
+	},
+	parseHTML() {
+		return [{ tag: "span.text-color" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["span", mergeAttributes(HTMLAttributes, { class: "text-color" }), 0];
+	},
+});
+
+export const TextSize = Mark.create({
+	name: "textSize",
+	addAttributes() {
+		return { size: { default: null, parseHTML: element => element.dataset.size, renderHTML: attributes => ({ "data-size": attributes.size }) } };
+	},
+	parseHTML() {
+		return [{ tag: "span.text-size" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["span", mergeAttributes(HTMLAttributes, { class: "text-size" }), 0];
 	},
 });
 
@@ -240,10 +318,14 @@ export const extensions = [
 		listKeymap: false,
 		orderedList: false,
 		strike: false,
-		underline: false,
 		heading: { levels: [2] },
 	}),
+	Highlight,
+	TextColor,
+	TextSize,
 	Task,
+	Box,
+	Columns,
 	Choice,
 	ChoiceItem,
 	MathInline,

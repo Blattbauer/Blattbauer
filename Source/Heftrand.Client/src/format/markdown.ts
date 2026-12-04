@@ -23,12 +23,27 @@ interface MdNode {
 	position?: { start: { offset?: number }; end: { offset?: number } };
 }
 
-type Mark = "bold" | "italic";
+interface Mark {
+	type: string;
+	attrs?: Record<string, unknown>;
+}
+
+/** Where a block stands, because tasks and columns allow fewer blocks than the top level. */
+type Context = "top" | "task" | "column";
 
 const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkMath).use(remarkDirective);
 
-const markOrder: Mark[] = ["bold", "italic"];
-const markSyntax: Record<Mark, string> = { bold: "**", italic: "*" };
+const markOrder = ["bold", "italic", "underline", "highlight", "textColor", "textSize"];
+const emphasisOrder = ["bold", "italic"];
+const emphasisSyntax: Record<string, string> = { bold: "**", italic: "*" };
+
+/** Inline styles that Markdown lacks, written as text directives from the outermost to the innermost. */
+const directives: { type: string; open: (mark: Mark) => string; close: (mark: Mark) => string }[] = [
+	{ type: "textColor", open: () => ":color[", close: mark => `]{c=${mark.attrs?.color}}` },
+	{ type: "textSize", open: mark => `:${mark.attrs?.size}[`, close: () => "]" },
+	{ type: "highlight", open: () => ":mark[", close: () => "]" },
+	{ type: "underline", open: () => ":u[", close: () => "]" },
+];
 
 export function parseWorksheet(source: string): Worksheet {
 	const tree = processor.parse(source) as unknown as MdNode;
@@ -38,7 +53,7 @@ export function parseWorksheet(source: string): Worksheet {
 		if (node.type === "yaml") {
 			meta = (YAML.parse(node.value ?? "") as Record<string, unknown> | null) ?? {};
 		} else {
-			blocks.push(parseBlock(node, source, false));
+			blocks.push(parseBlock(node, source, "top"));
 		}
 	}
 	if (blocks.length === 0) {
@@ -63,27 +78,36 @@ export function serializeWorksheet(worksheet: Worksheet): string {
 	return frontMatter + serializeBlocks(worksheet.content.content ?? []) + "\n";
 }
 
-function parseBlock(node: MdNode, source: string, inTask: boolean): JSONContent {
+function parseBlock(node: MdNode, source: string, context: Context): JSONContent {
 	switch (node.type) {
 		case "heading":
-			if (!inTask) {
+			if (context !== "task") {
 				return { type: "heading", attrs: { level: 2 }, content: parseInline(node.children ?? [], source, []) };
 			}
 			break;
 		case "paragraph":
 			return withContent({ type: "paragraph" }, parseInline(node.children ?? [], source, []));
 		case "containerDirective":
-			if (node.name === "task" && !inTask) {
-				const content = (node.children ?? []).map(child => parseBlock(child, source, true));
+			if (node.name === "task" && context !== "task") {
+				const content = (node.children ?? []).map(child => parseBlock(child, source, "task"));
 				return {
 					type: "task",
-					attrs: { points: Number(node.attributes?.points ?? 0) || 0 },
+					attrs: { points: Number(node.attributes?.points ?? 0) || 0, ...styleOf(node) },
 					content: content.length > 0 ? content : [{ type: "paragraph" }],
 				};
 			}
+			if (node.name === "block" && context !== "task") {
+				const content = (node.children ?? []).map(child => parseBlock(child, source, context));
+				if (content.length > 0 && content.every(child => child.type === "paragraph" || child.type === "heading")) {
+					return { type: "box", attrs: styleOf(node), content };
+				}
+			}
+			if (node.name === "columns" && context === "top" && (node.children ?? []).length > 0) {
+				return { type: "columns", content: node.children!.map(child => parseBlock(child, source, "column")) };
+			}
 			break;
 		case "list":
-			if (inTask && isChoiceList(node)) {
+			if (context === "task" && isChoiceList(node)) {
 				return {
 					type: "choice",
 					content: (node.children ?? []).map(item => withContent(
@@ -94,6 +118,10 @@ function parseBlock(node: MdNode, source: string, inTask: boolean): JSONContent 
 			break;
 	}
 	return { type: "raw", attrs: { source: sourceOf(node, source) } };
+}
+
+function styleOf(node: MdNode): { border: string | null; background: string | null } {
+	return { border: node.attributes?.border || null, background: node.attributes?.background || null };
 }
 
 function isChoiceList(list: MdNode): boolean {
@@ -111,22 +139,43 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONConten
 				result.push(...parseText(node.value ?? "", marks));
 				break;
 			case "strong":
-				result.push(...parseInline(node.children ?? [], source, [...marks, "bold"]));
+				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "bold" }]));
 				break;
 			case "emphasis":
-				result.push(...parseInline(node.children ?? [], source, [...marks, "italic"]));
+				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "italic" }]));
 				break;
 			case "inlineMath":
-				result.push({ type: "math", attrs: { latex: node.value ?? "" } });
+				result.push(withMarks({ type: "math", attrs: { latex: node.value ?? "" } }, marks));
 				break;
-			case "textDirective":
-				result.push(...parseText(sourceOf(node, source), marks));
+			case "textDirective": {
+				const mark = directiveMark(node, source);
+				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark]) : parseText(sourceOf(node, source), marks)));
 				break;
+			}
 			default:
 				result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
 		}
 	}
 	return mergeText(result);
+}
+
+/** Only directives with a label are styles, so a `:large` in plain text such as `size:large` stays text. */
+function directiveMark(node: MdNode, source: string): Mark | undefined {
+	if (!sourceOf(node, source).startsWith(`:${node.name}[`)) {
+		return undefined;
+	}
+	switch (node.name) {
+		case "u":
+			return { type: "underline" };
+		case "mark":
+			return { type: "highlight" };
+		case "color":
+			return node.attributes?.c ? { type: "textColor", attrs: { color: node.attributes.c } } : undefined;
+		case "small":
+		case "large":
+			return { type: "textSize", attrs: { size: node.name } };
+	}
+	return undefined;
 }
 
 /** Text directives such as the `:30` in `12:30` are no Heftrand syntax, so they are read back as text and must merge with their neighbours. */
@@ -150,7 +199,7 @@ function parseText(value: string, marks: Mark[]): JSONContent[] {
 		if (match.index > last) {
 			result.push(text(value.slice(last, match.index), marks));
 		}
-		result.push({ type: "gap", attrs: { answer: match[1] } });
+		result.push(withMarks({ type: "gap", attrs: { answer: match[1] } }, marks));
 		last = match.index + match[0].length;
 	}
 	if (last < value.length) {
@@ -160,11 +209,11 @@ function parseText(value: string, marks: Mark[]): JSONContent[] {
 }
 
 function text(value: string, marks: Mark[]): JSONContent {
-	const node: JSONContent = { type: "text", text: value };
-	if (marks.length > 0) {
-		node.marks = markOrder.filter(mark => marks.includes(mark)).map(type => ({ type }));
-	}
-	return node;
+	return withMarks({ type: "text", text: value }, marks);
+}
+
+function withMarks(node: JSONContent, marks: Mark[]): JSONContent {
+	return marks.length > 0 ? { ...node, marks: [...marks].sort((a, b) => markOrder.indexOf(a.type) - markOrder.indexOf(b.type)) } : node;
 }
 
 function withContent(node: JSONContent, content: JSONContent[]): JSONContent {
@@ -187,8 +236,12 @@ function serializeBlock(node: JSONContent): string {
 			return escapeLineStart(serializeInline(node.content ?? []));
 		case "task": {
 			const points = Number(node.attrs?.points ?? 0);
-			return `:::task${points > 0 ? `{points=${points}}` : ""}\n${serializeBlocks(node.content ?? [])}\n:::`;
+			return container("task", [points > 0 ? `points=${points}` : "", ...styleAttributes(node)], serializeBlocks(node.content ?? []));
 		}
+		case "box":
+			return container("block", styleAttributes(node), serializeBlocks(node.content ?? []));
+		case "columns":
+			return container("columns", [], serializeBlocks(node.content ?? []));
 		case "choice":
 			return (node.content ?? [])
 				.map(item => `- [${item.attrs?.correct ? "x" : " "}] ${serializeInline(item.content ?? [])}`)
@@ -200,23 +253,55 @@ function serializeBlock(node: JSONContent): string {
 	}
 }
 
-function serializeInline(nodes: JSONContent[]): string {
-	const open: Mark[] = [];
+function styleAttributes(node: JSONContent): string[] {
+	return (["border", "background"] as const).map(key => node.attrs?.[key] ? `${key}=${node.attrs[key]}` : "");
+}
+
+/** Uses one colon more than the longest fence inside, so that nested containers close where they should. */
+function container(name: string, attributes: string[], body: string): string {
+	const inner = Math.max(2, ...[...body.matchAll(/^(:{3,})/gm)].map(match => match[1].length));
+	const fence = ":".repeat(inner + 1);
+	const list = attributes.filter(Boolean).join(" ");
+	return `${fence}${name}${list ? `{${list}}` : ""}\n${body}\n${fence}`;
+}
+
+function serializeInline(nodes: JSONContent[], level = 0): string {
+	if (level === directives.length) {
+		return serializeEmphasis(nodes);
+	}
+	const directive = directives[level];
+	const markOf = (node: JSONContent) => node.marks?.find(mark => mark.type === directive.type) as Mark | undefined;
 	let result = "";
-	const closeTo = (marks: Mark[]) => {
+	for (let start = 0; start < nodes.length;) {
+		const mark = markOf(nodes[start]);
+		let end = start + 1;
+		while (end < nodes.length && JSON.stringify(markOf(nodes[end])) === JSON.stringify(mark)) {
+			end++;
+		}
+		const inner = serializeInline(nodes.slice(start, end), level + 1);
+		result += mark ? directive.open(mark) + inner + directive.close(mark) : inner;
+		start = end;
+	}
+	return result;
+}
+
+function serializeEmphasis(nodes: JSONContent[]): string {
+	const open: string[] = [];
+	let result = "";
+	const closeTo = (marks: string[]) => {
 		const keep = open.findIndex(mark => !marks.includes(mark));
 		if (keep < 0) {
 			return;
 		}
 		while (open.length > keep) {
-			result += markSyntax[open.pop()!];
+			result += emphasisSyntax[open.pop()!];
 		}
 	};
 	for (const run of splitWhitespace(nodes)) {
-		const marks = markOrder.filter(mark => run.marks?.some(m => m.type === mark));
+		const marks = emphasisOrder.filter(mark => run.marks?.some(m => m.type === mark));
 		closeTo(marks);
 		for (const mark of marks.filter(mark => !open.includes(mark))) {
-			result += markSyntax[mark];
+			result += emphasisSyntax[mark];
 			open.push(mark);
 		}
 		result += serializeInlineNode(run);
@@ -255,8 +340,9 @@ function serializeInlineNode(node: JSONContent): string {
 	}
 }
 
+/** Escapes `{` as well, because it would otherwise be read as the attributes of a style directive right before it. */
 function escapeText(value: string): string {
-	return value.replace(/[\\*_$[\]`<~&]/g, "\\$&");
+	return value.replace(/[\\*_$[\]`<~&{]/g, "\\$&");
 }
 
 function escapeLineStart(value: string): string {

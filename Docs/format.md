@@ -59,14 +59,35 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 | Information text | A paragraph | Text for the students that is not a task. |
 | Task | `:::task{points=2}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0. Contains paragraphs and multiple choice lists. |
 | Multiple choice | `- [x] Right` / `- [ ] Wrong` | A task list inside a task. `[x]` marks a correct answer. |
+| Styled text | `:::block{border=line background=yellow}` ... `:::` | Headings and paragraphs with a border or background, for example an info box. |
+| Columns | `::::columns` ... `::::` | Places the blocks inside side by side, one column each. Columns cannot be nested. |
+
+A container uses one colon more than the containers inside it, so a task inside columns is `:::task` and the columns around it are `::::columns`.
+
+### Block style
+
+Tasks and styled text take the optional attributes `border` and `background`, for example `:::task{points=2 border=dashed background=blue}`.
+
+| Attribute | Values |
+|---|---|
+| `border` | `line`, `dashed`, `bold` |
+| `background` | `gray`, `yellow`, `blue`, `green`, `pink` |
+
+Backgrounds are printed even when the browser leaves out background graphics.
 
 ## Inline elements
 
 | Element | Syntax | Notes |
 |---|---|---|
 | Bold, italic | `**bold**`, `*italic*` | |
+| Underline | `:u[text]` | |
+| Highlight | `:mark[text]` | A marker-pen background. |
+| Color | `:color[text]{c=red}` | `red`, `blue`, `green`, `orange` or `purple`. |
+| Size | `:small[text]`, `:large[text]` | |
 | Formula | `$\frac{1}{2}$` | LaTeX, rendered with KaTeX. |
 | Gap | `[[answer]]` | A blank on the worksheet, filled with the answer on the solution sheet. |
+
+Styles can be combined. Heftrand writes them from the outside in as color, size, highlight, underline, then bold and italic, for example `:color[:u[**important**]]{c=red}`. A `{` in text is written as `\{`, so it is not read as the attributes of a style before it.
 
 ## Solutions
 

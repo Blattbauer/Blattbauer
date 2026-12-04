@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { parseWorksheet, serializeWorksheet } from "../format/markdown";
+import { extensions } from "./extensions";
+
+let editor: Editor | undefined;
+afterEach(() => editor?.destroy());
+
+function load(source: string): Editor {
+	editor = new Editor({ element: document.createElement("div"), extensions, content: parseWorksheet(source).content });
+	return editor;
+}
+
+const throughEditor = (source: string) => serializeWorksheet({ meta: {}, content: load(source).getJSON() });
+
+describe("editor schema", () => {
+	it.each([
+		[
+			"styled blocks and columns",
+			":::block{border=line background=yellow}\n## Remember\n\nA fraction has two parts.\n:::\n\n::::columns\n:::task{points=1 border=dashed}\nSimplify $\\frac{6}{8}$.\n:::\n\nInfo next to it.\n::::\n",
+		],
+		[
+			"text styles around gaps and formulas",
+			"A :u[line], :mark[marker], :color[red **bold** [[gap]]]{c=red}, :large[big $x$] and :color[:small[tiny]]{c=blue}.\n",
+		],
+	])("keeps %s unchanged when they pass through the editor", (_, source) => {
+		expect(throughEditor(source)).toBe(source);
+	});
+
+	it("shows block and text styles as data attributes that the style sheet colors", () => {
+		const dom = load(":::block{border=bold}\nBoxed\n:::\n\n:::task{background=blue}\nA :color[red]{c=red} :large[word].\n:::\n").view.dom;
+
+		expect(dom.querySelector(".box")?.getAttribute("data-border")).toBe("bold");
+		expect(dom.querySelector<HTMLElement>(".task")?.dataset.background).toBe("blue");
+		expect(dom.querySelector(".text-color")?.getAttribute("data-color")).toBe("red");
+		expect(dom.querySelector(".text-size")?.getAttribute("data-size")).toBe("large");
+	});
+
+	it("keeps the style of a task when its points change", () => {
+		const points = load(":::task{points=1 border=line}\nDo it.\n:::\n").view.dom.querySelector<HTMLInputElement>(".task-points")!;
+
+		points.value = "3";
+		points.dispatchEvent(new Event("change"));
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::task{points=3 border=line}\nDo it.\n:::\n");
+	});
+
+	it("lays out the blocks of columns side by side", () => {
+		const dom = load("::::columns\n:::task\nLeft\n:::\n\n:::task\nRight\n:::\n::::\n").view.dom;
+
+		expect([...dom.querySelectorAll(".columns > .task .task-body")].map(body => body.textContent)).toEqual(["Left", "Right"]);
+	});
+});

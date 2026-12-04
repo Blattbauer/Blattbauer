@@ -35,7 +35,7 @@ describe("worksheet markdown", () => {
 		expect(worksheet.meta).toEqual({ title: "Adding fractions", subject: "Mathematics" });
 		expect(worksheet.content.content?.map(block => block.type)).toEqual(["heading", "paragraph", "task", "task"]);
 		const [, , gapTask, choiceTask] = worksheet.content.content!;
-		expect(gapTask.attrs).toEqual({ points: 2 });
+		expect(gapTask.attrs).toEqual({ points: 2, border: null, background: null });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "gap", attrs: { answer: "5/6" } });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "math", attrs: { latex: "\\frac{1}{2} + \\frac{1}{3} =" } });
 		expect(choiceTask.content?.[1]).toMatchObject({
@@ -56,6 +56,7 @@ describe("worksheet markdown", () => {
 		"1. not a list",
 		"- not a list",
 		"Ends with backslash \\",
+		"Looks like :u[style]{c=red}, size:large and {braces}",
 	])("keeps the text %j literal", value => {
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: value }] }] } });
 
@@ -80,6 +81,65 @@ describe("worksheet markdown", () => {
 
 	it("writes a task without points without attributes", () => {
 		expect(roundTrip(":::task\nDo it.\n:::\n")).toBe(":::task\nDo it.\n:::\n");
+	});
+
+	it("keeps styled blocks and columns unchanged", () => {
+		const source = `:::block{border=line background=yellow}
+## Remember
+
+A fraction has a numerator and a denominator.
+:::
+
+::::columns
+:::task{points=1 border=dashed}
+Simplify $\\frac{6}{8}$.
+:::
+
+Info next to it.
+::::
+
+:::task{background=blue}
+Plain task.
+:::
+`;
+
+		expect(roundTrip(source)).toBe(source);
+		const [box, columns, task] = parseWorksheet(source).content.content!;
+		expect(box).toMatchObject({ type: "box", attrs: { border: "line", background: "yellow" } });
+		expect(box.content?.map(block => block.type)).toEqual(["heading", "paragraph"]);
+		expect(columns.content?.map(block => block.type)).toEqual(["task", "paragraph"]);
+		expect(task.attrs).toEqual({ points: 0, border: null, background: "blue" });
+	});
+
+	it("keeps columns inside columns and blocks with unsupported content as they are", () => {
+		const source = ":::::columns\n::::columns\nA\n::::\n:::::\n\n:::block\n> quote\n:::\n";
+
+		expect(parseWorksheet(source).content.content![0].content![0].type).toBe("raw");
+		expect(parseWorksheet(source).content.content![1].type).toBe("raw");
+	});
+
+	it("reads and writes underline, highlight, color and size", () => {
+		const source = "A :u[line], :mark[marker], :color[red **bold**]{c=red}, :large[big] and :color[:small[tiny]]{c=blue} with [[gap]].\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const content = parseWorksheet(source).content.content![0].content!;
+		const marksOf = (word: string) => content.find(node => node.text?.includes(word))?.marks;
+		expect(marksOf("line")).toEqual([{ type: "underline" }]);
+		expect(marksOf("marker")).toEqual([{ type: "highlight" }]);
+		expect(marksOf("bold")).toEqual([{ type: "bold" }, { type: "textColor", attrs: { color: "red" } }]);
+		expect(marksOf("big")).toEqual([{ type: "textSize", attrs: { size: "large" } }]);
+		expect(marksOf("tiny")).toEqual([{ type: "textColor", attrs: { color: "blue" } }, { type: "textSize", attrs: { size: "small" } }]);
+	});
+
+	it("writes a style that covers a gap or formula around it", () => {
+		const content = [
+			{ type: "text", text: "x is ", marks: [{ type: "textColor", attrs: { color: "red" } }] },
+			{ type: "gap", attrs: { answer: "4" }, marks: [{ type: "textColor", attrs: { color: "red" } }] },
+		];
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "paragraph", content }] } });
+
+		expect(markdown).toBe(":color[x is [[4]]]{c=red}\n");
+		expect(parseWorksheet(markdown).content.content![0].content).toEqual(content);
 	});
 
 	it("starts an empty file with an empty paragraph", () => {
