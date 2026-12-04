@@ -787,7 +787,7 @@ button.primary:hover {
 	height: 1rem;
 	margin: 0;
 	border: 1.5px solid var(--ink);
-	border-radius: 3px;
+	border-radius: 50%;
 	cursor: pointer;
 }
 
