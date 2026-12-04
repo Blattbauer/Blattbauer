@@ -8,6 +8,18 @@ export function loadPage() {
 	document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[\s\S]*?<\/script>/g, "");
 }
 
+/** Adds what jsdom lacks and the editor needs: popovers, and the layout of text ranges that ProseMirror measures to scroll. */
+export function addMissingBrowserApis() {
+	HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {
+		this.dataset.popoverOpen = "";
+	};
+	HTMLElement.prototype.hidePopover ??= function (this: HTMLElement) {
+		delete this.dataset.popoverOpen;
+	};
+	Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+	Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+}
+
 export function press(element: Element, key: string, options: KeyboardEventInit = {}): KeyboardEvent {
 	const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
 	element.dispatchEvent(event);

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
+import type { Editor } from "@tiptap/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GitServer, token } from "./test/git-server";
-import { fire, loadPage, press } from "./test/page";
+import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
@@ -10,6 +11,7 @@ const server = new GitServer();
 await server.start();
 jsdom.reconfigure({ url: `${server.origin}/` });
 loadPage();
+addMissingBrowserApis();
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 	this.open = true;
 };
@@ -244,5 +246,47 @@ describe("repository dialog", () => {
 
 		expect(element<HTMLDialogElement>("settings").open).toBe(false);
 		expect(JSON.parse(localStorage.getItem("heftrand.settings")!).url).toBe(other);
+	});
+});
+
+describe("text format", () => {
+	const editor = (document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+	const pressed = (selector: string) => document.querySelector(selector)!.getAttribute("aria-pressed");
+	const click = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click();
+
+	it("styles the selected text and writes the styles into the worksheet", async () => {
+		type(element("title"), "Styles");
+		editor.commands.setContent("<p>Fractions are important.</p>");
+		editor.commands.setTextSelection({ from: 15, to: 24 });
+
+		click("[data-command=underline]");
+		click("#color-menu [data-color=red]");
+		click("#size-menu [data-size=large]");
+
+		expect(pressed("[data-format=underline]")).toBe("true");
+		expect(element("color-value").dataset.color).toBe("red");
+		expect(element("size-value").textContent).toBe("Large");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+		expect(server.show("other", "Physics/styles.md")).toMatch(/\n---\n\nFractions are :color\[:large\[:u\[important\]\]\]\{c=red\}\.\n$/);
+	});
+
+	it("shows the plain style again where the cursor is in unstyled text", () => {
+		editor.commands.setTextSelection(3);
+
+		expect(pressed("[data-format=underline]")).toBe("false");
+		expect(element("color-value").dataset.color).toBe("");
+		expect(element("size-value").textContent).toBe("Normal");
+	});
+
+	it("removes a style with the default choice and toggles highlight", () => {
+		editor.commands.setTextSelection({ from: 15, to: 24 });
+		click("#color-menu [data-color='']");
+		click("#size-menu [data-size='']");
+		click("[data-command=highlight]");
+
+		expect(editor.getJSON().content![0].content![1].marks).toEqual([{ type: "underline" }, { type: "highlight" }]);
+		click("[data-command=highlight]");
+		expect(editor.getJSON().content![0].content![1].marks).toEqual([{ type: "underline" }]);
 	});
 });

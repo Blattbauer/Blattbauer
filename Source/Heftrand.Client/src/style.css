@@ -245,6 +245,7 @@ button:hover {
 	flex-direction: column;
 	gap: 0.1rem;
 	height: calc(100vh - var(--toolbar-height));
+	overflow-y: auto;
 	padding: 0.75rem 0.5rem;
 	background: white;
 	border-right: 1px solid var(--line);
@@ -275,6 +276,48 @@ button:hover {
 
 .palette button .icon {
 	color: var(--ink);
+}
+
+.palette button[aria-pressed="true"],
+.format-menu button[aria-pressed="true"] {
+	background: #dfe5ec;
+	color: var(--ink);
+}
+
+.format-row {
+	display: flex;
+	gap: 0.1rem;
+	padding: 0 0.25rem 0.15rem;
+}
+
+.palette .value {
+	margin-left: auto;
+	font-size: 0.8rem;
+}
+
+.format-menu {
+	width: auto;
+	min-width: 8rem;
+}
+
+#color-menu:popover-open {
+	display: flex;
+	gap: 0.1rem;
+}
+
+.format-menu button {
+	width: 100%;
+	border-color: transparent;
+	background: transparent;
+}
+
+#color-menu button {
+	width: auto;
+	padding: 0.45rem;
+}
+
+.format-menu button:hover {
+	background: var(--hover);
 }
 
 main {
@@ -576,8 +619,13 @@ button.primary:hover {
 		display: none;
 	}
 
-	.palette h2 + button {
+	.palette h2 + * {
 		margin-top: 0.75rem;
+	}
+
+	.format-row {
+		flex-direction: column;
+		padding: 0;
 	}
 }
 
@@ -817,27 +865,37 @@ button.primary:hover {
 }
 
 .text-color {
+	color: var(--text-color);
 	print-color-adjust: exact;
 }
 
-.text-color[data-color="red"] {
-	color: #c0392b;
+[data-color="red"] {
+	--text-color: #c0392b;
 }
 
-.text-color[data-color="blue"] {
-	color: #2f6fdb;
+[data-color="blue"] {
+	--text-color: #2f6fdb;
 }
 
-.text-color[data-color="green"] {
-	color: #2e7d32;
+[data-color="green"] {
+	--text-color: #2e7d32;
 }
 
-.text-color[data-color="orange"] {
-	color: #d9730d;
+[data-color="orange"] {
+	--text-color: #d9730d;
 }
 
-.text-color[data-color="purple"] {
-	color: #7b3fb5;
+[data-color="purple"] {
+	--text-color: #7b3fb5;
+}
+
+.swatch {
+	display: inline-block;
+	flex: none;
+	width: 0.9rem;
+	height: 0.9rem;
+	border-radius: 50%;
+	background: var(--text-color, var(--ink));
 }
 
 .text-size[data-size="small"] {

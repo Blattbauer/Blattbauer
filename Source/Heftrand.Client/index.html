@@ -14,6 +14,10 @@
 		<symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></symbol>
 		<symbol id="i-bold" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></symbol>
 		<symbol id="i-italic" viewBox="0 0 24 24"><path d="M11 5h6M7 19h6M14 5l-4 14"/></symbol>
+		<symbol id="i-underline" viewBox="0 0 24 24"><path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/></symbol>
+		<symbol id="i-highlight" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+		<symbol id="i-size" viewBox="0 0 24 24"><path d="M4 7V5h10v2M9 5v14M7 19h4M14 13v-1h6v1M17 12v7M16 19h2"/></symbol>
+		<symbol id="i-color" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
 		<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
 		<symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.6 6.6L4 8M4 4v4h4M4 13a8 8 0 0 0 14.4 4.4L20 16M20 20v-4h-4"/></symbol>
 		<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
@@ -39,8 +43,6 @@
 		<span class="group">
 			<button class="icon-button" data-command="undo" title="Undo (Ctrl+Z)"><svg class="icon"><use href="#i-undo"/></svg></button>
 			<button class="icon-button" data-command="redo" title="Redo (Ctrl+Y)"><svg class="icon"><use href="#i-redo"/></svg></button>
-			<button class="icon-button" data-command="bold" title="Bold (Ctrl+B)"><svg class="icon"><use href="#i-bold"/></svg></button>
-			<button class="icon-button" data-command="italic" title="Italic (Ctrl+I)"><svg class="icon"><use href="#i-italic"/></svg></button>
 		</span>
 		<span class="spacer"></span>
 		<button id="details-button" aria-pressed="true" title="Folder, grade, difficulty, topics and description"><svg class="icon"><use href="#i-details"/></svg>Details</button>
@@ -79,15 +81,36 @@
 	</div>
 	<div class="layout">
 		<aside class="palette">
-			<h2>Structure</h2>
+			<h2>Text format</h2>
+			<div class="format-row">
+				<button class="icon-button" data-command="bold" data-format="bold" title="Bold (Ctrl+B)"><svg class="icon"><use href="#i-bold"/></svg></button>
+				<button class="icon-button" data-command="italic" data-format="italic" title="Italic (Ctrl+I)"><svg class="icon"><use href="#i-italic"/></svg></button>
+				<button class="icon-button" data-command="underline" data-format="underline" title="Underline (Ctrl+U)"><svg class="icon"><use href="#i-underline"/></svg></button>
+				<button class="icon-button" data-command="highlight" data-format="highlight" title="Highlight"><svg class="icon"><use href="#i-highlight"/></svg></button>
+			</div>
+			<button popovertarget="size-menu" title="Text size"><svg class="icon"><use href="#i-size"/></svg><span>Size</span><span id="size-value" class="value">Normal</span></button>
+			<button popovertarget="color-menu" title="Text color"><svg class="icon"><use href="#i-color"/></svg><span>Color</span><span id="color-value" class="swatch value"></span></button>
+			<button data-command="math" title="Formula"><svg class="icon"><use href="#i-formula"/></svg><span>Formula</span></button>
+			<button data-command="gap" title="Gap"><svg class="icon"><use href="#i-gap"/></svg><span>Gap</span></button>
+			<h2>Blocks</h2>
 			<button data-command="heading" title="Heading"><svg class="icon"><use href="#i-heading"/></svg><span>Heading</span></button>
 			<button data-command="text" title="Info text"><svg class="icon"><use href="#i-text"/></svg><span>Info text</span></button>
-			<h2>Exercises</h2>
 			<button data-command="task" title="Task"><svg class="icon"><use href="#i-task"/></svg><span>Task</span></button>
 			<button data-command="choice" title="Multiple choice"><svg class="icon"><use href="#i-choice"/></svg><span>Multiple choice</span></button>
-			<button data-command="gap" title="Gap"><svg class="icon"><use href="#i-gap"/></svg><span>Gap</span></button>
-			<button data-command="math" title="Formula"><svg class="icon"><use href="#i-formula"/></svg><span>Formula</span></button>
 		</aside>
+		<div id="size-menu" class="menu format-menu" popover>
+			<button data-size="small"><span class="text-size" data-size="small">Small</span></button>
+			<button data-size="">Normal</button>
+			<button data-size="large"><span class="text-size" data-size="large">Large</span></button>
+		</div>
+		<div id="color-menu" class="menu format-menu" popover>
+			<button data-color="" title="Default"><span class="swatch"></span></button>
+			<button data-color="red" title="Red"><span class="swatch" data-color="red"></span></button>
+			<button data-color="blue" title="Blue"><span class="swatch" data-color="blue"></span></button>
+			<button data-color="green" title="Green"><span class="swatch" data-color="green"></span></button>
+			<button data-color="orange" title="Orange"><span class="swatch" data-color="orange"></span></button>
+			<button data-color="purple" title="Purple"><span class="swatch" data-color="purple"></span></button>
+		</div>
 		<main>
 			<article class="sheet">
 				<header class="sheet-header">

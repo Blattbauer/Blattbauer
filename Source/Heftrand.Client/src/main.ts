@@ -340,6 +340,8 @@ const commands: Record<string, () => void> = {
 	text: () => insertAfterCurrentBlock({ type: "paragraph" }),
 	bold: () => editor.chain().focus().toggleBold().run(),
 	italic: () => editor.chain().focus().toggleItalic().run(),
+	underline: () => editor.chain().focus().toggleUnderline().run(),
+	highlight: () => editor.chain().focus().toggleMark("highlight").run(),
 	task: () => insertAfterCurrentBlock({ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] }),
 	choice: () => {
 		const choice = { type: "choice", content: [{ type: "choiceItem" }] };
@@ -369,6 +371,41 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command
 	button.addEventListener("mousedown", event => event.preventDefault());
 	button.addEventListener("click", () => commands[button.dataset.command!]());
 }
+
+/** Applies a mark with one attribute, or removes it for the empty value that stands for the default. */
+function setTextStyle(menu: string, mark: string, attribute: string) {
+	for (const button of element(menu).querySelectorAll<HTMLButtonElement>("button")) {
+		button.addEventListener("mousedown", event => event.preventDefault());
+		button.addEventListener("click", () => {
+			const value = button.dataset[attribute];
+			const chain = editor.chain().focus();
+			(value ? chain.setMark(mark, { [attribute]: value }) : chain.unsetMark(mark)).run();
+			element(menu).hidePopover();
+		});
+	}
+}
+setTextStyle("size-menu", "textSize", "size");
+setTextStyle("color-menu", "textColor", "color");
+for (const button of document.querySelectorAll<HTMLButtonElement>(".palette [popovertarget]")) {
+	button.addEventListener("mousedown", event => event.preventDefault());
+}
+
+function showTextStyle() {
+	for (const button of document.querySelectorAll<HTMLElement>("[data-format]")) {
+		button.setAttribute("aria-pressed", String(editor.isActive(button.dataset.format!)));
+	}
+	const size = String(editor.getAttributes("textSize").size ?? "");
+	element("size-value").textContent = size === "small" ? "Small" : size === "large" ? "Large" : "Normal";
+	const color = String(editor.getAttributes("textColor").color ?? "");
+	element("color-value").dataset.color = color;
+	for (const [menu, attribute, value] of [["size-menu", "size", size], ["color-menu", "color", color]]) {
+		for (const button of element(menu).querySelectorAll<HTMLElement>("button")) {
+			button.setAttribute("aria-pressed", String(button.dataset[attribute] === value));
+		}
+	}
+}
+editor.on("transaction", showTextStyle);
+showTextStyle();
 
 onDetailChange(key => {
 	if (key === "folder") {
