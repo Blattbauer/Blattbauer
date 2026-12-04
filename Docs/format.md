@@ -63,7 +63,7 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 | Grid | `::grid{rows=8}` | Squared paper with 5 mm squares, `rows` squares high. |
 | Table | `\| a \| b \|` / `\| --- \| --- \|` / `\| 1 \| 2 \|` | A GFM table. The first row is the header. Cells hold text, formulas and gaps; a `\|` in a cell is written as `\\|`. Tables with column alignment are kept as they are. |
 | QR code | `::qr{url="https://example.org"}` | A 3 cm QR code that opens the link, for example to a video. `"` and `&` in the link are written as `&quot;` and `&amp;`. |
-| Image | `![Description](/images/lever-1a2b3c4d.png){width=50}` | An image alone in its paragraph. Heftrand stores added images in the `images` folder at the root of the repository and links them from the root, so the link stays right when a worksheet moves to another folder. `width` is 10 to 100 percent of the line and defaults to 100. Other images are kept as they are. |
+| Image | `![Description](/images/lever-1a2b3c4d.png){height=4 align=center}` | An image alone in its paragraph. Heftrand stores added images in the `images` folder at the root of the repository and links them from the root, so the link stays right when a worksheet moves to another folder. `height` is 1 to 25 cm in steps of 0.5, and the width follows the picture. Without a height, `width` is 10 to 100 percent of the line and defaults to 100. `align` is `center` or `right`, left otherwise. Other images are kept as they are. |
 | Styled text | `:::block{border=line background=yellow}` ... `:::` | Headings and paragraphs with a border or background, for example an info box. |
 | Columns | `::::columns` ... `::::` | Places the blocks inside side by side, one column each. Columns cannot be nested. |
 

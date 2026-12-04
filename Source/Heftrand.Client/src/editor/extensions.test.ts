@@ -85,7 +85,7 @@ describe("editor schema", () => {
 		expect(long.textContent).toBe("This link is too long for a QR code.");
 	});
 
-	it("keeps images unchanged and resizes them in steps of 5% of the line", async () => {
+	it("keeps images unchanged and sets their height in steps of half a cm and their alignment", async () => {
 		setImageSource(async path => path === "/images/a.png" ? new Uint8Array([1]) : undefined);
 		const source = "![Lever](/images/a.png){width=50}\n\n:::task\nLabel it.\n\n![](/images/missing.png)\n:::\n";
 		expect(throughEditor(source)).toBe(source);
@@ -96,12 +96,25 @@ describe("editor schema", () => {
 		expect(image.querySelector("img")!.getAttribute("src")).toMatch(/^blob:/);
 		expect(missing.classList.contains("missing")).toBe(true);
 
-		image.getBoundingClientRect = () => new DOMRect(100, 0, 400, 300);
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+		image.querySelector("img")!.getBoundingClientRect = () => new DOMRect(0, 100, 400, 300);
 		image.querySelector(".image-resize")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
-		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 233 }));
+		window.dispatchEvent(new MouseEvent("pointermove", { clientY: 100 + 4.3 * 96 / 2.54 }));
 		window.dispatchEvent(new MouseEvent("pointerup"));
+		expect(markdown()).toMatch(/^!\[Lever\]\(\/images\/a\.png\)\{height=4\.5\}\n/);
 
-		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toMatch(/^!\[Lever\]\(\/images\/a\.png\)\{width=35\}\n/);
+		image.querySelector<HTMLButtonElement>("[data-align=center]")!.click();
+		const height = image.querySelector<HTMLInputElement>(".image-height")!;
+		expect(height.value).toBe("4.5");
+		height.value = "40";
+		height.dispatchEvent(new Event("change"));
+		expect(markdown()).toMatch(/^!\[Lever\]\(\/images\/a\.png\)\{height=25 align=center\}\n/);
+		expect(image.querySelector("[data-align=center]")!.getAttribute("aria-pressed")).toBe("true");
+
+		height.value = "";
+		height.dispatchEvent(new Event("change"));
+		image.querySelector<HTMLButtonElement>("[data-align=left]")!.click();
+		expect(markdown()).toMatch(/^!\[Lever\]\(\/images\/a\.png\)\n/);
 	});
 
 	it("lays out the blocks of columns side by side", () => {

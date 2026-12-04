@@ -166,12 +166,23 @@ Plain task.
 
 		expect(roundTrip(source)).toBe(source);
 		const [image, task] = parseWorksheet(source).content.content!;
-		expect(image).toEqual({ type: "image", attrs: { src: "/images/lever-1a2b3c4d.png", alt: "Lever with weights", width: 50 } });
-		expect(task.content![1]).toEqual({ type: "image", attrs: { src: "/images/cell.jpg", alt: "", width: 100 } });
+		expect(image).toEqual({ type: "image", attrs: { src: "/images/lever-1a2b3c4d.png", alt: "Lever with weights", width: 50, height: null, align: null } });
+		expect(task.content![1]).toEqual({ type: "image", attrs: { src: "/images/cell.jpg", alt: "", width: 100, height: null, align: null } });
+	});
+
+	it("reads and writes the height in cm and the alignment of images", () => {
+		const source = "![](/images/a.png){height=4.5 align=center}\n\n![](/images/b.png){width=40 align=right}\n\n![](/images/c.png){height=12}\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content!.map(image => image.attrs)).toEqual([
+			{ src: "/images/a.png", alt: "", width: 100, height: 4.5, align: "center" },
+			{ src: "/images/b.png", alt: "", width: 40, height: null, align: "right" },
+			{ src: "/images/c.png", alt: "", width: 100, height: 12, align: null },
+		]);
 	});
 
 	it("keeps the description of an image with brackets and stars", () => {
-		const image = { type: "image", attrs: { src: "/images/a.png", alt: "A [bracket] *star*", width: 30 } };
+		const image = { type: "image", attrs: { src: "/images/a.png", alt: "A [bracket] *star*", width: 30, height: null, align: null } };
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [image] } });
 
 		expect(parseWorksheet(markdown).content.content).toEqual([image]);
@@ -183,6 +194,10 @@ Plain task.
 		"![a](/images/a.png \"title\")",
 		"![a](/images/a.png){width=5}",
 		"![a](/images/a.png){width=50} and text",
+		"![a](/images/a.png){height=30}",
+		"![a](/images/a.png){height=4.2}",
+		"![a](/images/a.png){align=top}",
+		"![a](/images/a.png){float=left}",
 		"Text with ![a](/images/a.png)",
 	])("keeps %j as text", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("paragraph");

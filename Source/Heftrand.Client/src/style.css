@@ -1032,18 +1032,66 @@ body.dragging {
 }
 
 .image {
+	position: relative;
 	margin: 0.5rem 0 1rem;
 }
 
 .image-frame {
 	position: relative;
 	display: block;
+	width: fit-content;
+	max-width: 100%;
+}
+
+.image[data-align="center"] .image-frame {
+	margin-inline: auto;
+}
+
+.image[data-align="right"] .image-frame {
+	margin-left: auto;
 }
 
 .image img {
 	display: block;
 	width: 100%;
 	height: auto;
+}
+
+.image img[style*="height"] {
+	width: auto;
+	max-width: 100%;
+	object-fit: contain;
+}
+
+.image-tools {
+	position: absolute;
+	top: 0.25rem;
+	right: 0.25rem;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 0.15rem;
+	padding: 0.15rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	font-size: 0.85rem;
+	opacity: 0;
+}
+
+.image:hover .image-tools,
+.image.ProseMirror-selectednode .image-tools,
+.image-tools:focus-within {
+	opacity: 1;
+}
+
+.image-height {
+	width: 3.5rem;
+	padding: 0 0.2rem;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	font: inherit;
+	text-align: right;
 }
 
 .image.missing .image-frame {
@@ -1060,7 +1108,7 @@ body.dragging {
 	border: 2px solid white;
 	border-radius: 50%;
 	background: var(--accent);
-	cursor: ew-resize;
+	cursor: ns-resize;
 	opacity: 0;
 }
 
@@ -1311,6 +1359,7 @@ dialog input {
 	.block-handle,
 	.block-tools,
 	.lines-rows,
+	.image-tools,
 	.image-resize {
 		display: none;
 	}

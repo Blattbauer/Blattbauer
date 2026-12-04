@@ -4,7 +4,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { maxRows, minImageWidth } from "../format/markdown";
+import { maxImageHeight, maxRows, minImageHeight } from "../format/markdown";
 import { ColumnsCleanup } from "./blocks";
 import { imageUrl } from "./images";
 import { editValue, type EditOptions } from "./popover";
@@ -152,23 +152,73 @@ export const Lines = Node.create({
 	},
 });
 
+/** CSS fixes 1 in at 96 px, so a dragged distance converts to the cm that get printed. */
+const pixelsPerCm = 96 / 2.54;
+
 export const Image = Node.create({
 	name: "image",
 	group: "block",
 	atom: true,
 	addAttributes() {
-		return { src: { default: "" }, alt: { default: "" }, width: { default: 100 } };
+		return { src: { default: "" }, alt: { default: "" }, width: { default: 100 }, height: { default: null }, align: { default: null } };
 	},
 	parseHTML() {
-		return [{ tag: "figure.image img", getAttrs: element => ({ src: element.dataset.src, alt: element.getAttribute("alt") ?? "", width: Number(element.dataset.width) || 100 }) }];
+		return [{
+			tag: "figure.image img",
+			getAttrs: element => ({
+				src: element.dataset.src,
+				alt: element.getAttribute("alt") ?? "",
+				width: Number(element.dataset.width) || 100,
+				height: Number(element.dataset.height) || null,
+				align: element.closest("figure")?.dataset.align ?? null,
+			}),
+		}];
 	},
 	renderHTML({ node }) {
-		return ["figure", { class: "image" }, ["img", { "data-src": node.attrs.src, alt: node.attrs.alt, "data-width": node.attrs.width, style: `width: ${node.attrs.width}%` }]];
+		const { src, alt, width, height, align } = node.attrs;
+		return ["figure", { class: "image", ...align ? { "data-align": align } : {} }, ["img", {
+			"data-src": src,
+			alt,
+			"data-width": width,
+			...height ? { "data-height": height, style: `height: ${height}cm` } : { style: `width: ${width}%` },
+		}]];
 	},
 	addNodeView() {
 		return ({ node, getPos, editor }) => {
 			const dom = document.createElement("figure");
 			dom.className = "image";
+			const tools = dom.appendChild(document.createElement("span"));
+			tools.className = "image-tools";
+			tools.contentEditable = "false";
+			const alignButtons = (["left", "center", "right"] as const).map(align => {
+				const button = tools.appendChild(document.createElement("button"));
+				button.type = "button";
+				button.className = "icon-button";
+				button.title = `Align ${align}`;
+				button.dataset.align = align;
+				const icon = button.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+				icon.classList.add("icon");
+				icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", `#i-align-${align}`);
+				button.addEventListener("mousedown", event => event.preventDefault());
+				button.addEventListener("click", () => setAttrs(editor, getPos, { align: align === "left" ? null : align }));
+				return button;
+			});
+			const heightLabel = tools.appendChild(document.createElement("label"));
+			heightLabel.title = "Height in cm";
+			const height = heightLabel.appendChild(document.createElement("input"));
+			height.type = "number";
+			height.className = "image-height";
+			height.min = String(minImageHeight);
+			height.max = String(maxImageHeight);
+			height.step = "0.5";
+			height.placeholder = "auto";
+			heightLabel.append(" cm");
+			height.addEventListener("change", () => {
+				const value = Number(height.value);
+				setAttrs(editor, getPos, height.value === "" || !value
+					? { height: null }
+					: { height: Math.min(maxImageHeight, Math.max(minImageHeight, Math.round(value * 2) / 2)), width: 100 });
+			});
 			const frame = dom.appendChild(document.createElement("span"));
 			frame.className = "image-frame";
 			const img = frame.appendChild(document.createElement("img"));
@@ -176,7 +226,18 @@ export const Image = Node.create({
 			resize.className = "image-resize";
 			resize.title = "Drag to resize";
 			const show = (current: PmNode) => {
-				frame.style.width = `${current.attrs.width}%`;
+				const { width, height: cm, align } = current.attrs;
+				frame.style.width = cm ? "" : `${width}%`;
+				img.style.height = cm ? `${cm}cm` : "";
+				height.value = cm ? String(cm) : "";
+				if (align) {
+					dom.dataset.align = align;
+				} else {
+					delete dom.dataset.align;
+				}
+				for (const button of alignButtons) {
+					button.setAttribute("aria-pressed", String(button.dataset.align === (align ?? "left")));
+				}
 				img.alt = current.attrs.alt;
 				void imageUrl(current.attrs.src).then(url => {
 					dom.classList.toggle("missing", !url);
@@ -186,17 +247,19 @@ export const Image = Node.create({
 			show(node);
 			resize.addEventListener("pointerdown", down => {
 				down.preventDefault();
-				const available = dom.getBoundingClientRect();
-				let width = node.attrs.width;
+				const top = img.getBoundingClientRect().top;
+				let cm = node.attrs.height;
 				const move = (event: PointerEvent) => {
-					const percent = (event.clientX - available.left) / available.width * 100;
-					width = Math.min(100, Math.max(minImageWidth, Math.round(percent / 5) * 5));
-					frame.style.width = `${width}%`;
+					cm = Math.min(maxImageHeight, Math.max(minImageHeight, Math.round((event.clientY - top) / pixelsPerCm * 2) / 2));
+					frame.style.width = "";
+					img.style.height = `${cm}cm`;
 				};
 				const up = () => {
 					window.removeEventListener("pointermove", move);
 					window.removeEventListener("pointerup", up);
-					setAttrs(editor, getPos, { width });
+					if (cm) {
+						setAttrs(editor, getPos, { height: cm, width: 100 });
+					}
 				};
 				window.addEventListener("pointermove", move);
 				window.addEventListener("pointerup", up);
@@ -211,7 +274,7 @@ export const Image = Node.create({
 					show(updated);
 					return true;
 				},
-				stopEvent: event => event.target === resize,
+				stopEvent: event => event.target === resize || tools.contains(event.target as globalThis.Node),
 				ignoreMutation: () => true,
 			};
 		};

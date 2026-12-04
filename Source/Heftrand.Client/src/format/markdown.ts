@@ -43,6 +43,10 @@ export const maxRows = 40;
 /** Narrower images are too small to see on paper. */
 export const minImageWidth = 10;
 
+/** Image heights in cm, up to what fits on a printed page. */
+export const minImageHeight = 1;
+export const maxImageHeight = 25;
+
 const markOrder =["bold", "italic", "underline", "highlight", "textColor", "textSize"];
 const emphasisOrder = ["bold", "italic"];
 const emphasisSyntax: Record<string, string> = { bold: "**", italic: "*" };
@@ -158,17 +162,30 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 }
 
 /**
- * An image of the repository alone in its paragraph is an image block, with an optional width in percent of the line.
+ * An image of the repository alone in its paragraph is an image block, with an optional width in percent of the line
+ * or height in cm, and an alignment. Anything else after it keeps the paragraph as it is, so nothing is lost.
  * Paths start at the repository root, so they stay right when the worksheet moves to another folder.
  */
 function imageOf(paragraph: MdNode): JSONContent | undefined {
-	const [image, width, ...rest] = paragraph.children ?? [];
-	const percent = width?.type === "text" ? /^\{width=(\d+)\}$/.exec(width.value ?? "")?.[1] : width ? undefined : "100";
-	if (image?.type !== "image" || image.title || !/^\/[^\s()<>]+$/.test(image.url ?? "") || rest.length > 0 || !percent) {
+	const [image, options, ...rest] = paragraph.children ?? [];
+	const text = options?.type === "text" ? /^\{(.*)\}$/.exec(options.value ?? "")?.[1] : options ? undefined : "";
+	if (image?.type !== "image" || image.title || !/^\/[^\s()<>]+$/.test(image.url ?? "") || rest.length > 0 || text === undefined) {
 		return undefined;
 	}
-	const value = Number(percent);
-	return value >= minImageWidth && value <= 100 ? { type: "image", attrs: { src: image.url, alt: image.alt ?? "", width: value } } : undefined;
+	const attrs: Record<string, unknown> = { src: image.url, alt: image.alt ?? "", width: 100, height: null, align: null };
+	for (const option of text.split(" ").filter(Boolean)) {
+		const [, key, value] = /^(\w+)=(.+)$/.exec(option) ?? [];
+		if (key === "width" && /^\d+$/.test(value) && Number(value) >= minImageWidth && Number(value) <= 100) {
+			attrs.width = Number(value);
+		} else if (key === "height" && /^\d+(\.5)?$/.test(value) && Number(value) >= minImageHeight && Number(value) <= maxImageHeight) {
+			attrs.height = Number(value);
+		} else if (key === "align" && (value === "center" || value === "right")) {
+			attrs.align = value;
+		} else {
+			return undefined;
+		}
+	}
+	return { type: "image", attrs };
 }
 
 function styleOf(node: MdNode): { border: string | null; background: string | null } {
@@ -300,8 +317,9 @@ function serializeBlock(node: JSONContent): string {
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
 		case "image": {
-			const width = Number(node.attrs?.width ?? 100);
-			return `![${escapeText(String(node.attrs?.alt ?? ""))}](${node.attrs?.src})${width < 100 ? `{width=${width}}` : ""}`;
+			const { width = 100, height, align } = node.attrs ?? {};
+			const options = [height ? `height=${height}` : width < 100 ? `width=${width}` : "", align ? `align=${align}` : ""].filter(Boolean).join(" ");
+			return `![${escapeText(String(node.attrs?.alt ?? ""))}](${node.attrs?.src})${options ? `{${options}}` : ""}`;
 		}
 		case "qr":
 			return node.attrs?.url ? `::qr{url="${String(node.attrs.url).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"}` : "";
