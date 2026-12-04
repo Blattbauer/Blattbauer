@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { blockAt, deleteBlock, duplicateBlock, isStyleable, selectedBlock, setBlockStyle, styleOf, type Block } from "./blocks";
+import { blockAt, deleteBlock, duplicateBlock, hasPoints, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, type Block } from "./blocks";
 import { extensions } from "./extensions";
 
 let editor: Editor;
@@ -51,6 +51,29 @@ describe("block tools", () => {
 		expect(block.node.type.name).toBe("paragraph");
 		expect(isStyleable(block)).toBe(true);
 		expect(isStyleable(selectFirst())).toBe(false);
+	});
+
+	it("turns the points of a task on and off and keeps its style and the selection", () => {
+		load(":::task{border=line}\nDo it.\n:::\n");
+		const task = editor.view.dom.querySelector<HTMLElement>(".task")!;
+		expect(hasPoints(selectFirst())).toBe(false);
+		expect(task.dataset.points).toBe("0");
+
+		toggleBlockPoints(editor, selectFirst());
+		expect(markdown()).toBe(":::task{points=1 border=line}\nDo it.\n:::\n");
+		expect(hasPoints(selectFirst())).toBe(true);
+		expect(task.dataset.points).toBe("1");
+
+		toggleBlockPoints(editor, selectFirst());
+		expect(markdown()).toBe(":::task{border=line}\nDo it.\n:::\n");
+		expect(selectedBlock(editor)?.node.type.name).toBe("task");
+	});
+
+	it("keeps the points a worksheet already has", () => {
+		load(":::task{points=3}\nDo it.\n:::\n");
+
+		expect(hasPoints(selectFirst())).toBe(true);
+		expect(markdown()).toBe(":::task{points=3}\nDo it.\n:::\n");
 	});
 
 	it("duplicates a block right after it and selects the copy", () => {

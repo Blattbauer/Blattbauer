@@ -2,7 +2,7 @@ import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { extensions, formulaOptions, gapOptions, qrOptions } from "./editor/extensions";
-import { type Block, deleteBlock, duplicateBlock, isStyleable, setBlockStyle, showBlockTools, styleOf } from "./editor/blocks";
+import { type Block, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { imagePath, setImageSource } from "./editor/images";
 import { editValue } from "./editor/popover";
@@ -76,6 +76,7 @@ function updateTotal() {
 		}
 	});
 	element("total").textContent = String(total);
+	element("sheet-footer").hidden = total === 0;
 }
 
 function currentMarkdown(): string {
@@ -284,7 +285,7 @@ async function newWorksheet(folder: string) {
 	}
 	await queue(() => repository!.write(file, serializeWorksheet({
 		meta: { title: name.trim() },
-		content: { type: "doc", content: [{ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] }] },
+		content: { type: "doc", content: [{ type: "task", content: [{ type: "paragraph" }] }] },
 	})));
 	await open(file);
 	await commitAndSync();
@@ -355,8 +356,8 @@ function caret(position: number): DOMRect {
 const blockTemplates: Record<string, JSONContent> = {
 	heading: { type: "heading", attrs: { level: 2 } },
 	text: { type: "paragraph" },
-	task: { type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] },
-	choice: { type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
+	task: { type: "task", content: [{ type: "paragraph" }] },
+	choice: { type: "task", content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
 	table: {
@@ -469,6 +470,8 @@ function showBlockStyle() {
 showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"), element("block-tools"), block => {
 	selected = block;
 	element("block-style").hidden = !block || !isStyleable(block);
+	element("block-points").hidden = block?.node.type.name !== "task";
+	element("block-points").setAttribute("aria-pressed", String(!!block && hasPoints(block)));
 	showBlockStyle();
 });
 for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
@@ -479,9 +482,10 @@ for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
 		}
 	});
 }
-for (const id of ["block-style", "block-duplicate", "block-delete"]) {
+for (const id of ["block-style", "block-points", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }
+element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));

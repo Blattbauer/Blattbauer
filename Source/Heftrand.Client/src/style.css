@@ -710,6 +710,10 @@ button.primary:hover {
 	font-size: 0.85rem;
 }
 
+.task[data-points="0"] > .task-header {
+	display: none;
+}
+
 .task-points {
 	width: 3rem;
 	padding: 0 0.2rem;
@@ -1167,6 +1171,10 @@ body.dragging {
 
 pre.raw {
 	padding: 0.5rem;
+}
+
+.sheet-footer[hidden] {
+	display: none;
 }
 
 .sheet-footer {

@@ -81,6 +81,14 @@ export function setBlockStyle(editor: Editor, block: Block, style: BlockStyle) {
 	editor.view.dispatch(tr);
 }
 
+export const hasPoints = (block: Block) => block.node.type.name === "task" && Number(block.node.attrs.points) > 0;
+
+/** Points are off at 0, so a task without points stays plain in the Markdown; turning them on starts at one point. */
+export function toggleBlockPoints(editor: Editor, block: Block) {
+	const tr = editor.state.tr.setNodeMarkup(block.pos, undefined, { ...block.node.attrs, points: hasPoints(block) ? 0 : 1 });
+	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, block.pos)));
+}
+
 export function duplicateBlock(editor: Editor, block: Block) {
 	const after = block.pos + block.node.nodeSize;
 	const tr = editor.state.tr.insert(after, block.node);
