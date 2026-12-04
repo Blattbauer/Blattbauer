@@ -285,7 +285,7 @@ async function newWorksheet(folder: string) {
 	}
 	await queue(() => repository!.write(file, serializeWorksheet({
 		meta: { title: name.trim() },
-		content: { type: "doc", content: [{ type: "task", content: [{ type: "paragraph" }] }] },
+		content: { type: "doc", content: [{ type: "paragraph" }] },
 	})));
 	await open(file);
 	await commitAndSync();

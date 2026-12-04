@@ -157,6 +157,8 @@ describe("library", () => {
 		expect(question).toBe("Name of the new worksheet in Physics");
 		expect(element("file-name").textContent).toBe("Levers");
 		expect(element("new-file")).toBeNull();
+		expect(server.show(repository, "Physics/levers.md")).not.toContain(":::task");
+		expect((document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor.getJSON().content).toEqual([{ type: "paragraph" }]);
 	});
 });
 
