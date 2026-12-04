@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWorksheet, readMeta, serializeWorksheet } from "./markdown";
+import { columnWidths, parseWorksheet, readMeta, serializeWorksheet } from "./markdown";
 
 const example = `---
 title: Adding fractions
@@ -147,6 +147,35 @@ describe("worksheet markdown", () => {
 	});
 
 	it.each([
+		":::table{widths=20,60,20}\n| M | Task | Done |\n| --- | --- | --- |\n| M01 | Read. |  |\n:::\n",
+		":::table{header=none striped widths=33,33,34}\n| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n",
+		":::columns{widths=15,85}\nM\n\nTriangles\n:::\n",
+		":::columns\nA\n\nB\n:::\n",
+	])("reads and writes the column widths of %j", source => {
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("gives the cells of a table their width in pixels of the sheet and the columns their widths in percent", () => {
+		const [table, columns] = parseWorksheet(":::table{widths=25,75}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n\n:::columns{widths=30,70}\nA\n\nB\n:::\n").content.content!;
+
+		expect(table.content!.map(row => row.content!.map(cell => cell.attrs!.colwidth))).toEqual([[[170], [510]], [[170], [510]]]);
+		expect(columns.attrs).toEqual({ widths: [30, 70] });
+	});
+
+	it.each([
+		[[200, null, null], [29, 35, 35]],
+		[[100, 100, 0], [15, 15, 71]],
+		[[null, null], undefined],
+		[[900, 900], [50, 50]],
+	])("turns the widths %j in pixels into %j percent", (pixels, widths) => {
+		const table = { type: "table", content: [{ type: "tableRow", content: pixels.map(width => ({ type: "tableCell", attrs: { colwidth: width ? [width] : null } })) }] };
+
+		expect(columnWidths(table)).toEqual(widths);
+	});
+
+	it.each([
+		":::table{widths=20,80,0}\n| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n",
+		":::table{widths=50,50}\n| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n",
 		":::table{striped=no}\n| A |\n| --- |\n| 1 |\n:::\n",
 		":::table{color=red}\n| A |\n| --- |\n| 1 |\n:::\n",
 	])("keeps a table with unknown options as it is in %j", source => {

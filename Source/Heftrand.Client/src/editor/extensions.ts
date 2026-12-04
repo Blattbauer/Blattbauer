@@ -1,11 +1,11 @@
 import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
-import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { maxImageHeight, maxRows, minImageHeight, noteColors, styleKeys, timelineColors } from "../format/markdown";
+import { columnWidths, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -112,15 +112,89 @@ export const Box = Node.create({
 	},
 });
 
+/** Widths in percent that add up to 100, or equal widths for none. */
+const gridColumns = (widths: number[] | null, count: number) =>
+	(widths?.length === count ? widths : Array<number>(count).fill(1)).map(width => `minmax(0, ${width}fr)`).join(" ");
+
 export const Columns = Node.create({
 	name: "columns",
 	group: "block",
 	content: "block+",
+	addAttributes() {
+		return {
+			widths: {
+				default: null,
+				parseHTML: element => element.dataset.widths?.split(",").map(Number) ?? null,
+				renderHTML: attributes => attributes.widths ? { "data-widths": attributes.widths.join(",") } : {},
+			},
+		};
+	},
 	parseHTML() {
 		return [{ tag: "div.columns" }];
 	},
-	renderHTML({ HTMLAttributes }) {
-		return ["div", mergeAttributes(HTMLAttributes, { class: "columns" }), 0];
+	renderHTML({ node, HTMLAttributes }) {
+		return ["div", mergeAttributes(HTMLAttributes, { class: "columns", style: `grid-template-columns: ${gridColumns(node.attrs.widths, node.childCount)}` }), 0];
+	},
+	/** Handles in the gaps between the columns change their widths, in whole percent and never narrower than a word. */
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "columns-frame";
+			const contentDOM = dom.appendChild(document.createElement("div"));
+			contentDOM.className = "columns";
+			const handles = dom.appendChild(document.createElement("div"));
+			handles.className = "column-handles";
+			handles.contentEditable = "false";
+			let widths: number[] = [];
+			const show = () => {
+				contentDOM.style.gridTemplateColumns = gridColumns(widths, node.childCount);
+				const gap = "var(--column-gap)";
+				handles.replaceChildren(...widths.slice(0, -1).map((_, index) => {
+					const handle = document.createElement("span");
+					handle.className = "column-handle";
+					handle.title = t("Drag to change the widths of the columns");
+					const before = widths.slice(0, index + 1).reduce((sum, width) => sum + width, 0);
+					handle.style.left = `calc((100% - ${widths.length - 1} * ${gap}) * ${before / 100} + ${index + 0.5} * ${gap})`;
+					handle.addEventListener("pointerdown", down => drag(down, index));
+					return handle;
+				}));
+			};
+			const render = (current: PmNode) => {
+				node = current;
+				widths = current.attrs.widths?.length === current.childCount ? current.attrs.widths : Array.from({ length: current.childCount }, (_, index) =>
+					index < current.childCount - 1 ? Math.floor(100 / current.childCount) : 100 - Math.floor(100 / current.childCount) * (current.childCount - 1));
+				show();
+			};
+			const drag = (down: PointerEvent, index: number) => {
+				down.preventDefault();
+				const rect = contentDOM.getBoundingClientRect();
+				const gap = parseFloat(getComputedStyle(contentDOM).columnGap) || 0;
+				const available = rect.width - gap * (widths.length - 1);
+				const start = widths.slice(0, index).reduce((sum, width) => sum + width, 0);
+				const pair = widths[index] + widths[index + 1];
+				const move = (event: PointerEvent) => {
+					const share = Math.round((event.clientX - rect.left - gap * (index + 0.5)) / available * 100) - start;
+					const left = Math.min(pair - minColumnWidth, Math.max(minColumnWidth, share));
+					widths = widths.map((width, column) => column === index ? left : column === index + 1 ? pair - left : width);
+					show();
+				};
+				const up = () => {
+					window.removeEventListener("pointermove", move);
+					window.removeEventListener("pointerup", up);
+					setAttrs(editor, getPos, { widths });
+				};
+				window.addEventListener("pointermove", move);
+				window.addEventListener("pointerup", up);
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => handles.contains(event.target as globalThis.Node),
+				ignoreMutation: mutation => !contentDOM.contains(mutation.target) || (mutation.type === "attributes" && mutation.target === contentDOM),
+			};
+		};
 	},
 });
 
@@ -815,6 +889,35 @@ export const Gap = Node.create({
 	},
 });
 
+/**
+ * Shows dragged column widths as shares of the table, as they are saved, so a table keeps its proportions
+ * inside a narrower task and on paper.
+ */
+class PercentTableView extends TableView {
+	constructor(...args: ConstructorParameters<typeof TableView>) {
+		super(...args);
+		this.showWidths();
+	}
+
+	update(node: PmNode) {
+		const kept = super.update(node);
+		if (kept) {
+			this.showWidths();
+		}
+		return kept;
+	}
+
+	private showWidths() {
+		const widths = columnWidths(this.node.toJSON());
+		if (!widths) {
+			return;
+		}
+		[...this.colgroup.children].forEach((col, index) => (col as HTMLElement).style.cssText = `width: ${widths[index]}%`);
+		this.table.style.width = "";
+		this.table.style.minWidth = "";
+	}
+}
+
 declare module "@tiptap/core" {
 	interface Commands<ReturnType> {
 		stripedTable: { toggleStripes: () => ReturnType };
@@ -924,7 +1027,7 @@ export const extensions = [
 	ColumnsCleanup,
 	Lines,
 	PageBreak,
-	StripedTable.configure({ resizable: false }),
+	StripedTable.configure({ resizable: true, View: PercentTableView }),
 	TableRow,
 	TableHeader.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),
 	TableCell.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),

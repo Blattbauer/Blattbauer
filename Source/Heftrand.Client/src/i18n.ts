@@ -145,6 +145,7 @@ const german: Record<string, string> = {
 	"Rows": "Zeilen",
 	"Height in cm": "Höhe in cm",
 	"Drag to resize": "Ziehen, um die Größe zu ändern",
+	"Drag to change the widths of the columns": "Ziehen, um die Breiten der Spalten zu ändern",
 	"Link for the QR code": "Link für den QR-Code",
 	"Students scan the code to open the link.": "Die Schülerinnen und Schüler scannen den Code, um den Link zu öffnen.",
 	"This link is too long for a QR code.": "Dieser Link ist zu lang für einen QR-Code.",

@@ -1230,12 +1230,64 @@ body.dragging {
 	--block-background: #e6f1fb;
 }
 
+.columns-frame {
+	--column-gap: 1.5rem;
+	position: relative;
+}
+
 .columns {
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: minmax(0, 1fr);
-	gap: 1.5rem;
+	gap: var(--column-gap, 1.5rem);
 	margin: 1rem 0;
+}
+
+.column-handles {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.column-handle {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 0.75rem;
+	transform: translateX(-50%);
+	cursor: col-resize;
+	pointer-events: auto;
+}
+
+.column-handle::after {
+	content: "";
+	position: absolute;
+	inset: 0 auto 0 50%;
+	border-left: 2px dashed var(--accent);
+	opacity: 0;
+}
+
+.column-handle:hover::after {
+	opacity: 1;
+}
+
+.ProseMirror .column-resize-handle {
+	position: absolute;
+	top: 0;
+	right: -2px;
+	bottom: -1px;
+	width: 3px;
+	background: var(--accent);
+	pointer-events: none;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+	position: relative;
+}
+
+.ProseMirror.resize-cursor {
+	cursor: col-resize;
 }
 
 .columns > * {
@@ -1623,6 +1675,7 @@ dialog input {
 	.block-handle,
 	.block-tools,
 	.lines-rows,
+	.column-handles,
 	.image-tools,
 	.image-resize,
 	.block-colors {

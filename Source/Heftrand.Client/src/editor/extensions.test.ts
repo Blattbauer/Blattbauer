@@ -134,6 +134,51 @@ describe("editor schema", () => {
 
 		expect([...dom.querySelectorAll(".columns > .task .task-body")].map(body => body.textContent)).toEqual(["Left", "Right"]);
 	});
+
+	it("keeps the widths of tables and columns unchanged when they pass through the editor", () => {
+		const source = ":::table{widths=20,60,20}\n| M | Task | Done |\n| --- | --- | --- |\n| M01 | Read. |  |\n:::\n\n:::columns{widths=15,85}\nM\n\nTriangles\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		const dom = editor!.view.dom;
+		expect([...dom.querySelectorAll<HTMLElement>("col")].map(col => col.style.width)).toEqual(["20%", "60%", "20%"]);
+		expect(dom.querySelector<HTMLElement>(".columns")!.style.gridTemplateColumns).toBe("minmax(0px, 15fr) minmax(0px, 85fr)");
+	});
+
+	it("writes the percent widths of a table once a column border was dragged", () => {
+		const dom = load("| A | B |\n| --- | --- |\n| 1 | 2 |\n").view.dom;
+		const tr = editor!.state.tr;
+		editor!.state.doc.descendants((node, pos) => {
+			if (node.type.name === "tableHeader" || node.type.name === "tableCell") {
+				tr.setNodeAttribute(pos, "colwidth", node.textContent === "A" || node.textContent === "1" ? [170] : null);
+			}
+		});
+		editor!.view.dispatch(tr);
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::table{widths=25,75}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n");
+		expect([...dom.querySelectorAll<HTMLElement>("col")].map(col => col.style.width)).toEqual(["25%", "75%"]);
+	});
+
+	it("changes the widths of columns by dragging the handle between them, in whole percent", () => {
+		const dom = load(":::columns\nLeft\n\nRight\n:::\n").view.dom;
+		const columns = dom.querySelector<HTMLElement>(".columns")!;
+		columns.getBoundingClientRect = () => new DOMRect(100, 0, 1000, 200);
+		const handle = dom.querySelector(".column-handle")!;
+
+		handle.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 600 }));
+		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 401 }));
+		expect(columns.style.gridTemplateColumns).toBe("minmax(0px, 30fr) minmax(0px, 70fr)");
+		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 1090 }));
+		window.dispatchEvent(new MouseEvent("pointerup", {}));
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::columns{widths=95,5}\nLeft\n\nRight\n:::\n");
+	});
+
+	it("forgets the widths of columns when a block is added or removed", () => {
+		load(":::columns{widths=30,70}\nLeft\n\nRight\n:::\n");
+		editor!.commands.insertContentAt(editor!.state.doc.child(0).nodeSize - 1, { type: "paragraph", content: [{ type: "text", text: "Third" }] });
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::columns\nLeft\n\nRight\n\nThird\n:::\n");
+	});
 });
 
 describe("subtasks", () => {

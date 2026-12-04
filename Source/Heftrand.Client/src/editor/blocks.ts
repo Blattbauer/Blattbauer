@@ -143,15 +143,17 @@ export const ColumnsCleanup = Extension.create({
 					return null;
 				}
 				const single: { pos: number; node: PmNode }[] = [];
+				const tr = state.tr;
 				state.doc.forEach((node, pos) => {
 					if (node.type.name === "columns" && node.childCount < 2) {
 						single.push({ pos, node });
+					} else if (node.type.name === "columns" && node.attrs.widths && node.attrs.widths.length !== node.childCount) {
+						tr.setNodeAttribute(pos, "widths", null);
 					}
 				});
 				if (single.length === 0) {
-					return null;
+					return tr.docChanged ? tr : null;
 				}
-				const tr = state.tr;
 				for (const { pos, node } of single.reverse()) {
 					tr.replaceWith(pos, pos + node.nodeSize, node.content);
 				}

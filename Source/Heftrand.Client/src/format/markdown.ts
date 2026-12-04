@@ -136,12 +136,15 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			}
 			const [table, ...rest] = node.children ?? [];
 			const tableOptions = Object.entries(node.attributes ?? {});
-			const knownOptions = tableOptions.length > 0 && tableOptions.every(([key, value]) => (key === "header" && value === "none") || (key === "striped" && value === ""));
+			const tableWidths = widthsOf(node.attributes?.widths, table?.children?.[0]?.children?.length ?? 0);
+			const knownOptions = tableOptions.length > 0 && tableOptions.every(([key, value]) =>
+				(key === "header" && value === "none") || (key === "striped" && value === "") || (key === "widths" && tableWidths));
 			if (node.name === "table" && knownOptions && table?.type === "table" && !table.align?.some(Boolean) && rest.length === 0) {
-				return { ...tableOf(table, source, node.attributes?.header !== "none"), attrs: { striped: "striped" in node.attributes! } };
+				return { ...tableOf(table, source, node.attributes?.header !== "none", tableWidths), attrs: { striped: "striped" in node.attributes! } };
 			}
 			if (node.name === "columns" && context === "top" && (node.children ?? []).length > 0) {
-				return { type: "columns", content: node.children!.map(child => parseBlock(child, source, "column")) };
+				const widths = widthsOf(node.attributes?.widths, node.children!.length);
+				return { type: "columns", ...widths ? { attrs: { widths } } : {}, content: node.children!.map(child => parseBlock(child, source, "column")) };
 			}
 			break;
 		case "leafDirective": {
@@ -418,7 +421,7 @@ function serializeBlock(node: JSONContent): string {
 		case "box":
 			return container("block", styleAttributes(node), serializeBlocks(node.content ?? []));
 		case "columns":
-			return container("columns", [], serializeBlocks(node.content ?? []));
+			return container("columns", [validWidths(node.attrs?.widths, node.content?.length ?? 0) ? `widths=${node.attrs!.widths.join(",")}` : ""], serializeBlocks(node.content ?? []));
 		case "choice":
 			return (node.content ?? [])
 				.map(item => `- [${item.attrs?.correct ? "x" : " "}] ${serializeInline(item.content ?? [])}`)
@@ -447,7 +450,8 @@ function serializeBlock(node: JSONContent): string {
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
 			const table = [line(header), line(header.map(() => "---")), ...body.map(line)].join("\n");
 			const highlighted = node.content?.[0]?.content?.every(cell => cell.type === "tableHeader") ?? true;
-			const options = [highlighted ? "" : "header=none", node.attrs?.striped ? "striped" : ""].filter(Boolean);
+			const widths = columnWidths(node);
+			const options = [highlighted ? "" : "header=none", node.attrs?.striped ? "striped" : "", widths ? `widths=${widths.join(",")}` : ""].filter(Boolean);
 			return options.length > 0 ? container("table", options, table) : table;
 		}
 		case "raw":
@@ -466,7 +470,7 @@ function serializeCell(cell: JSONContent): string {
 }
 
 /** GFM always has a header row, so a table whose first row is not highlighted, or whose rows are striped, comes in a `:::table{header=none striped}` container. */
-function tableOf(node: MdNode, source: string, header: boolean): JSONContent {
+function tableOf(node: MdNode, source: string, header: boolean, widths?: number[]): JSONContent {
 	const width = node.children?.[0]?.children?.length ?? 0;
 	return {
 		type: "table",
@@ -474,10 +478,44 @@ function tableOf(node: MdNode, source: string, header: boolean): JSONContent {
 			type: "tableRow",
 			content: Array.from({ length: width }, (_, column) => ({
 				type: index === 0 && header ? "tableHeader" : "tableCell",
+				...widths ? { attrs: { colwidth: [Math.round(widths[column] / 100 * sheetWidth)] } } : {},
 				content: [withContent({ type: "paragraph" }, unescapeCellMath(parseInline(row.children?.[column]?.children ?? [], source, [])))],
 			})),
 		})),
 	};
+}
+
+/** The width of the printed sheet between its margins in CSS pixels, 180 mm, which column widths in pixels are relative to. */
+export const sheetWidth = 680;
+
+/** Columns narrower than this share of the width cannot hold a word. */
+export const minColumnWidth = 5;
+
+/** Widths in percent, one per column, such as `20,60,20`. */
+function widthsOf(value: string | null | undefined, columns: number): number[] | undefined {
+	const widths = (value ?? "").split(",").map(Number);
+	return validWidths(widths, columns) ? widths : undefined;
+}
+
+function validWidths(widths: unknown, columns: number): widths is number[] {
+	return Array.isArray(widths) && widths.length === columns && columns > 1 &&
+		widths.every(width => Number.isInteger(width) && width >= minColumnWidth && width <= 100);
+}
+
+/**
+ * The column widths of a table in percent, from the widths in pixels that dragging a column border gives its cells.
+ * Columns without a width share what is left of the sheet, so the result does not depend on how wide the screen is.
+ */
+export function columnWidths(table: JSONContent): number[] | undefined {
+	const pixels = (table.content?.[0]?.content ?? []).map(cell => Number((cell.attrs?.colwidth as number[] | null)?.[0]) || 0);
+	const unset = pixels.filter(width => !width).length;
+	if (pixels.length < 2 || unset === pixels.length) {
+		return undefined;
+	}
+	const rest = Math.max(sheetWidth * minColumnWidth / 100, (sheetWidth - pixels.reduce((sum, width) => sum + width, 0)) / (unset || 1));
+	const widths = pixels.map(width => width || rest);
+	const total = widths.reduce((sum, width) => sum + width, 0);
+	return widths.map(width => Math.max(minColumnWidth, Math.round(width / total * 100)));
 }
 
 /** The math parser keeps the escaped pipes of a cell, which text and gaps lose by themselves. */
