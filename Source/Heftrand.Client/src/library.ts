@@ -1,5 +1,5 @@
 import { folderOf } from "./details";
-import { t } from "./i18n";
+import { shortDate, t } from "./i18n";
 
 export interface Entry {
 	file: string;
@@ -10,19 +10,24 @@ export interface Entry {
 	difficulty: string;
 	topics: string[];
 	description: string;
+	color: string;
+	changed?: Date;
 }
 
 type Facet = "grade" | "difficulty" | "topic";
 
 const difficulties: Record<string, string> = { 1: t("Easy"), 2: t("Medium"), 3: t("Hard") };
+const facetLabels: Record<Facet, string> = { grade: t("Grade"), difficulty: t("Difficulty"), topic: t("Topics") };
 const library = document.getElementById("library")!;
 const search = document.getElementById("library-search") as HTMLInputElement;
-const filters = document.getElementById("library-filters")!;
+const sort = document.getElementById("library-sort") as HTMLSelectElement;
+const reset = document.getElementById("library-reset")!;
 const folders = document.getElementById("library-folders")!;
 const list = document.getElementById("library-list")!;
 const newButton = document.getElementById("library-new")!;
 const newLabel = document.getElementById("library-new-label")!;
 const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
+const values: Record<Facet, [string, string][]> = { grade: [], difficulty: [], topic: [] };
 let entries: Entry[] = [];
 let current: string | undefined;
 let folder = "";
@@ -36,7 +41,7 @@ export interface LibraryActions {
 	delete(file: string): void;
 }
 
-export function entryOf(file: string, meta: Record<string, unknown>): Entry {
+export function entryOf(file: string, meta: Record<string, unknown>, changed?: Date): Entry {
 	const text = (value: unknown) => value === undefined || value === null ? "" : String(value);
 	const name = file.slice(file.lastIndexOf("/") + 1).replace(/\.md$/, "");
 	return {
@@ -48,6 +53,8 @@ export function entryOf(file: string, meta: Record<string, unknown>): Entry {
 		difficulty: text(meta.difficulty),
 		topics: Array.isArray(meta.topics) ? meta.topics.map(String) : meta.topics ? [String(meta.topics)] : [],
 		description: text(meta.description),
+		color: text(meta.color),
+		changed,
 	};
 }
 
@@ -75,46 +82,56 @@ export function updateLibrary(all: Entry[], currentFile: string | undefined) {
 }
 
 function render() {
-	showFilters();
 	showFolders();
+	showFilters();
 	showEntries();
 }
 
 function showFilters() {
-	const grades = unique(entries.map(entry => entry.grade)).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
-	const topics = unique(entries.flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
-	filters.replaceChildren(
-		...filterGroup(t("Grade"), "grade", grades.map(grade => [grade, grade])),
-		...filterGroup(t("Difficulty"), "difficulty", Object.entries(difficulties)),
-		...filterGroup(t("Topics"), "topic", topics.map(topic => [topic, topic])),
-	);
+	const inView = entries.filter(entry => inFolder(entry, folder));
+	values.grade = unique(entries.map(entry => entry.grade)).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b)).map(grade => [grade, grade]);
+	values.difficulty = Object.entries(difficulties);
+	values.topic = unique(entries.flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b)).map(topic => [topic, topic]);
+	for (const facet of Object.keys(selected) as Facet[]) {
+		for (const value of selected[facet]) {
+			if (!values[facet].some(([known]) => known === value)) {
+				selected[facet].delete(value);
+			}
+		}
+		document.getElementById(`library-${facet}-menu`)!.replaceChildren(...values[facet].map(([value, text]) => {
+			const box = document.createElement("input");
+			box.type = "checkbox";
+			box.value = value;
+			box.checked = selected[facet].has(value);
+			box.addEventListener("change", () => {
+				if (!selected[facet].delete(value)) {
+					selected[facet].add(value);
+				}
+				showFilterButtons();
+				showEntries();
+			});
+			const name = document.createElement("span");
+			name.textContent = text;
+			const count = document.createElement("small");
+			count.textContent = String(inView.filter(entry => facetValues(entry, facet).includes(value)).length);
+			const option = document.createElement("label");
+			option.append(box, name, count);
+			return option;
+		}));
+	}
+	showFilterButtons();
 }
 
-function filterGroup(label: string, facet: Facet, values: [string, string][]): HTMLElement[] {
-	for (const value of selected[facet]) {
-		if (!values.some(([known]) => known === value)) {
-			selected[facet].delete(value);
-		}
+/** Shows the chosen value on the button, or how many when there are several. */
+function showFilterButtons() {
+	for (const facet of Object.keys(selected) as Facet[]) {
+		const button = document.getElementById(`library-${facet}`)!;
+		const chosen = values[facet].filter(([value]) => selected[facet].has(value)).map(([, text]) => text);
+		button.hidden = values[facet].length === 0;
+		button.classList.toggle("active", chosen.length > 0);
+		button.firstElementChild!.textContent = chosen.length === 0 ? facetLabels[facet] : `${facetLabels[facet]}: ${chosen.length === 1 ? chosen[0] : chosen.length}`;
 	}
-	if (values.length === 0) {
-		return [];
-	}
-	const group = document.createElement("div");
-	group.className = "filter-group";
-	group.append(label);
-	for (const [value, text] of values) {
-		const button = document.createElement("button");
-		button.textContent = text;
-		button.setAttribute("aria-pressed", String(selected[facet].has(value)));
-		button.addEventListener("click", () => {
-			if (!selected[facet].delete(value)) {
-				selected[facet].add(value);
-			}
-			render();
-		});
-		group.append(button);
-	}
-	return [group];
+	reset.hidden = Object.values(selected).every(set => set.size === 0);
 }
 
 function showFolders() {
@@ -145,56 +162,128 @@ function folderButton(path: string, label: string, depth: number): HTMLButtonEle
 
 function showEntries() {
 	const query = search.value.trim().toLowerCase();
+	const byTitle = (a: Entry, b: Entry) => a.title.localeCompare(b.title);
+	// A worksheet without a commit is new, so it counts as the latest.
+	const byChange = (a: Entry, b: Entry) => (b.changed?.getTime() ?? Infinity) - (a.changed?.getTime() ?? Infinity) || byTitle(a, b);
 	const matches = entries
 		.filter(entry => inFolder(entry, folder)
-			&& matchesFacet("grade", [entry.grade])
-			&& matchesFacet("difficulty", [entry.difficulty])
-			&& matchesFacet("topic", entry.topics)
+			&& (Object.keys(selected) as Facet[]).every(facet => matchesFacet(facet, facetValues(entry, facet)))
 			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
-		.sort((a, b) => a.title.localeCompare(b.title));
+		.sort(sort.value === "title" ? byTitle : byChange);
 	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : t("No worksheet matches these filters.");
-	list.replaceChildren(...matches.map(entry => {
-		const button = document.createElement("button");
-		button.classList.toggle("active", entry.file === current);
-		const title = document.createElement("strong");
-		title.textContent = entry.title;
-		const details = document.createElement("span");
-		details.className = "entry-meta";
-		details.textContent = [
-			entry.subject,
-			entry.grade && t("Grade {grade}", { grade: entry.grade }),
-			difficulties[entry.difficulty] ?? entry.difficulty,
-			entry.topics.join(", "),
-			entry.folder,
-		].filter(Boolean).join(" · ");
-		button.append(title, details);
-		if (entry.description) {
-			const description = document.createElement("span");
-			description.className = "entry-description";
-			description.textContent = entry.description;
-			button.append(description);
-		}
-		button.addEventListener("click", () => {
-			hideLibrary();
-			actions.open(entry.file);
-		});
-		const copy = document.createElement("button");
-		copy.className = "entry-copy";
-		copy.title = t("Copy {title} under a new name", { title: entry.title });
-		copy.innerHTML = `<svg class="icon"><use href="#i-copy"/></svg>`;
-		copy.addEventListener("click", () => {
-			hideLibrary();
-			actions.copy(entry.file);
-		});
-		const remove = document.createElement("button");
-		remove.className = "entry-delete";
-		remove.title = t("Delete {title}", { title: entry.title });
-		remove.innerHTML = `<svg class="icon"><use href="#i-trash"/></svg>`;
-		remove.addEventListener("click", () => actions.delete(entry.file));
-		const item = document.createElement("li");
-		item.append(button, copy, remove);
-		return item;
-	}));
+	const groups = [...new Set(matches.map(entry => entry.folder))].sort((a, b) => a.localeCompare(b));
+	list.replaceChildren(...matches.length === 0 ? [] : [
+		columns(),
+		...groups.flatMap(group => [
+			...groups.length > 1 ? [groupHeading(group, matches.filter(entry => entry.folder === group).length)] : [],
+			...matches.filter(entry => entry.folder === group).map(row),
+		]),
+	]);
+}
+
+function columns(): HTMLLIElement {
+	const item = document.createElement("li");
+	item.className = "library-columns";
+	item.setAttribute("aria-hidden", "true");
+	for (const [name, text] of [["main", t("Title")], ["grade", t("Grade")], ["difficulty", t("Difficulty")], ["topics", t("Topics")], ["changed", t("Changed")]]) {
+		const cell = document.createElement("span");
+		cell.className = `entry-${name}`;
+		cell.textContent = text;
+		item.append(cell);
+	}
+	return item;
+}
+
+/** Names the folder below the selected one, so the headings stay short. */
+function groupHeading(group: string, count: number): HTMLLIElement {
+	const item = document.createElement("li");
+	item.className = "library-group";
+	const relative = !group ? t("Without folder") : !folder ? group : group === folder ? group.slice(group.lastIndexOf("/") + 1) : group.slice(folder.length + 1);
+	const name = document.createElement("span");
+	name.textContent = relative.split("/").join(" / ");
+	const total = document.createElement("small");
+	total.textContent = String(count);
+	item.append(name, total);
+	return item;
+}
+
+function row(entry: Entry): HTMLLIElement {
+	const button = document.createElement("button");
+	button.className = "entry";
+	button.classList.toggle("active", entry.file === current);
+	const main = cell("main");
+	const color = document.createElement("span");
+	color.className = "entry-color";
+	if (entry.color) {
+		color.dataset.color = entry.color;
+	}
+	const text = document.createElement("span");
+	text.className = "entry-text";
+	const title = document.createElement("strong");
+	title.textContent = entry.title;
+	text.append(title);
+	if (entry.file === current) {
+		const open = document.createElement("span");
+		open.className = "entry-open";
+		open.textContent = t("Open");
+		title.after(open);
+	}
+	if (entry.description) {
+		const description = document.createElement("span");
+		description.className = "entry-description";
+		description.textContent = entry.description;
+		text.append(description);
+	}
+	main.append(color, text);
+	const grade = cell("grade", entry.grade && t("Grade {grade}", { grade: entry.grade }));
+	const difficulty = cell("difficulty");
+	if (entry.difficulty) {
+		const level = document.createElement("span");
+		level.className = "level";
+		level.dataset.level = entry.difficulty;
+		level.innerHTML = "<i></i><i></i><i></i>";
+		difficulty.append(level, difficulties[entry.difficulty] ?? entry.difficulty);
+	}
+	const topics = cell("topics");
+	for (const topic of entry.topics) {
+		topics.append(cell("topic", topic));
+	}
+	const changed = cell("changed", entry.changed ? shortDate(entry.changed) : "");
+	if (entry.changed) {
+		changed.title = entry.changed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	}
+	button.append(main, grade, difficulty, topics, changed);
+	button.addEventListener("click", () => {
+		hideLibrary();
+		actions.open(entry.file);
+	});
+	const copy = document.createElement("button");
+	copy.className = "entry-copy";
+	copy.title = t("Copy {title} under a new name", { title: entry.title });
+	copy.innerHTML = `<svg class="icon"><use href="#i-copy"/></svg>`;
+	copy.addEventListener("click", () => {
+		hideLibrary();
+		actions.copy(entry.file);
+	});
+	const remove = document.createElement("button");
+	remove.className = "entry-delete";
+	remove.title = t("Delete {title}", { title: entry.title });
+	remove.innerHTML = `<svg class="icon"><use href="#i-trash"/></svg>`;
+	remove.addEventListener("click", () => actions.delete(entry.file));
+	const item = document.createElement("li");
+	item.append(button, copy, remove);
+	return item;
+}
+
+function cell(name: string, text = ""): HTMLSpanElement {
+	const span = document.createElement("span");
+	span.className = `entry-${name}`;
+	span.textContent = text;
+	return span;
+}
+
+function facetValues(entry: Entry, facet: Facet): string[] {
+	return facet === "topic" ? entry.topics : [entry[facet]];
 }
 
 /** Values of one facet widen the result, different facets narrow it down. */
@@ -219,13 +308,20 @@ function unique(values: string[]): string[] {
 }
 
 search.addEventListener("input", showEntries);
+sort.addEventListener("change", showEntries);
+reset.addEventListener("click", () => {
+	for (const set of Object.values(selected)) {
+		set.clear();
+	}
+	render();
+});
 newButton.addEventListener("click", () => {
 	hideLibrary();
 	actions.create(folder);
 });
 document.getElementById("library-close")!.addEventListener("click", hideLibrary);
 library.addEventListener("keydown", event => {
-	if (event.key === "Escape") {
+	if (event.key === "Escape" && !document.querySelector(".filter-menu:popover-open")) {
 		hideLibrary();
 	}
 });

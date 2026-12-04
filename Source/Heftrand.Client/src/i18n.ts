@@ -33,6 +33,12 @@ const german: Record<string, string> = {
 	"No worksheets yet. Create one with New.": "Noch keine Arbeitsblätter. Erstelle eines mit „Neues Arbeitsblatt“.",
 	"No worksheet matches these filters.": "Kein Arbeitsblatt passt zu diesen Filtern.",
 	"Grade {grade}": "Klasse {grade}",
+	"Reset filters": "Filter zurücksetzen",
+	"Sort by": "Sortieren nach",
+	"Last changed": "Zuletzt geändert",
+	"Changed": "Geändert",
+	"Open": "Geöffnet",
+	"Without folder": "Ohne Ordner",
 	"Copy {title} under a new name": "{title} unter neuem Namen kopieren",
 	"Delete {title}": "{title} löschen",
 	"Delete {title}? Heftrand cannot restore it; only the history of the repository on GitHub keeps it.": "{title} löschen? Heftrand kann es nicht wiederherstellen; nur der Verlauf des Repositorys auf GitHub behält es.",
@@ -227,7 +233,19 @@ export function t(text: string, values: Record<string, string | number> = {}): s
 	return ((language === "de" && german[text]) || text).replace(/\{(\w+)\}/g, (placeholder, name: string) => name in values ? String(values[name]) : placeholder);
 }
 
-export const translatedAttributes = ["title", "placeholder", "aria-label", "data-empty"];
+/** Today only the time, then "Yesterday", then the day. */
+export function shortDate(date: Date): string {
+	const day = (offset: number) => new Date(Date.now() - offset * 86400000).toDateString();
+	if (date.toDateString() === day(0)) {
+		return date.toLocaleTimeString(undefined, { timeStyle: "short" });
+	}
+	if (date.toDateString() === day(1)) {
+		return t("Yesterday");
+	}
+	return date.toLocaleDateString(undefined, date.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { dateStyle: "medium" });
+}
+
+export const translatedAttributes =["title", "placeholder", "aria-label", "data-empty"];
 
 /** Translates the fixed texts and hints of the page once, before the editor and user content are added. */
 export function translatePage(root: HTMLElement) {

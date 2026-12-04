@@ -99,7 +99,17 @@
 			<button id="library-new" class="primary" title="Create a worksheet"><svg class="icon"><use href="#i-plus"/></svg><span id="library-new-label">New worksheet</span></button>
 			<button id="library-close" class="icon-button" title="Close (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
 		</header>
-		<div id="library-filters" class="library-filters"></div>
+		<div class="library-filters">
+			<button id="library-grade" class="filter-button" popovertarget="library-grade-menu"><span>Grade</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+			<button id="library-difficulty" class="filter-button" popovertarget="library-difficulty-menu"><span>Difficulty</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+			<button id="library-topic" class="filter-button" popovertarget="library-topic-menu"><span>Topics</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+			<button id="library-reset" class="link-button" hidden>Reset filters</button>
+			<span class="spacer"></span>
+			<label class="library-sort">Sort by<select id="library-sort"><option value="changed">Last changed</option><option value="title">Title</option></select></label>
+		</div>
+		<div id="library-grade-menu" class="menu filter-menu" popover></div>
+		<div id="library-difficulty-menu" class="menu filter-menu" popover></div>
+		<div id="library-topic-menu" class="menu filter-menu" popover></div>
 		<div class="library-body">
 			<nav id="library-folders" class="library-folders" aria-label="Folders"></nav>
 			<ul id="library-list" class="library-list"></ul>

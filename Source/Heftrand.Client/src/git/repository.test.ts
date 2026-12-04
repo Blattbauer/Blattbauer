@@ -156,3 +156,25 @@ it("keeps every saved version of a worksheet", async () => {
 	expect(versions.map(version => version.message)).toEqual(["Second version", "First version"]);
 	expect(await repository.readVersion(versions[1].oid, "fractions.md")).toBe("# First\n");
 });
+
+it("knows when each worksheet was last committed, also after later commits", async () => {
+	const repository = await Repository.open(newRepository().settings);
+	let version = 0;
+	const commit = async (file: string) => {
+		await repository.write(file, `# Version ${++version}\n`);
+		await repository.commit(`Update ${file}`);
+	};
+	const lastCommit = async (file: string) => (await repository.history(file))[0].date;
+	expect(await repository.lastChanges()).toEqual(new Map());
+	await commit("Mathematics/fractions.md");
+	await commit("Physics/forces.md");
+	await repository.lastChanges();
+	await commit("Physics/forces.md");
+
+	const changes = await repository.lastChanges();
+
+	expect(changes).toEqual(new Map([
+		["Mathematics/fractions.md", await lastCommit("Mathematics/fractions.md")],
+		["Physics/forces.md", await lastCommit("Physics/forces.md")],
+	]));
+});

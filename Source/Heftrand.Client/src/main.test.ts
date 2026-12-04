@@ -62,10 +62,8 @@ async function openLibrary() {
 		element("library-close").click();
 	}
 	element("file-button").click();
-	await until(() => !element("library").hidden && document.querySelectorAll("#library-list li").length > 0, "the library");
-	for (const pressed of document.querySelectorAll<HTMLButtonElement>(".filter-group [aria-pressed=true]")) {
-		pressed.click();
-	}
+	await until(() => !element("library").hidden && document.querySelectorAll("#library-list .entry").length > 0, "the library");
+	element("library-reset").click();
 }
 
 function type(input: HTMLElement, text: string) {
@@ -127,13 +125,13 @@ describe("library", () => {
 		server.commit(repository, "Physics/forces.md", "---\ntitle: Forces\ngrade: 8\n---\n\nPush and pull.\n");
 		await saveAndSync();
 		element("file-button").click();
-		await until(() => document.querySelectorAll("#library-list li").length === 2, "the library");
+		await until(() => document.querySelectorAll("#library-list .entry").length === 2, "the library");
 
-		const filter = [...document.querySelectorAll<HTMLButtonElement>(".filter-group button")].find(button => button.textContent === "8")!;
-		filter.click();
+		const filter = [...document.querySelectorAll("#library-grade-menu label")].find(label => label.querySelector("span")!.textContent === "8")!;
+		filter.querySelector("input")!.click();
 		expect([...document.querySelectorAll("#library-list strong")].map(title => title.textContent)).toEqual(["Forces"]);
 
-		document.querySelector<HTMLButtonElement>("#library-list button")!.click();
+		document.querySelector<HTMLButtonElement>("#library-list .entry")!.click();
 		await until(() => element("file-name").textContent === "Forces", "opening the worksheet");
 
 		expect(element("library").hidden).toBe(true);
@@ -167,7 +165,7 @@ describe("copying", () => {
 	async function copy(title: string | undefined, name: string | null): Promise<string | undefined> {
 		await openLibrary();
 		const entry = [...document.querySelectorAll("#library-list li")]
-			.find(item => title === undefined ? item.querySelector(".active") : item.querySelector("strong")!.textContent === title)!;
+			.find(item => title === undefined ? item.querySelector(".active") : item.querySelector("strong")?.textContent === title)!;
 		let suggested: string | undefined;
 		window.prompt = (_, value) => {
 			suggested = value;
@@ -207,18 +205,18 @@ describe("copying", () => {
 
 	it("copies nothing when the name is cancelled", async () => {
 		await openLibrary();
-		const before = document.querySelectorAll("#library-list li").length;
+		const before = document.querySelectorAll("#library-list .entry").length;
 		await copy("Levers", null);
 		await openLibrary();
 
-		expect(document.querySelectorAll("#library-list li")).toHaveLength(before);
+		expect(document.querySelectorAll("#library-list .entry")).toHaveLength(before);
 	});
 });
 
 describe("deleting", () => {
 	async function remove(title: string, confirmed: boolean): Promise<string | undefined> {
 		await openLibrary();
-		const entry = [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")!.textContent === title)!;
+		const entry = [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")?.textContent === title)!;
 		let question: string | undefined;
 		window.confirm = message => {
 			question = message;

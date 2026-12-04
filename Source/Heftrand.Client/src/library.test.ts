@@ -7,25 +7,31 @@ const { entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } = awai
 type Entry = ReturnType<typeof entryOf>;
 
 const entries: Entry[] = [
-	entryOf("Mathematics/Grade 6/fractions.md", { title: "Adding fractions", grade: 6, difficulty: 2, topics: ["Fractions", "Addition"], description: "Before the test." }),
-	entryOf("Mathematics/Grade 7/percentages.md", { title: "Percentages quiz", grade: 7, difficulty: 3, topics: ["Percentages"] }),
-	entryOf("Physics/forces.md", { title: "Forces", grade: 8, difficulty: 1, topics: ["Mechanics"], description: "Introduction to forces." }),
+	entryOf("Mathematics/Grade 6/fractions.md", { title: "Adding fractions", grade: 6, difficulty: 2, topics: ["Fractions", "Addition"], description: "Before the test.", color: "green" }, new Date(2026, 10, 3)),
+	entryOf("Mathematics/Grade 7/percentages.md", { title: "Percentages quiz", grade: 7, difficulty: 3, topics: ["Percentages"] }, new Date(2026, 10, 1)),
+	entryOf("Physics/forces.md", { title: "Forces", grade: 8, difficulty: 1, topics: ["Mechanics"], description: "Introduction to forces." }, new Date(2026, 10, 2)),
 	entryOf("loose.md", {}),
 ];
 const search = document.getElementById("library-search") as HTMLInputElement;
+const sort = document.getElementById("library-sort") as HTMLSelectElement;
+const reset = document.getElementById("library-reset") as HTMLButtonElement;
 const titles = () => [...document.querySelectorAll("#library-list strong")].map(title => title.textContent);
-const button = (selector: string, text: string) => [...document.querySelectorAll<HTMLButtonElement>(`${selector} button`)].find(button => button.firstChild?.textContent === text)!;
-const filter = (text: string) => button(".filter-group", text).click();
-const folder = (text: string) => button("#library-folders", text).click();
+const groups = () => [...document.querySelectorAll("#library-list .library-group")].map(group => group.textContent);
+const option = (facet: string, text: string) => [...document.querySelectorAll<HTMLLabelElement>(`#library-${facet}-menu label`)].find(label => label.querySelector("span")!.textContent === text)!;
+const filter = (facet: string, text: string) => option(facet, text).querySelector("input")!.click();
+const folder = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("#library-folders button")].find(button => button.firstChild?.textContent === text)!.click();
+const sortBy = (value: string) => {
+	sort.value = value;
+	fire(sort, "change");
+};
 const actions = { open: vi.fn(), create: vi.fn(), copy: vi.fn(), delete: vi.fn() };
 const newButton = document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
 	hideLibrary();
-	for (const pressed of document.querySelectorAll<HTMLButtonElement>(".filter-group [aria-pressed=true]")) {
-		pressed.click();
-	}
+	reset.click();
 	search.value = "";
+	sort.value = "changed";
 	showLibrary(entries, "Physics/forces.md", actions);
 	document.querySelector<HTMLButtonElement>("#library-folders button")!.click();
 	vi.clearAllMocks();
@@ -33,7 +39,7 @@ beforeEach(() => {
 
 describe("entries", () => {
 	it("falls back to the file name for a worksheet without a title", () => {
-		expect(entries[3]).toEqual({ file: "loose.md", folder: "", title: "loose", subject: "", grade: "", difficulty: "", topics: [], description: "" });
+		expect(entries[3]).toEqual({ file: "loose.md", folder: "", title: "loose", subject: "", grade: "", difficulty: "", topics: [], description: "", color: "" });
 	});
 
 	it("reads a single topic written as text", () => {
@@ -42,30 +48,66 @@ describe("entries", () => {
 });
 
 describe("library", () => {
-	it("lists all worksheets by title and marks the open one", () => {
-		expect(titles()).toEqual(["Adding fractions", "Forces", "loose", "Percentages quiz"]);
+	const row = (title: string) => [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")?.textContent === title)!;
+	const text = (title: string, selector: string) => row(title).querySelector(selector)!.textContent;
+
+	it("lists the worksheets under their folders and marks the open one", () => {
+		expect(groups()).toEqual(["Without folder1", "Mathematics / Grade 61", "Mathematics / Grade 71", "Physics1"]);
+		expect(titles()).toEqual(["loose", "Adding fractions", "Percentages quiz", "Forces"]);
 		expect(document.querySelector("#library-list .active strong")!.textContent).toBe("Forces");
-		expect(document.querySelector("#library-list .entry-meta")!.textContent).toBe("Grade 6 · Medium · Fractions, Addition · Mathematics/Grade 6");
+		expect(text("Forces", ".entry-open")).toBe("Open");
 	});
 
-	it("offers only the grades and topics in use", () => {
-		const groups = [...document.querySelectorAll(".filter-group")].map(group => [...group.querySelectorAll("button")].map(button => button.textContent));
-
-		expect(groups).toEqual([["6", "7", "8"], ["Easy", "Medium", "Hard"], ["Addition", "Fractions", "Mechanics", "Percentages"]]);
+	it("shows grade, difficulty, topics, header color and last change of a worksheet", () => {
+		expect(text("Adding fractions", ".entry-grade")).toBe("Grade 6");
+		expect(text("Adding fractions", ".entry-difficulty")).toBe("Medium");
+		expect([...row("Adding fractions").querySelectorAll(".entry-topic")].map(topic => topic.textContent)).toEqual(["Fractions", "Addition"]);
+		expect(row("Adding fractions").querySelector<HTMLElement>(".entry-color")!.dataset.color).toBe("green");
+		expect(row("Adding fractions").querySelector<HTMLElement>(".entry-changed")!.title).toContain("2026");
+		expect(text("loose", ".entry-changed")).toBe("");
 	});
 
-	it("widens the result with values of one filter and narrows it with another filter", () => {
-		filter("6");
-		filter("8");
+	it("sorts by the last change with new worksheets first, or by title", () => {
+		updateLibrary([entryOf("b.md", { title: "B" }, new Date(2026, 0, 2)), entryOf("a.md", { title: "A" }, new Date(2026, 0, 3)), entryOf("c.md", { title: "C" })], undefined);
+		expect(groups()).toEqual([]);
+		expect(titles()).toEqual(["C", "A", "B"]);
+
+		sortBy("title");
+
+		expect(titles()).toEqual(["A", "B", "C"]);
+	});
+
+	it("offers only the grades and topics in use and counts their worksheets", () => {
+		const options = (facet: string) => [...document.querySelectorAll(`#library-${facet}-menu label`)].map(label => label.textContent);
+
+		expect(options("grade")).toEqual(["61", "71", "81"]);
+		expect(options("difficulty")).toEqual(["Easy1", "Medium1", "Hard1"]);
+		expect(options("topic")).toEqual(["Addition1", "Fractions1", "Mechanics1", "Percentages1"]);
+	});
+
+	it("widens the result with values of one filter, narrows it with another and resets them", () => {
+		const label = (facet: string) => document.getElementById(`library-${facet}`)!.textContent;
+		expect(reset.hidden).toBe(true);
+
+		filter("grade", "6");
+		filter("grade", "8");
 		expect(titles()).toEqual(["Adding fractions", "Forces"]);
+		expect(label("grade")).toBe("Grade: 2");
 
-		filter("Easy");
+		filter("difficulty", "Easy");
 		expect(titles()).toEqual(["Forces"]);
+		expect(label("difficulty")).toBe("Difficulty: Easy");
+
+		reset.click();
+		expect(titles()).toHaveLength(4);
+		expect(label("grade")).toBe("Grade");
+		expect(reset.hidden).toBe(true);
 	});
 
 	it("shows the worksheets of a folder and its subfolders", () => {
 		folder("Mathematics");
 		expect(titles()).toEqual(["Adding fractions", "Percentages quiz"]);
+		expect(groups()).toEqual(["Grade 61", "Grade 71"]);
 
 		folder("Grade 7");
 		expect(titles()).toEqual(["Percentages quiz"]);
@@ -95,14 +137,14 @@ describe("library", () => {
 	});
 
 	it("forgets a filter value that no worksheet has anymore", () => {
-		filter("Percentages");
+		filter("topic", "Percentages");
 		updateLibrary(entries.filter(entry => !entry.topics.includes("Percentages")), undefined);
 
-		expect(titles()).toEqual(["Adding fractions", "Forces", "loose"]);
+		expect(titles()).toEqual(["loose", "Adding fractions", "Forces"]);
 	});
 
 	it("opens a worksheet and closes", () => {
-		document.querySelector<HTMLButtonElement>("#library-list button")!.click();
+		row("Adding fractions").querySelector<HTMLButtonElement>(".entry")!.click();
 
 		expect(actions.open).toHaveBeenCalledWith("Mathematics/Grade 6/fractions.md");
 		expect(isLibraryOpen()).toBe(false);

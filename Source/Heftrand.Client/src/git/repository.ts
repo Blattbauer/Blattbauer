@@ -168,6 +168,52 @@ export class Repository {
 		}
 	}
 
+	/**
+	 * Finds when each file was last committed by comparing every commit's tree with its parent's, in one pass over the history.
+	 * Keeps the result, so later calls only look at the commits since.
+	 */
+	async lastChanges(): Promise<Map<string, Date>> {
+		const commits = await git.log({ fs: this.fs, dir }).catch(error => {
+			if (error instanceof Errors.NotFoundError) {
+				return [];
+			}
+			throw error;
+		});
+		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
+		const dates = new Map<string, Date>();
+		for (const { oid, commit } of commits) {
+			if (oid === this.known.head) {
+				for (const [file, date] of this.known.dates) {
+					if (!dates.has(file)) {
+						dates.set(file, date);
+					}
+				}
+				break;
+			}
+			await this.compareTrees(commit.tree, trees.get(commit.parent[0]), "", new Date(commit.author.timestamp * 1000), dates);
+		}
+		this.known = { head: commits[0]?.oid ?? "", dates };
+		return dates;
+	}
+
+	private known = { head: "", dates: new Map<string, Date>() };
+
+	private async compareTrees(tree: string, parent: string | undefined, prefix: string, date: Date, dates: Map<string, Date>) {
+		const before = new Map(parent ? (await git.readTree({ fs: this.fs, dir, oid: parent })).tree.map(entry => [entry.path, entry]) : []);
+		for (const entry of (await git.readTree({ fs: this.fs, dir, oid: tree })).tree) {
+			const old = before.get(entry.path);
+			const path = prefix + entry.path;
+			if (old?.oid === entry.oid) {
+				continue;
+			}
+			if (entry.type === "tree") {
+				await this.compareTrees(entry.oid, old?.type === "tree" ? old.oid : undefined, `${path}/`, date, dates);
+			} else if (!dates.has(path)) {
+				dates.set(path, date);
+			}
+		}
+	}
+
 	async readVersion(oid: string, file: string): Promise<string> {
 		const { blob } = await git.readBlob({ fs: this.fs, dir, oid, filepath: file });
 		return new TextDecoder().decode(blob);

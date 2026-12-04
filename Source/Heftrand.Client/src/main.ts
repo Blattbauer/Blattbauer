@@ -14,7 +14,7 @@ import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown"
 import { showFooter } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
-import { type Language, language, setLanguage, t, translatePage } from "./i18n";
+import { type Language, language, setLanguage, shortDate, t, translatePage } from "./i18n";
 
 translatePage(document.body);
 
@@ -223,8 +223,9 @@ async function showFiles() {
 
 async function catalog(): Promise<Entry[]> {
 	const entries: Entry[] = [];
+	const changes = await repository?.lastChanges();
 	for (const file of await repository?.listWorksheets() ?? []) {
-		entries.push(entryOf(file, readMeta(await repository!.read(file))));
+		entries.push(entryOf(file, readMeta(await repository!.read(file)), changes?.get(file)));
 	}
 	return entries;
 }
@@ -246,18 +247,6 @@ async function moveTo(folder: string) {
 	await showFiles();
 	await showHistory();
 	await commitAndSync();
-}
-
-/** Today only the time, then "Yesterday", then the day; the full date is in the tooltip. */
-function shortDate(date: Date): string {
-	const day = (offset: number) => new Date(Date.now() - offset * 86400000).toDateString();
-	if (date.toDateString() === day(0)) {
-		return date.toLocaleTimeString(undefined, { timeStyle: "short" });
-	}
-	if (date.toDateString() === day(1)) {
-		return t("Yesterday");
-	}
-	return date.toLocaleDateString(undefined, date.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { dateStyle: "medium" });
 }
 
 async function showHistory() {
