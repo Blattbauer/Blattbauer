@@ -9,6 +9,7 @@ const field = <T extends HTMLInputElement | HTMLSelectElement | HTMLTextAreaElem
 const grade = field<HTMLSelectElement>("grade");
 const language = field<HTMLSelectElement>("language");
 const listeners: ((key: DetailKey) => void)[] = [];
+const closedSectionsKey = "heftrand.closed-detail-sections";
 let topics: string[] = [];
 
 /** Turns any typed folder into the form used in paths: no empty, current or parent folders, `/` as separator. */
@@ -46,6 +47,27 @@ export function showDetails(meta: Record<string, unknown>, folder: string) {
 	(form.elements.namedItem("color") as RadioNodeList).value = typeof meta.color === "string" ? meta.color : "";
 	field<HTMLInputElement>("footer").value = typeof meta.footer === "string" ? meta.footer : "";
 	showTopics();
+}
+
+/** Sums up each section in one line, so a closed section still shows what is set in it. */
+function showSummaries() {
+	const checked = (name: string) => form.querySelector<HTMLInputElement>(`input[name=${name}]:checked`);
+	const difficulty = checked("difficulty");
+	const color = checked("color");
+	const summaries: Record<string, (string | false | undefined)[]> = {
+		filing: [field<HTMLInputElement>("folder").value],
+		classification: [
+			(document.getElementById("subject") as HTMLInputElement).value,
+			grade.value && t("Grade {grade}", { grade: grade.value }),
+			difficulty?.value && difficulty.parentElement!.textContent,
+			...topics,
+		],
+		library: [field<HTMLTextAreaElement>("description").value],
+		print: [language.value && language.selectedOptions[0].text, color?.value && color.parentElement!.title, field<HTMLInputElement>("footer").value],
+	};
+	for (const section of form.querySelectorAll<HTMLDetailsElement>("details[data-section]")) {
+		section.querySelector(".summary")!.textContent = summaries[section.dataset.section!].map(part => part && part.trim()).filter(Boolean).join(" · ");
+	}
 }
 
 /**
@@ -92,6 +114,7 @@ function showTopics() {
 		item.append(remove);
 		return item;
 	}));
+	showSummaries();
 }
 
 function addTopic() {
@@ -111,6 +134,20 @@ function changed(key: DetailKey) {
 }
 
 form.addEventListener("submit", event => event.preventDefault());
+form.addEventListener("input", showSummaries);
+form.addEventListener("change", showSummaries);
+const closedSections = new Set<string>(JSON.parse(localStorage.getItem(closedSectionsKey) ?? "[]"));
+for (const section of form.querySelectorAll<HTMLDetailsElement>("details[data-section]")) {
+	section.open = !closedSections.has(section.dataset.section!);
+	section.addEventListener("toggle", () => {
+		if (section.open) {
+			closedSections.delete(section.dataset.section!);
+		} else {
+			closedSections.add(section.dataset.section!);
+		}
+		localStorage.setItem(closedSectionsKey, JSON.stringify([...closedSections]));
+	});
+}
 topicInput.addEventListener("keydown", event => {
 	if (event.key === "Enter" || event.key === ",") {
 		event.preventDefault();

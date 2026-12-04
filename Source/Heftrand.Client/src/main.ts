@@ -658,7 +658,7 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 		}
 		const anchor = document.querySelector(`[popovertarget="${menu.id}"]`)!.getBoundingClientRect();
 		menu.style.top = `${anchor.bottom + 6}px`;
-		menu.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
 	});
 }
 element("print").addEventListener("click", () => window.print());
