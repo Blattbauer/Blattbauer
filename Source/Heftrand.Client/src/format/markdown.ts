@@ -118,6 +118,15 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					return { type: "box", attrs: styleOf(node), content };
 				}
 			}
+			if (node.name === "note" && isNote(node)) {
+				return {
+					type: "note",
+					attrs: { color: node.attributes?.color ?? "yellow", align: node.attributes?.align ?? null },
+					content: node.children?.length
+						? node.children.map(child => withContent({ type: "paragraph" }, parseInline(child.children ?? [], source, [])))
+						: [{ type: "paragraph" }],
+				};
+			}
 			if (node.name === "timeline") {
 				const timeline = timelineOf(node, source);
 				if (timeline) {
@@ -200,7 +209,18 @@ function imageOf(paragraph: MdNode): JSONContent | undefined {
 	return { type: "image", attrs };
 }
 
-export const timelineColors = ["blue", "green", "red", "orange", "purple", "gray"] as const;
+export const noteColors = ["yellow", "pink", "green", "blue"] as const;
+
+/** Only text paragraphs and the known colors and alignments are written back the same, so other notes are kept as they are. */
+function isNote(node: MdNode): boolean {
+	const { color = "yellow", align, ...other } = node.attributes ?? {};
+	return Object.keys(other).length === 0
+		&& (noteColors as readonly (string | null)[]).includes(color)
+		&& (align === undefined || align === "center" || align === "right")
+		&& (node.children ?? []).every(child => child.type === "paragraph" && !imageOf(child));
+}
+
+export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 
 /**
  * A list whose items start with the date or time in bold, so a timeline reads as a list without Heftrand.
@@ -391,6 +411,8 @@ function serializeBlock(node: JSONContent): string {
 			return (node.content ?? [])
 				.map((item, index) => `${index + 1}.${item.content?.length ? " " + escapeLineStart(serializeInline(item.content)) : ""}`)
 				.join("\n");
+		case "note":
+			return container("note", [node.attrs?.color && node.attrs.color !== "yellow" ? `color=${node.attrs.color}` : "", node.attrs?.align ? `align=${node.attrs.align}` : ""], serializeBlocks(node.content ?? []));
 		case "timeline":
 			return container("timeline", [node.attrs?.color && node.attrs.color !== "blue" ? `color=${node.attrs.color}` : ""], (node.content ?? []).map(serializeTimelineEntry).join("\n"));
 		case "lines":

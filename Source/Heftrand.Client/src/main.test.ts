@@ -405,6 +405,15 @@ describe("blocks menu", () => {
 		expect(document.querySelector(".timeline-text")!.getAttribute("data-placeholder")).toBe("Event");
 	});
 
+	it("adds a sticky note after the current block and starts typing in it", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=note]");
+		editor.commands.insertContent("Denk an die Einheiten!");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n:::note\nDenk an die Einheiten!\n:::\n");
+	});
+
 	it("gives the selected block a background and a pattern from the style menu", () => {
 		editor.commands.setContent("<p>Goals</p>");
 		editor.commands.setNodeSelection(0);

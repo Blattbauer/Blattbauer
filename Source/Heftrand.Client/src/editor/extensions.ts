@@ -5,7 +5,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { maxImageHeight, maxRows, minImageHeight, styleKeys, timelineColors } from "../format/markdown";
+import { maxImageHeight, maxRows, minImageHeight, noteColors, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -30,7 +30,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|timeline|lines|table|qr|image)+",
+	content: "(paragraph|choice|subtasks|timeline|note|lines|table|qr|image)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, label: { default: "" }, ...styleAttributes() };
@@ -522,6 +522,66 @@ function colorTools(colors: readonly string[], swatchAttribute: string, pick: (c
 	};
 }
 
+/** A small colored sticky note for a hint or a short exercise, placed left, centered or right. */
+export const Note = Node.create({
+	name: "note",
+	group: "block",
+	content: "paragraph+",
+	defining: true,
+	addAttributes() {
+		return { color: { default: "yellow" }, align: { default: null } };
+	},
+	parseHTML() {
+		return [{ tag: "div.note", getAttrs: element => ({ color: element.dataset.paper, align: element.dataset.align ?? null }) }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "note", "data-paper": node.attrs.color, ...node.attrs.align ? { "data-align": node.attrs.align } : {} }, 0];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "note";
+			const colors = colorTools(noteColors, "paper", color => setAttrs(editor, getPos, { color }));
+			const alignButtons = (["left", "center", "right"] as const).map(align => {
+				const button = colors.tools.appendChild(document.createElement("button"));
+				button.type = "button";
+				button.className = "icon-button";
+				button.title = t({ left: "Align left", center: "Center", right: "Align right" }[align]);
+				button.dataset.align = align;
+				const icon = button.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+				icon.classList.add("icon");
+				icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", `#i-align-${align}`);
+				button.addEventListener("mousedown", event => event.preventDefault());
+				button.addEventListener("click", () => setAttrs(editor, getPos, { align: align === "left" ? null : align }));
+				return button;
+			});
+			const contentDOM = document.createElement("div");
+			contentDOM.className = "note-body";
+			dom.append(colors.tools, contentDOM);
+			const render = (current: PmNode) => {
+				dom.dataset.paper = current.attrs.color;
+				colors.show(current.attrs.color);
+				if (current.attrs.align) {
+					dom.dataset.align = current.attrs.align;
+				} else {
+					delete dom.dataset.align;
+				}
+				for (const button of alignButtons) {
+					button.setAttribute("aria-pressed", String(button.dataset.align === (current.attrs.align ?? "left")));
+				}
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => colors.tools.contains(event.target as globalThis.Node),
+				ignoreMutation: mutation => colors.tools.contains(mutation.target),
+			};
+		};
+	},
+});
+
 /** Entries with a date or time on the left, joined by a colored line with a circle for each entry. */
 export const Timeline = Node.create({
 	name: "timeline",
@@ -814,6 +874,7 @@ export const extensions = [
 	ChoiceItem,
 	Subtasks,
 	Subtask,
+	Note,
 	Timeline,
 	TimelineEntry,
 	TimelineTime,

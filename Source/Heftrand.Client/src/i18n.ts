@@ -64,6 +64,8 @@ const german: Record<string, string> = {
 	"Timeline": "Zeitleiste",
 	"Date or time": "Datum oder Uhrzeit",
 	"Event": "Ereignis",
+	"Sticky note for a hint": "Klebezettel für einen Hinweis",
+	"Sticky note": "Klebezettel",
 	"Writing lines": "Schreiblinien",
 	"Grid": "Kästchen",
 	"Table": "Tabelle",

@@ -262,6 +262,33 @@ Striped.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes a sticky note with its color and alignment", () => {
+		const source = ":::note{color=pink align=right}\nDenk an die **Einheiten**!\n\nZweite Zeile\n:::\n";
+		const note = parseWorksheet(source).content.content![0];
+
+		expect(note.type).toBe("note");
+		expect(note.attrs).toEqual({ color: "pink", align: "right" });
+		expect(note.content!.map(paragraph => paragraph.type)).toEqual(["paragraph", "paragraph"]);
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("leaves out the default color of a sticky note and reads an empty one", () => {
+		expect(roundTrip(":::note{color=yellow}\nHinweis\n:::\n")).toBe(":::note\nHinweis\n:::\n");
+		expect(parseWorksheet(":::note\n:::\n").content.content![0]).toEqual({ type: "note", attrs: { color: "yellow", align: null }, content: [{ type: "paragraph" }] });
+		expect(roundTrip(roundTrip(":::note\n:::\n"))).toBe(":::note\n\n:::\n");
+	});
+
+	it.each([
+		["an unknown color", ":::note{color=black}\nHinweis\n:::\n"],
+		["an unknown alignment", ":::note{align=left}\nHinweis\n:::\n"],
+		["other attributes", ":::note{size=large}\nHinweis\n:::\n"],
+		["a list", ":::note\n- Hinweis\n:::\n"],
+		["an image", ":::note\n![Bild](/images/a.png)\n:::\n"],
+	])("keeps a sticky note with %s as it is", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes the default number of rows of lines without any", () => {
 		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
 	});

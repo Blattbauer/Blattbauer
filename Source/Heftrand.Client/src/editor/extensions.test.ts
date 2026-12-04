@@ -267,3 +267,32 @@ describe("timeline", () => {
 		expect(markdown()).toBe(":::timeline\n- **10** One\n:::\n");
 	});
 });
+
+describe("sticky note", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const tool = (selector: string) => editor!.view.dom.querySelector<HTMLButtonElement>(`.note .block-colors ${selector}`)!;
+
+	it("keeps a sticky note unchanged and shows it on paper of its color", () => {
+		const source = ":::note{color=green align=center}\nDenk an die Einheiten!\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		const note = editor!.view.dom.querySelector<HTMLElement>(".note")!;
+		expect([note.dataset.paper, note.dataset.align, note.querySelector(".note-body")!.textContent]).toEqual(["green", "center", "Denk an die Einheiten!"]);
+		expect(tool("[data-align=center]").getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("changes the color and the alignment with its tools", () => {
+		load(":::note\nHinweis\n:::\n");
+		expect(tool("[data-value=yellow]").getAttribute("aria-pressed")).toBe("true");
+		expect(tool("[data-align=left]").getAttribute("aria-pressed")).toBe("true");
+
+		tool("[data-value=blue]").click();
+		tool("[data-align=right]").click();
+		expect(markdown()).toBe(":::note{color=blue align=right}\nHinweis\n:::\n");
+		expect(editor!.view.dom.querySelector<HTMLElement>(".note")!.dataset.paper).toBe("blue");
+
+		tool("[data-align=left]").click();
+		expect(markdown()).toBe(":::note{color=blue}\nHinweis\n:::\n");
+		expect(editor!.view.dom.querySelector<HTMLElement>(".note")!.dataset.align).toBeUndefined();
+	});
+});

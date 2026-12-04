@@ -898,12 +898,68 @@ button.primary:hover {
 }
 
 .timeline:hover > .block-colors,
+.note:hover > .block-colors,
 .block-colors:focus-within {
 	opacity: 1;
 }
 
 .block-colors button[aria-pressed="true"] {
 	background: var(--hover);
+}
+
+[data-paper="yellow"] {
+	--paper: #f6efa0;
+}
+
+[data-paper="pink"] {
+	--paper: #f8cfe0;
+}
+
+[data-paper="green"] {
+	--paper: #cfebc9;
+}
+
+[data-paper="blue"] {
+	--paper: #cde4f7;
+}
+
+.swatch[data-paper] {
+	background: var(--paper);
+	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
+}
+
+.note {
+	position: relative;
+	box-sizing: border-box;
+	width: 4.5cm;
+	min-height: 3.5cm;
+	margin: 1rem 0.5rem;
+	padding: 0.75rem;
+	background: var(--paper);
+	box-shadow: 0 3px 4px rgb(0 0 0 / 18%);
+	transform: rotate(-1.5deg);
+	print-color-adjust: exact;
+	break-inside: avoid;
+}
+
+.note[data-align="center"] {
+	margin-inline: auto;
+}
+
+.note[data-align="right"] {
+	margin-left: auto;
+}
+
+.note-body p {
+	margin: 0 0 0.4rem;
+}
+
+.note > .block-colors {
+	top: -2.25rem;
+	right: auto;
+	left: 0;
+	white-space: nowrap;
+	transform: rotate(1.5deg);
 }
 
 .gap {
