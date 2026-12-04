@@ -399,6 +399,22 @@ describe("blocks menu", () => {
 		expect(grid).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
 	});
 
+	it("puts a block in place of the empty paragraph the cursor is in instead of leaving an empty line", () => {
+		editor.commands.setContent("<p></p>");
+		click("[data-command=task]");
+		editor.commands.insertContent("Explain.");
+		click("[data-command=subtasks]");
+		editor.commands.insertContent("First");
+		press(editor.view.dom, "Enter");
+		press(editor.view.dom, "Enter");
+		click("[data-command=grid]");
+
+		const [task, last] = editor.getJSON().content!;
+		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "subtasks", "lines"]);
+		expect(last).toEqual({ type: "paragraph" });
+		expect(editor.getJSON().content).toHaveLength(2);
+	});
+
 	it("adds a page break after the block the cursor is in, also from inside a task", () => {
 		editor.commands.setContent([
 			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Check." }] }] },

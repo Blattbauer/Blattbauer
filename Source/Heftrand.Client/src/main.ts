@@ -1,6 +1,7 @@
 import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
+import type { ResolvedPos } from "@tiptap/pm/model";
 import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
@@ -379,17 +380,27 @@ async function connect(settings: Settings) {
 	}
 }
 
+/** A block added from an empty paragraph takes its place, so no empty line is left above it. */
+const isEmptyParagraph = ($from: ResolvedPos, depth: number) =>
+	$from.depth === depth && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
+
 const insertAfterCurrentBlock = (content: JSONContent) => {
 	const { $from } = editor.state.selection;
-	editor.chain().insertContentAt($from.depth > 0 ? $from.after(1) : editor.state.doc.content.size, content).focus().run();
+	const position = isEmptyParagraph($from, 1)
+		? { from: $from.before(1), to: $from.after(1) }
+		: $from.depth > 0 ? $from.after(1) : editor.state.doc.content.size;
+	editor.chain().insertContentAt(position, content).focus().run();
 };
 
-/** Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. */
+/** Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction. */
 const insertInTaskOrAfter = (content: JSONContent) => {
 	const { $from } = editor.state.selection;
 	for (let depth = $from.depth - 1; depth > 0; depth--) {
 		if ($from.node(depth).type.name === "task") {
-			editor.chain().insertContentAt($from.after(depth + 1), content).focus().run();
+			const position = isEmptyParagraph($from, depth + 1) && $from.index(depth) > 0
+				? { from: $from.before(depth + 1), to: $from.after(depth + 1) }
+				: $from.after(depth + 1);
+			editor.chain().insertContentAt(position, content).focus().run();
 			return;
 		}
 	}
