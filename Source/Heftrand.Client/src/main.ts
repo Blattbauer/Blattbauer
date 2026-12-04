@@ -583,6 +583,7 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 	});
 }
 element("print").addEventListener("click", () => window.print());
+window.addEventListener("beforeprint", showPrintDetails);
 element("sync").addEventListener("click", () => void commitAndSync());
 element("file-button").addEventListener("click", async () => {
 	if (isLibraryOpen()) {

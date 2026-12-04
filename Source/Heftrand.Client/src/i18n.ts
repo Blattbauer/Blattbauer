@@ -122,7 +122,7 @@ const german: Record<string, string> = {
 	"No color": "Keine Farbe",
 	"Footer": "Fußzeile",
 	"Page {page} of {pages}": "Seite {page} von {pages}",
-	"Printed at the bottom of every page. {page} and {pages} become the page number and the number of pages.": "Wird unten auf jede Seite gedruckt. {page} und {pages} werden zur Seitenzahl und zur Anzahl der Seiten.",
+	"Printed at the bottom of every page. {page} and {pages} become the page number and the number of pages, {date} the day of printing.": "Wird unten auf jede Seite gedruckt. {page} und {pages} werden zur Seitenzahl und zur Anzahl der Seiten, {date} zum Tag des Drucks.",
 	"Repository connection": "Repository-Verbindung",
 	"Heftrand keeps your worksheets in a GitHub repository of your own and a copy of it in this browser.": "Heftrand speichert deine Arbeitsblätter in einem eigenen GitHub-Repository und eine Kopie davon in diesem Browser.",
 	"Repository address": "Adresse des Repositorys",
