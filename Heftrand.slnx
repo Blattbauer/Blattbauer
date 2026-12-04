@@ -9,6 +9,9 @@
     <File Path="LICENSE" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/_/Docs/">
+    <File Path="Docs/format.md" />
+  </Folder>
   <Folder Name="/_/.github/">
     <File Path=".github/dependabot.yml" />
   </Folder>

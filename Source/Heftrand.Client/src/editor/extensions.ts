@@ -1,0 +1,241 @@
+import { Node, mergeAttributes, type Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import StarterKit from "@tiptap/starter-kit";
+import katex from "katex";
+
+type GetPos = () => number | undefined;
+
+function setAttrs(editor: Editor, getPos: GetPos, attrs: Record<string, unknown>) {
+	const pos = getPos();
+	if (pos !== undefined) {
+		editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, attrs));
+	}
+}
+
+export const Task = Node.create({
+	name: "task",
+	group: "block",
+	content: "(paragraph|choice)+",
+	defining: true,
+	addAttributes() {
+		return { points: { default: 0 } };
+	},
+	parseHTML() {
+		return [{ tag: "section.task" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["section", mergeAttributes(HTMLAttributes, { class: "task" }), 0];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("section");
+			dom.className = "task";
+			const header = document.createElement("div");
+			header.className = "task-header";
+			header.contentEditable = "false";
+			const points = document.createElement("input");
+			points.type = "number";
+			points.min = "0";
+			points.className = "task-points";
+			points.title = "Points";
+			points.addEventListener("change", () => setAttrs(editor, getPos, { points: Math.max(0, Number(points.value) || 0) }));
+			const label = document.createElement("span");
+			label.className = "task-points-label";
+			header.append(points, label);
+			const contentDOM = document.createElement("div");
+			contentDOM.className = "task-body";
+			dom.append(header, contentDOM);
+			const render = (current: PmNode) => {
+				points.value = String(current.attrs.points);
+				label.textContent = current.attrs.points === 1 ? "point" : "points";
+				dom.dataset.points = String(current.attrs.points);
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => header.contains(event.target as HTMLElement),
+				ignoreMutation: mutation => header.contains(mutation.target),
+			};
+		};
+	},
+});
+
+export const Choice = Node.create({
+	name: "choice",
+	content: "choiceItem+",
+	parseHTML() {
+		return [{ tag: "ul.choice" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["ul", mergeAttributes(HTMLAttributes, { class: "choice" }), 0];
+	},
+});
+
+export const ChoiceItem = Node.create({
+	name: "choiceItem",
+	content: "inline*",
+	defining: true,
+	addAttributes() {
+		return { correct: { default: false } };
+	},
+	parseHTML() {
+		return [{ tag: "li.choice-item" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["li", mergeAttributes(HTMLAttributes, { class: "choice-item" }), 0];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("li");
+			dom.className = "choice-item";
+			const box = document.createElement("input");
+			box.type = "checkbox";
+			box.contentEditable = "false";
+			box.title = "Correct answer";
+			box.addEventListener("change", () => setAttrs(editor, getPos, { correct: box.checked }));
+			const contentDOM = document.createElement("span");
+			dom.append(box, contentDOM);
+			const render = (current: PmNode) => {
+				box.checked = current.attrs.correct;
+				dom.classList.toggle("correct", current.attrs.correct);
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => event.target === box,
+				ignoreMutation: mutation => mutation.target === box,
+			};
+		};
+	},
+});
+
+function atomView(className: string, attribute: string, render: (element: HTMLElement, value: string) => void, ask: (value: string) => string | null) {
+	return ({ node, getPos, editor }: { node: PmNode; getPos: GetPos; editor: Editor }) => {
+		const dom = document.createElement("span");
+		dom.className = className;
+		const show = (current: PmNode) => render(dom, String(current.attrs[attribute]));
+		show(node);
+		dom.addEventListener("click", () => {
+			const value = ask(String(node.attrs[attribute]));
+			if (value !== null) {
+				setAttrs(editor, getPos, { [attribute]: value });
+			}
+		});
+		return {
+			dom,
+			update: (updated: PmNode) => {
+				if (updated.type !== node.type) {
+					return false;
+				}
+				node = updated;
+				show(updated);
+				return true;
+			},
+		};
+	};
+}
+
+export function renderLatex(element: HTMLElement, latex: string) {
+	katex.render(latex, element, { throwOnError: false });
+}
+
+export const MathInline = Node.create({
+	name: "math",
+	group: "inline",
+	inline: true,
+	atom: true,
+	addAttributes() {
+		return { latex: { default: "" } };
+	},
+	parseHTML() {
+		return [{ tag: "span.math" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["span", mergeAttributes(HTMLAttributes, { class: "math" })];
+	},
+	addNodeView() {
+		return atomView("math", "latex", renderLatex, value => prompt("Formula (LaTeX)", value));
+	},
+});
+
+export const Gap = Node.create({
+	name: "gap",
+	group: "inline",
+	inline: true,
+	atom: true,
+	addAttributes() {
+		return { answer: { default: "" } };
+	},
+	parseHTML() {
+		return [{ tag: "span.gap" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["span", mergeAttributes(HTMLAttributes, { class: "gap" })];
+	},
+	addNodeView() {
+		return atomView("gap", "answer", (element, value) => {
+			element.textContent = value;
+			element.style.setProperty("--gap-length", String(Math.max(6, value.length + 2)));
+		}, value => prompt("Answer for the gap", value));
+	},
+});
+
+export const Raw = Node.create({
+	name: "raw",
+	group: "block",
+	atom: true,
+	addAttributes() {
+		return { source: { default: "" } };
+	},
+	parseHTML() {
+		return [{ tag: "pre.raw" }];
+	},
+	renderHTML({ node }) {
+		return ["pre", { class: "raw", title: "Not supported by Heftrand yet, kept as it is" }, node.attrs.source];
+	},
+});
+
+export const RawInline = Node.create({
+	name: "rawInline",
+	group: "inline",
+	inline: true,
+	atom: true,
+	addAttributes() {
+		return { source: { default: "" } };
+	},
+	parseHTML() {
+		return [{ tag: "code.raw" }];
+	},
+	renderHTML({ node }) {
+		return ["code", { class: "raw", title: "Not supported by Heftrand yet, kept as it is" }, node.attrs.source];
+	},
+});
+
+export const extensions = [
+	StarterKit.configure({
+		blockquote: false,
+		bulletList: false,
+		code: false,
+		codeBlock: false,
+		hardBreak: false,
+		horizontalRule: false,
+		link: false,
+		listItem: false,
+		listKeymap: false,
+		orderedList: false,
+		strike: false,
+		underline: false,
+		heading: { levels: [2] },
+	}),
+	Task,
+	Choice,
+	ChoiceItem,
+	MathInline,
+	Gap,
+	Raw,
+	RawInline,
+];

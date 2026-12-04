@@ -1,0 +1,383 @@
+:root {
+	--ink: #1d2733;
+	--muted: #6b7785;
+	--line: #d5dbe2;
+	--accent: #2f6fdb;
+	--solution: #c0392b;
+	--paper-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+	font-family: system-ui, sans-serif;
+	color: var(--ink);
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: #eef1f4;
+}
+
+button,
+select {
+	font: inherit;
+	padding: 0.3rem 0.6rem;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	background: white;
+	cursor: pointer;
+}
+
+button:hover {
+	border-color: var(--accent);
+}
+
+.toolbar {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 1rem;
+	background: white;
+	border-bottom: 1px solid var(--line);
+}
+
+.toolbar .group {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.brand {
+	color: var(--accent);
+}
+
+.spacer {
+	flex: 1;
+}
+
+.status {
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.status.error {
+	color: var(--solution);
+}
+
+.layout {
+	display: grid;
+	grid-template-columns: 16rem 1fr;
+	align-items: start;
+}
+
+.sidebar {
+	position: sticky;
+	top: 3rem;
+	padding: 1rem;
+	max-height: calc(100vh - 3rem);
+	overflow: auto;
+}
+
+.sidebar h2 {
+	margin: 1rem 0 0.5rem;
+	font-size: 0.85rem;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.sidebar-title {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list button {
+	width: 100%;
+	margin-bottom: 0.25rem;
+	text-align: left;
+	border-color: transparent;
+	background: transparent;
+	font-size: 0.9rem;
+}
+
+.list button.active {
+	background: white;
+	border-color: var(--line);
+	font-weight: 600;
+}
+
+main {
+	padding: 1.5rem;
+}
+
+.sheet {
+	width: 210mm;
+	min-height: 297mm;
+	margin: 0 auto;
+	padding: 15mm;
+	background: white;
+	box-shadow: var(--paper-shadow);
+	display: flex;
+	flex-direction: column;
+}
+
+.sheet-header {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 1rem;
+	padding-bottom: 0.5rem;
+	border-bottom: 2px solid var(--accent);
+}
+
+.sheet-header input {
+	border: none;
+	font: inherit;
+	color: inherit;
+	padding: 0;
+}
+
+#title {
+	font-size: 1.6rem;
+	font-weight: 600;
+}
+
+#subject {
+	color: var(--muted);
+}
+
+#editor {
+	flex: 1;
+}
+
+.ProseMirror {
+	outline: none;
+	line-height: 1.6;
+	counter-reset: task;
+}
+
+.ProseMirror h2 {
+	margin: 1.5rem 0 0.5rem;
+	font-size: 1.2rem;
+	color: var(--accent);
+	border-bottom: 1px solid var(--ink);
+}
+
+.task {
+	position: relative;
+	margin: 1rem 0;
+	padding-left: 2.2rem;
+	counter-increment: task;
+}
+
+.task::before {
+	content: counter(task);
+	position: absolute;
+	left: 0;
+	top: 0.15rem;
+	width: 1.5rem;
+	height: 1.5rem;
+	border: 1.5px solid var(--ink);
+	border-radius: 50%;
+	text-align: center;
+	line-height: 1.35rem;
+	font-size: 0.85rem;
+}
+
+.task-header {
+	float: right;
+	margin-left: 1rem;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.task-points {
+	width: 3rem;
+	padding: 0 0.2rem;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	font: inherit;
+	text-align: right;
+}
+
+.task-points-label {
+	margin-left: 0.25rem;
+}
+
+.task-body p {
+	margin: 0 0 0.5rem;
+}
+
+.choice {
+	margin: 0.25rem 0 0.75rem;
+	padding: 0;
+	list-style: none;
+}
+
+.choice-item {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+}
+
+.choice-item input {
+	appearance: none;
+	flex: none;
+	position: relative;
+	top: 0.15rem;
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	border: 1.5px solid var(--ink);
+	border-radius: 3px;
+	cursor: pointer;
+}
+
+.choice-item input:checked::after {
+	content: "✓";
+	position: absolute;
+	inset: -0.35rem 0 0 0.05rem;
+	color: var(--solution);
+	font-weight: 700;
+}
+
+.choice-item > span {
+	flex: 1;
+}
+
+.gap {
+	display: inline-block;
+	min-width: calc(var(--gap-length, 6) * 0.6em);
+	padding: 0 0.25rem;
+	border-bottom: 1px solid var(--ink);
+	color: var(--muted);
+	text-align: center;
+	cursor: pointer;
+}
+
+[data-mode="solution"] .gap {
+	color: var(--solution);
+}
+
+.math {
+	cursor: pointer;
+}
+
+.raw {
+	background: #f6f7f9;
+	border: 1px dashed var(--line);
+	color: var(--muted);
+	white-space: pre-wrap;
+}
+
+pre.raw {
+	padding: 0.5rem;
+}
+
+.sheet-footer {
+	margin-top: 2rem;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--line);
+}
+
+.blank {
+	display: inline-block;
+	width: 3rem;
+	border-bottom: 1px solid var(--ink);
+}
+
+dialog {
+	width: min(32rem, 90vw);
+	border: none;
+	border-radius: 8px;
+	box-shadow: 0 10px 40px rgb(0 0 0 / 0.3);
+}
+
+dialog label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin-bottom: 0.75rem;
+}
+
+dialog input {
+	font: inherit;
+	padding: 0.4rem;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+}
+
+.hint {
+	margin-top: -0.5rem;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.dialog-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+
+@page {
+	size: A4;
+	margin: 15mm;
+}
+
+@media print {
+	body {
+		background: white;
+	}
+
+	.toolbar,
+	.sidebar {
+		display: none;
+	}
+
+	.layout {
+		display: block;
+	}
+
+	main {
+		padding: 0;
+	}
+
+	.sheet {
+		width: auto;
+		min-height: 0;
+		padding: 0;
+		box-shadow: none;
+	}
+
+	.task-points {
+		appearance: textfield;
+		width: 1.5rem;
+		border: none;
+	}
+
+	.task {
+		break-inside: avoid;
+	}
+
+	[data-mode="worksheet"] .gap {
+		color: transparent;
+	}
+
+	[data-mode="worksheet"] .choice-item input:checked::after {
+		content: none;
+	}
+
+	.raw {
+		border: none;
+		background: none;
+		color: inherit;
+	}
+}

@@ -1,0 +1,142 @@
+import LightningFS from "@isomorphic-git/lightning-fs";
+import { Buffer } from "buffer";
+import git, { Errors } from "isomorphic-git";
+import http from "isomorphic-git/http/web";
+
+(globalThis as { Buffer?: unknown }).Buffer ??= Buffer;
+
+export interface Settings {
+	url: string;
+	token: string;
+	name: string;
+	email: string;
+}
+
+export interface Version {
+	oid: string;
+	message: string;
+	date: Date;
+}
+
+const dir = "/repo";
+const corsProxy = `${location.origin}/git-proxy`;
+
+export class Repository {
+	private constructor(private readonly fs: LightningFS, private readonly settings: Settings) {}
+
+	private get pfs() {
+		return this.fs.promises;
+	}
+
+	private get remote() {
+		return {
+			fs: this.fs,
+			http,
+			dir,
+			corsProxy,
+			onAuth: () => ({ username: this.settings.token, password: "x-oauth-basic" }),
+		};
+	}
+
+	private get author() {
+		return { name: this.settings.name, email: this.settings.email };
+	}
+
+	/** Reuses the local clone when it belongs to the same repository, so offline work survives a reload. */
+	static async open(settings: Settings): Promise<Repository> {
+		const fs = new LightningFS("heftrand");
+		const repository = new Repository(fs, settings);
+		if (await repository.remoteUrl() === settings.url) {
+			return repository;
+		}
+		fs.init("heftrand", { wipe: true });
+		await repository.pfs.mkdir(dir).catch(() => undefined);
+		try {
+			await git.clone({ ...repository.remote, url: settings.url, singleBranch: true });
+		} catch (error) {
+			if (!(error instanceof Errors.NotFoundError) && !(error instanceof Errors.EmptyServerResponseError)) {
+				throw error;
+			}
+			await git.init({ fs: repository.fs, dir, defaultBranch: "main" });
+			await git.addRemote({ fs: repository.fs, dir, remote: "origin", url: settings.url, force: true });
+		}
+		return repository;
+	}
+
+	private async remoteUrl(): Promise<string | undefined> {
+		try {
+			return await git.getConfig({ fs: this.fs, dir, path: "remote.origin.url" });
+		} catch {
+			return undefined;
+		}
+	}
+
+	async listWorksheets(): Promise<string[]> {
+		const files = await this.pfs.readdir(dir);
+		return files.filter(file => file.endsWith(".md") && file.toLowerCase() !== "readme.md").sort();
+	}
+
+	async read(file: string): Promise<string> {
+		return await this.pfs.readFile(`${dir}/${file}`, { encoding: "utf8" }) as string;
+	}
+
+	async write(file: string, content: string): Promise<void> {
+		await this.pfs.writeFile(`${dir}/${file}`, content, { encoding: "utf8", mode: 0o666 });
+	}
+
+	/** Returns whether there was anything to commit. */
+	async commit(message: string): Promise<boolean> {
+		const changed = (await git.statusMatrix({ fs: this.fs, dir }))
+			.filter(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
+		if (changed.length === 0) {
+			return false;
+		}
+		for (const [file, , workdir] of changed) {
+			if (workdir === 0) {
+				await git.remove({ fs: this.fs, dir, filepath: file });
+			} else {
+				await git.add({ fs: this.fs, dir, filepath: file });
+			}
+		}
+		await git.commit({ fs: this.fs, dir, message, author: this.author });
+		return true;
+	}
+
+	async history(file: string): Promise<Version[]> {
+		try {
+			const commits = await git.log({ fs: this.fs, dir, filepath: file, force: true });
+			return commits.map(({ oid, commit }) => ({ oid, message: commit.message.trim(), date: new Date(commit.author.timestamp * 1000) }));
+		} catch (error) {
+			if (error instanceof Errors.NotFoundError) {
+				return [];
+			}
+			throw error;
+		}
+	}
+
+	async readVersion(oid: string, file: string): Promise<string> {
+		const { blob } = await git.readBlob({ fs: this.fs, dir, oid, filepath: file });
+		return new TextDecoder().decode(blob);
+	}
+
+	/** Merges the remote changes into the local branch and pushes the result. */
+	async sync(): Promise<void> {
+		const ref = await git.currentBranch({ fs: this.fs, dir }) ?? "main";
+		try {
+			await git.pull({ ...this.remote, ref, singleBranch: true, author: this.author });
+		} catch (error) {
+			const remoteIsEmpty = error instanceof Errors.NotFoundError || error instanceof Errors.EmptyServerResponseError;
+			if (!remoteIsEmpty) {
+				throw error;
+			}
+		}
+		const local = await this.resolve(ref);
+		if (local && local !== await this.resolve(`refs/remotes/origin/${ref}`)) {
+			await git.push({ ...this.remote, ref });
+		}
+	}
+
+	private resolve(ref: string): Promise<string | undefined> {
+		return git.resolveRef({ fs: this.fs, dir, ref }).catch(() => undefined);
+	}
+}

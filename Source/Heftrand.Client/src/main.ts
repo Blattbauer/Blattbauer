@@ -1,0 +1,319 @@
+import "katex/dist/katex.min.css";
+import "./style.css";
+import { Editor, type JSONContent } from "@tiptap/core";
+import { extensions } from "./editor/extensions";
+import { parseWorksheet, serializeWorksheet } from "./format/markdown";
+import { Repository, type Settings } from "./git/repository";
+
+const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const title = element<HTMLInputElement>("title");
+const subject = element<HTMLInputElement>("subject");
+const status = element("status");
+const settingsDialog = element<HTMLDialogElement>("settings");
+const settingsForm = settingsDialog.querySelector("form")!;
+const settingsKey = "heftrand.settings";
+
+let repository: Repository | undefined;
+let currentFile: string | undefined;
+let meta: Record<string, unknown> = {};
+let loading = false;
+let saveTimer: number | undefined;
+let commitTimer: number | undefined;
+let busy: Promise<unknown> = Promise.resolve();
+
+const editor = new Editor({
+	element: element("editor"),
+	extensions,
+	content: { type: "doc", content: [{ type: "paragraph" }] },
+	onUpdate: () => changed(),
+});
+
+function setStatus(text: string, isError = false) {
+	status.textContent = text;
+	status.classList.toggle("error", isError);
+}
+
+/** Runs repository work one after another, so a sync never races a save. */
+function queue<T>(work: () => Promise<T>): Promise<T> {
+	const next = busy.then(work);
+	busy = next.catch(() => undefined);
+	return next;
+}
+
+function changed() {
+	updateTotal();
+	if (loading || !currentFile) {
+		return;
+	}
+	setStatus("Unsaved changes");
+	clearTimeout(saveTimer);
+	saveTimer = window.setTimeout(() => void save(), 800);
+}
+
+function updateTotal() {
+	const tasks = editor.getJSON().content?.filter(node => node.type === "task") ?? [];
+	element("total").textContent = String(tasks.reduce((sum, task) => sum + Number(task.attrs?.points ?? 0), 0));
+}
+
+function currentMarkdown(): string {
+	for (const [key, input] of [["title", title], ["subject", subject]] as const) {
+		if (input.value.trim()) {
+			meta[key] = input.value.trim();
+		} else {
+			delete meta[key];
+		}
+	}
+	return serializeWorksheet({ meta, content: editor.getJSON() });
+}
+
+function save(): Promise<void> {
+	clearTimeout(saveTimer);
+	saveTimer = undefined;
+	const file = currentFile;
+	if (!repository || !file) {
+		return Promise.resolve();
+	}
+	const markdown = currentMarkdown();
+	return queue(async () => {
+		await repository!.write(file, markdown);
+		setStatus("Saved in this browser");
+		clearTimeout(commitTimer);
+		commitTimer = window.setTimeout(() => void commitAndSync(), 15000);
+	});
+}
+
+async function commitAndSync(): Promise<void> {
+	clearTimeout(commitTimer);
+	commitTimer = undefined;
+	if (saveTimer !== undefined) {
+		await save();
+	}
+	if (!repository) {
+		return;
+	}
+	const file = currentFile;
+	try {
+		const committed = await queue(() => repository!.commit(file ? `Update ${file}` : "Update worksheets"));
+		if (committed) {
+			setStatus("Saved as a new version");
+			await showHistory();
+		}
+		if (navigator.onLine) {
+			await sync();
+		} else {
+			setStatus("Offline: changes will sync later");
+		}
+	} catch (error) {
+		setStatus(`Saving failed: ${(error as Error).message}`, true);
+	}
+}
+
+/** Returns whether the sync succeeded. */
+async function sync(): Promise<boolean> {
+	if (!repository) {
+		return false;
+	}
+	setStatus("Syncing…");
+	try {
+		await queue(() => repository!.sync());
+		setStatus("Synced");
+		await showFiles();
+		if (currentFile && saveTimer === undefined) {
+			const markdown = await repository.read(currentFile).catch(() => undefined);
+			if (markdown !== undefined && markdown !== currentMarkdown()) {
+				load(markdown);
+			}
+		}
+		await showHistory();
+		return true;
+	} catch (error) {
+		setStatus(`Sync failed: ${(error as Error).message}`, true);
+		return false;
+	}
+}
+
+function load(markdown: string) {
+	const worksheet = parseWorksheet(markdown);
+	meta = worksheet.meta;
+	title.value = String(meta.title ?? "");
+	subject.value = String(meta.subject ?? "");
+	loading = true;
+	editor.commands.setContent(worksheet.content);
+	loading = false;
+	updateTotal();
+}
+
+async function open(file: string) {
+	if (saveTimer !== undefined || commitTimer !== undefined) {
+		await commitAndSync();
+	}
+	currentFile = file;
+	load(await repository!.read(file));
+	await showFiles();
+	await showHistory();
+}
+
+async function showFiles() {
+	const list = element("files");
+	list.replaceChildren();
+	for (const file of await repository?.listWorksheets() ?? []) {
+		const button = document.createElement("button");
+		button.textContent = file.replace(/\.md$/, "");
+		button.classList.toggle("active", file === currentFile);
+		button.addEventListener("click", () => void open(file));
+		const item = document.createElement("li");
+		item.append(button);
+		list.append(item);
+	}
+}
+
+async function showHistory() {
+	const list = element("history");
+	list.replaceChildren();
+	if (!repository || !currentFile) {
+		return;
+	}
+	const file = currentFile;
+	for (const version of await repository.history(file)) {
+		const button = document.createElement("button");
+		button.textContent = `${version.date.toLocaleString()} · ${version.message}`;
+		button.title = "Restore this version";
+		button.addEventListener("click", async () => {
+			if (confirm(`Restore the version from ${version.date.toLocaleString()}? Your current version stays in the history.`)) {
+				load(await repository!.readVersion(version.oid, file));
+				await save();
+			}
+		});
+		const item = document.createElement("li");
+		item.append(button);
+		list.append(item);
+	}
+}
+
+async function newWorksheet() {
+	if (!repository) {
+		settingsDialog.showModal();
+		return;
+	}
+	const name = prompt("Name of the new worksheet");
+	const slug = name?.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+	if (!name || !slug) {
+		return;
+	}
+	const file = `${slug}.md`;
+	if ((await repository.listWorksheets()).includes(file)) {
+		await open(file);
+		return;
+	}
+	await queue(() => repository!.write(file, serializeWorksheet({
+		meta: { title: name.trim() },
+		content: { type: "doc", content: [{ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] }] },
+	})));
+	await open(file);
+	await commitAndSync();
+}
+
+async function connect(settings: Settings) {
+	setStatus("Opening repository…");
+	try {
+		repository = await Repository.open(settings);
+		currentFile = undefined;
+		await queue(() => repository!.commit("Update worksheets"));
+		const synced = navigator.onLine && await sync();
+		const files = await repository.listWorksheets();
+		if (files.length > 0) {
+			await open(files[0]);
+		} else {
+			await showFiles();
+			if (synced) {
+				setStatus("Connected. Create your first worksheet with +");
+			}
+		}
+	} catch (error) {
+		setStatus(`Could not open the repository: ${(error as Error).message}`, true);
+	}
+}
+
+const insertAfterCurrentBlock = (content: JSONContent) => {
+	const { $from } = editor.state.selection;
+	editor.chain().insertContentAt($from.depth > 0 ? $from.after(1) : editor.state.doc.content.size, content).focus().run();
+};
+
+const commands: Record<string, () => void> = {
+	undo: () => editor.chain().focus().undo().run(),
+	redo: () => editor.chain().focus().redo().run(),
+	heading: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+	bold: () => editor.chain().focus().toggleBold().run(),
+	italic: () => editor.chain().focus().toggleItalic().run(),
+	task: () => insertAfterCurrentBlock({ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] }),
+	choice: () => {
+		const choice = { type: "choice", content: [{ type: "choiceItem" }] };
+		if (editor.isActive("task")) {
+			editor.chain().focus().insertContent(choice).run();
+		} else {
+			insertAfterCurrentBlock({ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }, choice] });
+		}
+	},
+	gap: () => {
+		const { from, to } = editor.state.selection;
+		const answer = from === to ? prompt("Answer for the gap") : editor.state.doc.textBetween(from, to);
+		if (answer) {
+			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer } }).run();
+		}
+	},
+	math: () => {
+		const latex = prompt("Formula (LaTeX)", "\\frac{1}{2}");
+		if (latex) {
+			editor.chain().focus().insertContent({ type: "math", attrs: { latex } }).run();
+		}
+	},
+};
+
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command]")) {
+	button.addEventListener("mousedown", event => event.preventDefault());
+	button.addEventListener("click", () => commands[button.dataset.command!]());
+}
+
+title.addEventListener("input", () => changed());
+subject.addEventListener("input", () => changed());
+element<HTMLSelectElement>("mode").addEventListener("change", event => {
+	document.body.dataset.mode = (event.target as HTMLSelectElement).value;
+});
+element("print").addEventListener("click", () => window.print());
+element("sync").addEventListener("click", () => void commitAndSync());
+element("new-file").addEventListener("click", () => void newWorksheet());
+element("open-settings").addEventListener("click", () => {
+	const settings = readSettings();
+	for (const [key, value] of Object.entries(settings ?? {})) {
+		(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
+	}
+	settingsDialog.showModal();
+});
+settingsDialog.addEventListener("close", () => {
+	if (settingsDialog.returnValue !== "save") {
+		return;
+	}
+	const settings = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
+	localStorage.setItem(settingsKey, JSON.stringify(settings));
+	void connect(settings);
+});
+window.addEventListener("online", () => void commitAndSync());
+window.addEventListener("beforeunload", event => {
+	if (saveTimer !== undefined) {
+		void save();
+		event.preventDefault();
+	}
+});
+
+function readSettings(): Settings | undefined {
+	const stored = localStorage.getItem(settingsKey);
+	return stored ? JSON.parse(stored) as Settings : undefined;
+}
+
+const settings = readSettings();
+if (settings) {
+	void connect(settings);
+} else {
+	setStatus("Connect a repository to start");
+	settingsDialog.showModal();
+}

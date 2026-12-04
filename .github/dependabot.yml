@@ -26,3 +26,21 @@ updates:
       aweXpect:
         patterns:
           - "aweXpect*"
+
+  - package-ecosystem: "npm"
+    directory: "/Source/Heftrand.Client"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "23:00"
+      timezone: "Europe/Vienna"
+    commit-message:
+      prefix: chore
+    groups:
+      tiptap:
+        patterns:
+          - "@tiptap/*"
+      remark:
+        patterns:
+          - "remark-*"
+          - "unified"

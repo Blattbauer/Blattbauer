@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Heftrand</title>
+</head>
+<body data-mode="worksheet">
+	<header class="toolbar">
+		<strong class="brand">Heftrand</strong>
+		<span class="group">
+			<button data-command="undo" title="Undo">↶</button>
+			<button data-command="redo" title="Redo">↷</button>
+		</span>
+		<span class="group">
+			<button data-command="heading">Heading</button>
+			<button data-command="bold"><b>B</b></button>
+			<button data-command="italic"><i>I</i></button>
+		</span>
+		<span class="group">
+			<button data-command="task">Task</button>
+			<button data-command="choice">Multiple choice</button>
+			<button data-command="gap">Gap</button>
+			<button data-command="math">Formula</button>
+		</span>
+		<span class="group">
+			<select id="mode" title="Show the worksheet or the solution">
+				<option value="worksheet">Worksheet</option>
+				<option value="solution">Solution</option>
+			</select>
+			<button id="print">Print / PDF</button>
+		</span>
+		<span class="spacer"></span>
+		<span id="status" class="status"></span>
+		<button id="sync">Sync</button>
+		<button id="open-settings">Repository</button>
+	</header>
+	<div class="layout">
+		<aside class="sidebar">
+			<div class="sidebar-title">
+				<h2>Worksheets</h2>
+				<button id="new-file" title="New worksheet">+</button>
+			</div>
+			<ul id="files" class="list"></ul>
+			<h2>History</h2>
+			<ul id="history" class="list"></ul>
+		</aside>
+		<main>
+			<article class="sheet">
+				<header class="sheet-header">
+					<input id="title" placeholder="Title" autocomplete="off">
+					<input id="subject" placeholder="Subject" autocomplete="off">
+				</header>
+				<div id="editor"></div>
+				<footer class="sheet-footer">You scored <span class="blank"></span> of <span id="total">0</span> points.</footer>
+			</article>
+		</main>
+	</div>
+	<dialog id="settings">
+		<form method="dialog">
+			<h2>Repository</h2>
+			<p>Heftrand keeps your worksheets in a GitHub repository of your own and a copy of it in this browser.</p>
+			<label>Repository address<input name="url" type="url" placeholder="https://github.com/you/worksheets" required></label>
+			<label>Access token<input name="token" type="password" required></label>
+			<p class="hint">A fine-grained personal access token with read and write access to the contents of this repository only.</p>
+			<label>Your name<input name="name" required></label>
+			<label>Your email<input name="email" type="email" required></label>
+			<div class="dialog-buttons">
+				<button value="cancel" formnovalidate>Cancel</button>
+				<button value="save">Connect</button>
+			</div>
+		</form>
+	</dialog>
+	<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

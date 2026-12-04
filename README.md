@@ -4,21 +4,41 @@ A WYSIWYG editor for worksheets. Teachers build worksheets from blocks (tasks wi
 
 - **Web app, offline first:** the editor works in the browser and keeps a local Git clone, so it works without a connection and syncs when it is back.
 - **Your repository:** worksheets live in a repository of the teacher's choice, for example on GitHub. Heftrand stores no worksheets itself.
-- **Server:** an ASP.NET Core app (.NET 10) that serves the editor and, later, relays Git traffic and the GitHub sign-in, without keeping any data.
+- **Server:** an ASP.NET Core app (.NET 10) that serves the editor and relays Git traffic to GitHub, which does not accept Git requests from browsers directly. It keeps no data.
+
+The worksheet format is described in [Docs/format.md](Docs/format.md).
+
+## Projects
+
+- **`Source/Heftrand.Client`:** the editor, a Vite app in TypeScript with TipTap (editor), KaTeX (formulas), remark (Markdown) and isomorphic-git (Git in the browser). Its build goes to `Source/Heftrand.Web/wwwroot`.
+- **`Source/Heftrand.Web`:** the server, which serves the built editor and the Git proxy under `/git-proxy/`.
 
 ## Run locally
 
+Build the editor once, then start the server:
+
 ```
+cd Source/Heftrand.Client
+npm install
+npm run build
+cd ../..
 dotnet run --project Source/Heftrand.Web
 ```
+
+While working on the editor, run `npm run dev` in `Source/Heftrand.Client` next to the server: Vite reloads the editor on every change and forwards `/git-proxy` to the server.
+
+To connect a repository, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to that repository only and the permission *Contents: Read and write*. Heftrand keeps the token in the browser's local storage.
 
 ## Tests
 
 ```
+cd Source/Heftrand.Client
+npm test
+cd ../..
 dotnet test
 ```
 
-The tests in `Tests/Heftrand.Web.Tests` use TUnit and aweXpect and host the app with `WebApplicationFactory`.
+The editor tests use Vitest and cover reading and writing the worksheet format. The tests in `Tests/Heftrand.Web.Tests` use TUnit and aweXpect and host the server with `WebApplicationFactory`; `dotnet test` needs the built editor.
 
 ## Deployment
 
