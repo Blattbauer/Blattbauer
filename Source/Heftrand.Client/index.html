@@ -89,11 +89,12 @@
 		<form method="dialog">
 			<h2>Repository</h2>
 			<p>Heftrand keeps your worksheets in a GitHub repository of your own and a copy of it in this browser.</p>
-			<label>Repository address<input name="url" type="url" placeholder="https://github.com/you/worksheets" required></label>
+			<label>Repository address<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of a repository on GitHub, for example https://github.com/you/worksheets" required></label>
 			<label>Access token<input name="token" type="password" required></label>
 			<p class="hint">A fine-grained personal access token with read and write access to the contents of this repository only.</p>
 			<label>Your name<input name="name" required></label>
 			<label>Your email<input name="email" type="email" required></label>
+			<p id="settings-error" class="settings-error" role="alert"></p>
 			<div class="dialog-buttons">
 				<button value="cancel" formnovalidate>Cancel</button>
 				<button value="save">Connect</button>

@@ -21,6 +21,9 @@ export interface Version {
 const dir = "/repo";
 const corsProxy = `${location.origin}/git-proxy`;
 
+const authorization = (token: string): Record<string, string> =>
+	token ? { "X-Git-Authorization": `Basic ${btoa(`${token}:x-oauth-basic`)}` } : {};
+
 export class Repository {
 	private constructor(private readonly fs: LightningFS, private readonly settings: Settings) {}
 
@@ -33,16 +36,18 @@ export class Repository {
 	 * IIS on the hosting checks every `Authorization` header against its own accounts and answers with a 401 and a browser login prompt.
 	 */
 	private get remote() {
-		const headers: Record<string, string> = this.settings.token
-			? { "X-Git-Authorization": `Basic ${btoa(`${this.settings.token}:x-oauth-basic`)}` }
-			: {};
 		return {
 			fs: this.fs,
 			http,
 			dir,
 			corsProxy,
-			headers,
+			headers: authorization(this.settings.token),
 		};
+	}
+
+	/** Asks GitHub whether the token may push to the repository, so wrong settings fail before anything is stored. */
+	static async check(settings: Settings): Promise<void> {
+		await git.getRemoteInfo2({ http, corsProxy, url: settings.url, headers: authorization(settings.token), forPush: true });
 	}
 
 	private get author() {

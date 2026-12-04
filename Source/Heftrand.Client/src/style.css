@@ -503,6 +503,14 @@ dialog input {
 	font-size: 0.85rem;
 }
 
+.settings-error {
+	color: var(--solution);
+}
+
+.settings-error:empty {
+	display: none;
+}
+
 .dialog-buttons {
 	display: flex;
 	justify-content: flex-end;

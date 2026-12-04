@@ -30,9 +30,13 @@ const editor = new Editor({
 
 function describe(error: unknown): string {
 	const message = (error as Error).message;
-	return message.includes("403")
-		? "GitHub refused access. Check that the token is valid and has Contents: Read and write on this repository."
-		: message;
+	if (message.includes("403")) {
+		return "GitHub refused access. Check that the token is valid and has Contents: Read and write on this repository.";
+	}
+	if (message.includes("404")) {
+		return "GitHub knows no repository at this address, or the token has no access to it.";
+	}
+	return message;
 }
 
 function setStatus(text: string, tone: "done" | "pending" | "error" = "done") {
@@ -313,14 +317,29 @@ element("open-settings").addEventListener("click", () => {
 	for (const [key, value] of Object.entries(settings ?? {})) {
 		(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
 	}
+	element("settings-error").textContent = "";
 	settingsDialog.showModal();
 });
-settingsDialog.addEventListener("close", () => {
-	if (settingsDialog.returnValue !== "save") {
+settingsForm.addEventListener("submit", async event => {
+	if (event.submitter?.getAttribute("value") !== "save") {
 		return;
 	}
+	event.preventDefault();
 	const settings = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
+	const error = element("settings-error");
+	error.textContent = "Checking the connection…";
+	settingsForm.inert = true;
+	try {
+		await Repository.check(settings);
+	} catch (failure) {
+		error.textContent = navigator.onLine ? describe(failure) : "You are offline. Connect to the internet to check the repository.";
+		return;
+	} finally {
+		settingsForm.inert = false;
+	}
+	error.textContent = "";
 	localStorage.setItem(settingsKey, JSON.stringify(settings));
+	settingsDialog.close("save");
 	void connect(settings);
 });
 window.addEventListener("online", () => void commitAndSync());
