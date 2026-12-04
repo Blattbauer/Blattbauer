@@ -429,3 +429,39 @@ describe("blocks menu", () => {
 		expect(toggle.getAttribute("aria-pressed")).toBe("true");
 	});
 });
+
+describe("header and footer", () => {
+	const header = element("sheet-header");
+	const pageRules = () => [...document.head.querySelectorAll("style")].map(style => style.textContent).join("");
+
+	it("writes the subheadline, the header color and the footer into the front matter and shows them", async () => {
+		type(element("subtitle"), "Mathematik · Zahlen · M 7");
+		form.querySelector<HTMLInputElement>("input[name=color][value=blue]")!.click();
+		type(form.elements.namedItem("footer") as HTMLInputElement, "Seite {page} / {pages}");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		expect(header.dataset.color).toBe("blue");
+		expect(pageRules()).toContain("content: \"Seite \" counter(page) \" / \" counter(pages);");
+		const frontMatter = server.show("other", "Physics/styles.md")!.split("\n---\n")[0].split("\n");
+		expect(frontMatter).toEqual(expect.arrayContaining(["subtitle: Mathematik · Zahlen · M 7", "color: blue", "footer: Seite {page} / {pages}"]));
+	});
+
+	it("starts a new worksheet with the header color used last", async () => {
+		await openLibrary();
+		window.prompt = () => "Number line";
+		element("library-new").click();
+		await until(() => server.show("other", "number-line.md") !== undefined, "the new worksheet");
+
+		expect(server.show("other", "number-line.md")).toBe("---\ntitle: Number line\ncolor: blue\n---\n\n\n");
+		expect(header.dataset.color).toBe("blue");
+		expect(pageRules()).not.toContain("@page");
+		expect(element<HTMLInputElement>("subtitle").value).toBe("");
+	});
+
+	it("removes the color of the header", () => {
+		form.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
+
+		expect(header.dataset.color).toBeUndefined();
+	});
+});

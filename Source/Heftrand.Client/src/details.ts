@@ -1,4 +1,4 @@
-export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description";
+export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "color" | "footer";
 
 const form = document.getElementById("details") as HTMLFormElement;
 const chips = document.getElementById("topics")!;
@@ -35,6 +35,8 @@ export function showDetails(meta: Record<string, unknown>, folder: string) {
 	(form.elements.namedItem("difficulty") as RadioNodeList).value = String(meta.difficulty ?? "");
 	topics = Array.isArray(meta.topics) ? meta.topics.map(String) : typeof meta.topics === "string" ? [meta.topics] : [];
 	field<HTMLTextAreaElement>("description").value = typeof meta.description === "string" ? meta.description : "";
+	(form.elements.namedItem("color") as RadioNodeList).value = typeof meta.color === "string" ? meta.color : "";
+	field<HTMLInputElement>("footer").value = typeof meta.footer === "string" ? meta.footer : "";
 	showTopics();
 }
 
@@ -49,6 +51,8 @@ export function applyDetail(meta: Record<string, unknown>, key: Exclude<DetailKe
 		difficulty: difficulty ? Number(difficulty) : undefined,
 		topics: topics.length > 0 ? [...topics] : undefined,
 		description: field<HTMLTextAreaElement>("description").value.trim() || undefined,
+		color: (form.elements.namedItem("color") as RadioNodeList).value || undefined,
+		footer: field<HTMLInputElement>("footer").value.trim() || undefined,
 	}[key];
 	if (value === undefined) {
 		delete meta[key];
@@ -107,8 +111,9 @@ topicInput.addEventListener("keydown", event => {
 topicInput.addEventListener("change", addTopic);
 form.addEventListener("change", event => {
 	const name = (event.target as HTMLInputElement).name;
-	if (name === "folder" || name === "grade" || name === "difficulty") {
+	if (name === "folder" || name === "grade" || name === "difficulty" || name === "color") {
 		changed(name);
 	}
 });
 field<HTMLTextAreaElement>("description").addEventListener("input", () => changed("description"));
+field<HTMLInputElement>("footer").addEventListener("input", () => changed("footer"));

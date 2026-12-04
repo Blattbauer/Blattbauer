@@ -169,9 +169,9 @@
 		</div>
 		<main>
 			<article class="sheet">
-				<header class="sheet-header">
+				<header id="sheet-header" class="sheet-header">
 					<input id="title" placeholder="Title" autocomplete="off">
-					<input id="subject" placeholder="Subject" autocomplete="off">
+					<input id="subtitle" placeholder="Subheadline, for example Mathematics · Numbers · Grade 7" autocomplete="off">
 				</header>
 				<div id="editor"></div>
 				<button id="block-handle" class="block-handle" title="Select this block" hidden><svg class="icon"><use href="#i-grip"/></svg></button>
@@ -196,6 +196,7 @@
 				<h2>Details</h2>
 				<label>Folder<input name="folder" list="folder-suggestions" placeholder="Mathematics/Grade 6"></label>
 				<p class="hint">Separate subfolders with /. Moving a worksheet starts a new version history.</p>
+				<label>Subject<input id="subject" placeholder="Mathematics"></label>
 				<label>Grade
 					<select name="grade">
 						<option value="">Not set</option>
@@ -218,6 +219,21 @@
 					<input id="topic-input" list="topic-suggestions" placeholder="Add a topic and press Enter">
 				</div>
 				<label>Description<textarea name="description" rows="4" placeholder="What the worksheet is for, for the library"></textarea></label>
+				<h2>Print</h2>
+				<fieldset>
+					<legend>Header color</legend>
+					<span class="segmented header-colors">
+						<label title="No color"><input type="radio" name="color" value="" checked>None</label>
+						<label title="Blue"><input type="radio" name="color" value="blue"><span class="swatch" data-color="blue"></span></label>
+						<label title="Green"><input type="radio" name="color" value="green"><span class="swatch" data-color="green"></span></label>
+						<label title="Red"><input type="radio" name="color" value="red"><span class="swatch" data-color="red"></span></label>
+						<label title="Orange"><input type="radio" name="color" value="orange"><span class="swatch" data-color="orange"></span></label>
+						<label title="Purple"><input type="radio" name="color" value="purple"><span class="swatch" data-color="purple"></span></label>
+						<label title="Gray"><input type="radio" name="color" value="gray"><span class="swatch" data-color="gray"></span></label>
+					</span>
+				</fieldset>
+				<label>Footer<input name="footer" placeholder="Page {page} of {pages}"></label>
+				<p class="hint">Printed at the bottom of every page. {page} and {pages} become the page number and the number of pages.</p>
 				<datalist id="folder-suggestions"></datalist>
 				<datalist id="topic-suggestions"></datalist>
 			</form>

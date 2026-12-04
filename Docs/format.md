@@ -39,7 +39,10 @@ An optional YAML block at the top.
 | Key | Meaning |
 |---|---|
 | `title` | Title of the worksheet, shown in the page header. |
-| `subject` | Subject, shown below the title. |
+| `subtitle` | Subheadline, shown below the title, for example `Mathematik · Zahlen · M 7`. |
+| `color` | Background of the page header: `blue`, `green`, `red`, `orange`, `purple` or `gray`, with white text. Without it the header has no background. |
+| `footer` | Text printed at the bottom of every page. `{page}` and `{pages}` become the page number and the number of pages, for example `Seite {page} / {pages}`. |
+| `subject` | Subject, used to find worksheets. Not printed. |
 | `grade` | The grade (school level) the worksheet is meant for, a number from 1 to 13. Not printed. |
 | `difficulty` | `1` easy, `2` medium or `3` hard. Not printed. |
 | `topics` | A list of topics, used to find worksheets. Not printed. |

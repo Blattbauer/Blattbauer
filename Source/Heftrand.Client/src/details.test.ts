@@ -100,6 +100,35 @@ describe("details", () => {
 	});
 });
 
+describe("print details", () => {
+	const color = () => form.elements.namedItem("color") as RadioNodeList;
+
+	it("shows the header color and the footer of a worksheet", () => {
+		details.showDetails({ color: "blue", footer: "Page {page} of {pages}" }, "");
+
+		expect(color().value).toBe("blue");
+		expect(field<HTMLInputElement>("footer").value).toBe("Page {page} of {pages}");
+	});
+
+	it("writes a chosen header color and a typed footer and removes them when cleared", () => {
+		const meta: Record<string, unknown> = {};
+		form.querySelector<HTMLInputElement>("input[name=color][value=green]")!.click();
+		field<HTMLInputElement>("footer").value = " {page} / {pages} ";
+		fire(field("footer"), "input");
+		details.applyDetail(meta, "color");
+		details.applyDetail(meta, "footer");
+
+		expect(changes).toEqual(["color", "footer"]);
+		expect(meta).toEqual({ color: "green", footer: "{page} / {pages}" });
+
+		form.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
+		field<HTMLInputElement>("footer").value = "";
+		details.applyDetail(meta, "color");
+		details.applyDetail(meta, "footer");
+		expect(meta).toEqual({});
+	});
+});
+
 describe("topics", () => {
 	it("adds a topic with Enter or a comma and ignores the same topic in other spelling", () => {
 		const written: Record<string, unknown> = {};

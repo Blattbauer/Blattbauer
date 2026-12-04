@@ -9,12 +9,15 @@ import { editValue } from "./editor/popover";
 import { showTableTools } from "./editor/table";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
+import { showFooter } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const title = element<HTMLInputElement>("title");
 const subject = element<HTMLInputElement>("subject");
+const subtitle = element<HTMLInputElement>("subtitle");
+const headerColorKey = "heftrand.headerColor";
 const status = element("status");
 const settingsDialog = element<HTMLDialogElement>("settings");
 const settingsForm = settingsDialog.querySelector("form")!;
@@ -80,7 +83,7 @@ function updateTotal() {
 }
 
 function currentMarkdown(): string {
-	for (const [key, input] of [["title", title], ["subject", subject]] as const) {
+	for (const [key, input] of [["title", title], ["subtitle", subtitle], ["subject", subject]] as const) {
 		if (input.value.trim()) {
 			meta[key] = input.value.trim();
 		} else {
@@ -166,12 +169,24 @@ function load(markdown: string) {
 	const worksheet = parseWorksheet(markdown);
 	meta = worksheet.meta;
 	title.value = String(meta.title ?? "");
+	subtitle.value = String(meta.subtitle ?? "");
 	subject.value = String(meta.subject ?? "");
 	showDetails(meta, folderOf(currentFile));
+	showPrintDetails();
 	loading = true;
 	editor.commands.setContent(worksheet.content);
 	loading = false;
 	updateTotal();
+}
+
+function showPrintDetails() {
+	const header = element("sheet-header");
+	if (typeof meta.color === "string") {
+		header.dataset.color = meta.color;
+	} else {
+		delete header.dataset.color;
+	}
+	showFooter(typeof meta.footer === "string" ? meta.footer : "");
 }
 
 async function open(file: string) {
@@ -284,7 +299,7 @@ async function newWorksheet(folder: string) {
 		return;
 	}
 	await queue(() => repository!.write(file, serializeWorksheet({
-		meta: { title: name.trim() },
+		meta: { title: name.trim(), ...localStorage.getItem(headerColorKey) ? { color: localStorage.getItem(headerColorKey) } : {} },
 		content: { type: "doc", content: [{ type: "paragraph" }] },
 	})));
 	await open(file);
@@ -536,6 +551,10 @@ onDetailChange(key => {
 		void moveTo(detailFolder());
 	} else {
 		applyDetail(meta, key);
+		if (key === "color") {
+			localStorage.setItem(headerColorKey, String(meta.color ?? ""));
+		}
+		showPrintDetails();
 		changed();
 	}
 });
@@ -550,6 +569,7 @@ toggleDetails(localStorage.getItem("heftrand.details") !== "closed");
 detailsButton.addEventListener("click", () => toggleDetails(detailsButton.getAttribute("aria-pressed") !== "true"));
 title.addEventListener("input", () => changed());
 subject.addEventListener("input", () => changed());
+subtitle.addEventListener("input", () => changed());
 for (const radio of document.querySelectorAll<HTMLInputElement>("input[name=mode]")) {
 	radio.addEventListener("change", () => document.body.dataset.mode = radio.value);
 }
