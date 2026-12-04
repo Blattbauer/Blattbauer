@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrSizes, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrSizes, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -32,7 +32,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|columns)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, label: { default: "" }, ...styleAttributes() };
@@ -101,7 +101,7 @@ export const Task = Node.create({
 export const Box = Node.create({
 	name: "box",
 	group: "block",
-	content: "(paragraph|heading)+",
+	content: `(${boxBlocks.join("|")})+`,
 	defining: true,
 	addAttributes() {
 		return styleAttributes();
@@ -1454,7 +1454,7 @@ export const extensions = [
 	ColumnsCleanup,
 	Lines,
 	PageBreak,
-	StripedTable.configure({ resizable: true, View: PercentTableView }),
+	StripedTable.configure({ resizable: true, View: PercentTableView, allowTableNodeSelection: true }),
 	TableRow,
 	TableHeader.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
 	TableCell.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),

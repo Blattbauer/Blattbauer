@@ -3,6 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
 import { alignBlock, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, type Block } from "./blocks";
+import { canPutBesidePrevious, putBesidePrevious } from "./drag";
 import { extensions } from "./extensions";
 
 let editor: Editor;
@@ -76,7 +77,7 @@ describe("block tools", () => {
 		load(":::score{background=none}\n:total\n:::\n");
 		editor.commands.setTextSelection(2);
 		const score = blockAtCursor(editor)!;
-		expect([isStyleable(score), isAlignable(score), alignOf(score)]).toEqual([false, true, "left"]);
+		expect([isStyleable(editor, score), isAlignable(score), alignOf(score)]).toEqual([false, true, "left"]);
 
 		alignBlock(editor, score, "center");
 		expect(markdown()).toBe(":::score{background=none align=center}\n:total\n:::\n");
@@ -104,8 +105,8 @@ describe("block tools", () => {
 		const block = blockAt(editor, right.firstChild!)!;
 
 		expect(block.node.type.name).toBe("paragraph");
-		expect(isStyleable(block)).toBe(true);
-		expect(isStyleable(selectFirst())).toBe(false);
+		expect(isStyleable(editor, block)).toBe(true);
+		expect(isStyleable(editor, selectFirst())).toBe(false);
 	});
 
 	it("turns the points of a task on and off and keeps its style and the selection", () => {
@@ -183,5 +184,70 @@ describe("block tools", () => {
 		deleteBlock(editor, right);
 
 		expect(markdown()).toBe(":::task\nLeft\n:::\n");
+	});
+
+	it("finds and selects blocks inside a task but offers no style for them", () => {
+		load(":::task\nLook.\n\n![A](/images/a.png)\n:::\n");
+		const look = blockAt(editor, editor.view.dom.querySelector(".task-body > p")!.firstChild!)!;
+
+		editor.commands.setNodeSelection(look.pos);
+
+		expect(selectedBlock(editor)?.node.textContent).toBe("Look.");
+		expect(isStyleable(editor, selectedBlock(editor)!)).toBe(false);
+		expect(isStyleable(editor, selectFirst())).toBe(true);
+	});
+
+	it("gives a table a style by wrapping it in a styled block, without offering to align it", () => {
+		load("| x |\n| --- |\n| 1 |\n");
+		const table = selectFirst();
+
+		setBlockStyle(editor, table, { border: "dashed", background: null, pattern: null, icon: null, align: null });
+
+		expect(isStyleable(editor, table)).toBe(true);
+		expect(isAlignable(table)).toBe(false);
+		expect(markdown()).toBe(":::block{border=dashed}\n| x |\n| --- |\n| 1 |\n:::\n");
+	});
+
+	it("puts the selected block beside the previous one and keeps it selected", () => {
+		load("First.\n\nSecond.\n");
+		editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
+
+		putBesidePrevious(editor, selectedBlock(editor)!);
+
+		expect(markdown()).toBe(":::columns\nFirst.\n\nSecond.\n:::\n");
+		expect(selectedBlock(editor)?.node.textContent).toBe("Second.");
+	});
+
+	it("puts a block of a task beside the previous block of the task", () => {
+		load(":::task\nLook.\n\n![A](/images/a.png)\n\n![B](/images/b.png)\n:::\n");
+		const task = editor.state.doc.child(0);
+		editor.commands.setNodeSelection(1 + task.child(0).nodeSize + task.child(1).nodeSize);
+
+		putBesidePrevious(editor, selectedBlock(editor)!);
+
+		expect(markdown()).toBe("::::task\nLook.\n\n:::columns\n![A](/images/a.png)\n\n![B](/images/b.png)\n:::\n::::\n");
+	});
+
+	it("adds the selected block as a new column to the columns before it, up to four columns", () => {
+		load(":::columns\nA\n\nB\n\nC\n:::\n\nD\n\nE\n");
+		const next = () => editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
+
+		next();
+		putBesidePrevious(editor, selectedBlock(editor)!);
+		next();
+
+		expect(markdown()).toBe(":::columns\nA\n\nB\n\nC\n\nD\n:::\n\nE\n");
+		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
+	});
+
+	it("puts no block beside the previous one at the start, inside columns or next to a page break", () => {
+		load(":::columns\nA\n\nB\n:::\n\n::pagebreak\n\nC\n");
+
+		expect(canPutBesidePrevious(editor, selectFirst())).toBe(false);
+		editor.commands.setNodeSelection(1 + editor.state.doc.child(0).child(0).nodeSize);
+		expect(selectedBlock(editor)?.node.textContent).toBe("B");
+		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
+		editor.commands.setNodeSelection(editor.state.doc.content.size - editor.state.doc.lastChild!.nodeSize);
+		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
 	});
 });

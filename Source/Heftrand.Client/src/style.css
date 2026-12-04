@@ -1907,7 +1907,7 @@ button.primary:hover {
 	--block-background: #fbeaf0;
 }
 
-.ProseMirror-selectednode:is(.box, .task, .columns > *, .ProseMirror > *) {
+.ProseMirror-selectednode:is(.box, .task, .columns > *, .task-body > *, .ProseMirror > *) {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;
 	border-radius: 4px;

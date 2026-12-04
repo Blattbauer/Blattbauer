@@ -256,6 +256,73 @@ Striped.
 		expect(parseWorksheet(source).content.content![1].type).toBe("raw");
 	});
 
+	it("reads and writes columns inside a task", () => {
+		const source = `::::task{points=2}
+Scan the code and compare the tables.
+
+:::columns{widths=30,70}
+::qr{url="https://example.org/video"}
+
+Watch the video first.
+:::
+
+:::columns
+| x | y |
+| --- | --- |
+| 1 | 2 |
+
+- [x] Right
+- [ ] Wrong
+
+* Hint one
+* Hint two
+:::
+::::
+`;
+
+		expect(roundTrip(source)).toBe(source);
+		const [, qr, tables] = parseWorksheet(source).content.content![0].content!;
+		expect(qr).toMatchObject({ type: "columns", attrs: { widths: [30, 70] } });
+		expect(qr.content!.map(block => block.type)).toEqual(["qr", "paragraph"]);
+		expect(tables.content!.map(block => block.type)).toEqual(["table", "choice", "bulletList"]);
+	});
+
+	it("keeps blocks that a task cannot hold as they are in columns inside a task", () => {
+		const source = "::::::task\n:::::columns\n## Heading\n\n:::task\nNested.\n:::\n\n::::block{border=line}\nBox.\n::::\n\n::::columns\nA\n\nB\n::::\n:::::\n::::::\n";
+
+		const [columns] = parseWorksheet(source).content.content![0].content!;
+
+		expect(columns.type).toBe("columns");
+		expect(columns.content!.map(block => block.type)).toEqual(["raw", "raw", "raw", "raw"]);
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("reads and writes tables, images and writing lines inside a styled box", () => {
+		const source = `::::block{border=line background=yellow}
+## Vocabulary
+
+:::table{striped}
+| Word | Meaning |
+| --- | --- |
+| lever | Hebel |
+:::
+
+![Lever](/images/lever.png){width=50 align=center}
+
+::lines{rows=2}
+
+::mm{rows=4}
+
+::space{rows=3}
+::::
+`;
+
+		expect(roundTrip(source)).toBe(source);
+		const [box] = parseWorksheet(source).content.content!;
+		expect(box.type).toBe("box");
+		expect(box.content!.map(block => block.type)).toEqual(["heading", "table", "image", "lines", "lines", "lines"]);
+	});
+
 	it("reads and writes underline, highlight, color and size", () => {
 		const source = "A :u[line], :mark[marker], :color[red **bold**]{c=red}, :large[big] and :color[:small[tiny]]{c=blue} with [[gap]].\n";
 

@@ -29,6 +29,14 @@ describe("editor schema", () => {
 			"| Fraction | Decimal |\n| --- | --- |\n| $\\frac{1}{2}$ | **0.5** |\n\n:::task{points=2}\nComplete the table.\n\n| x | 2x |\n| --- | --- |\n| 3 | [[6]] |\n:::\n",
 		],
 		[
+			"columns inside tasks",
+			"::::task\nCompare.\n\n:::columns\n![A](/images/a.png)\n\n| x | y |\n| --- | --- |\n| 1 | 2 |\n:::\n::::\n",
+		],
+		[
+			"tables, images and writing lines in styled blocks",
+			":::block{border=line}\n| x | y |\n| --- | --- |\n| 1 | 2 |\n\n![A](/images/a.png)\n\n::lines{rows=2}\n:::\n",
+		],
+		[
 			"page breaks",
 			"Page one.\n\n::pagebreak\n\nPage two.\n",
 		],
@@ -46,6 +54,7 @@ describe("editor schema", () => {
 		],
 	])("keeps %s unchanged when they pass through the editor", (_, source) => {
 		expect(throughEditor(source)).toBe(source);
+		expect(() => editor!.state.doc.check()).not.toThrow();
 	});
 
 	it("shows block and text styles as data attributes that the style sheet colors", () => {

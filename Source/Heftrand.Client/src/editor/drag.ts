@@ -9,21 +9,27 @@ export interface DragItem {
 	label: string;
 }
 
-interface Unit {
+interface Place {
 	pos: number;
 	node: PmNode;
+}
+
+interface Unit extends Place {
 	rect: DOMRect;
 }
 
-interface Drop {
+interface Drop<T extends Place = Unit> {
 	side: "before" | "after" | "left" | "right";
-	row: Unit;
+	row: T;
 	/** The block that a left or right drop goes beside: the row itself, or a block inside it if the row is columns. */
-	target: Unit;
+	target: T;
 }
 
 const maxColumns = 4;
 const dragThreshold = 5;
+
+/** A page break in columns would break no page, and columns do not nest. */
+const fitsInColumns = (node: PmNode) => node.type.name !== "columns" && node.type.name !== "pageBreak";
 
 function unitsOf(editor: Editor, parent: PmNode, start: number): Unit[] {
 	const units: Unit[] = [];
@@ -36,9 +42,38 @@ function unitsOf(editor: Editor, parent: PmNode, start: number): Unit[] {
 	return units;
 }
 
+const edgeOf = (left: number, right: number) => Math.min(100, (right - left) / 4);
+
+/**
+ * A drop on the outer quarter of the block, or of the block in the columns nearest to the pointer, puts the item beside it.
+ * Only the part of the block between the given bounds counts, so the edges of a task stay for the task itself.
+ */
+function besideDrop(editor: Editor, x: number, y: number, row: Unit, item: DragItem, bounds = { left: -Infinity, right: Infinity }): Drop | undefined {
+	const isColumns = row.node.type.name === "columns";
+	const target = isColumns
+		? unitsOf(editor, row.node, row.pos + 1).reduce((best, unit) => Math.abs(x - (unit.rect.left + unit.rect.right) / 2) < Math.abs(x - (best.rect.left + best.rect.right) / 2) ? unit : best)
+		: row;
+	const fromSameColumns = isColumns && item.pos !== undefined && item.pos > row.pos && item.pos < row.pos + row.node.nodeSize;
+	const canGoBeside = target.pos !== item.pos && fitsInColumns(item.node) && fitsInColumns(target.node) &&
+		(!isColumns || fromSameColumns || row.node.childCount < maxColumns);
+	if (canGoBeside && y >= row.rect.top) {
+		const left = Math.max(target.rect.left, bounds.left);
+		const right = Math.min(target.rect.right, bounds.right);
+		const edge = edgeOf(left, right);
+		if (x < left + edge) {
+			return { side: "left", row, target };
+		}
+		if (x > right - edge) {
+			return { side: "right", row, target };
+		}
+	}
+	return undefined;
+}
+
 /**
  * Finds where a block dropped at the pointer would go. The outer quarter of a block puts it beside
  * that block in columns, anywhere else puts it above or below the row, so blocks always line up.
+ * Between the edges of a task, a block that a task can hold goes beside the block of the task under the pointer.
  */
 function findDrop(editor: Editor, x: number, y: number, item: DragItem): Drop | undefined {
 	const rows = unitsOf(editor, editor.state.doc, 0);
@@ -46,29 +81,22 @@ function findDrop(editor: Editor, x: number, y: number, item: DragItem): Drop | 
 	if (!row) {
 		return undefined;
 	}
-	const isColumns = row.node.type.name === "columns";
-	const target = isColumns
-		? unitsOf(editor, row.node, row.pos + 1).reduce((best, unit) => Math.abs(x - (unit.rect.left + unit.rect.right) / 2) < Math.abs(x - (best.rect.left + best.rect.right) / 2) ? unit : best)
-		: row;
-	const fromSameColumns = isColumns && item.pos !== undefined && item.pos > row.pos && item.pos < row.pos + row.node.nodeSize;
-	const canGoBeside = target.pos !== item.pos && item.node.type.name !== "columns" &&
-		(!isColumns || fromSameColumns || row.node.childCount < maxColumns);
-	if (canGoBeside && y >= row.rect.top) {
-		const edge = Math.min(100, target.rect.width / 4);
-		if (x < target.rect.left + edge) {
-			return { side: "left", row, target };
-		}
-		if (x > target.rect.right - edge) {
-			return { side: "right", row, target };
-		}
+	const edge = edgeOf(row.rect.left, row.rect.right);
+	const inside = { left: row.rect.left + edge, right: row.rect.right - edge };
+	const inner = row.node.type.name === "task" && row.node.type.contentMatch.matchType(item.node.type) && x >= inside.left && x <= inside.right
+		? unitsOf(editor, row.node, row.pos + 1).find(unit => y >= unit.rect.top && y < unit.rect.bottom)
+		: undefined;
+	const beside = inner ? besideDrop(editor, x, y, inner, item, inside) : besideDrop(editor, x, y, row, item);
+	if (beside) {
+		return beside;
 	}
 	if (row.pos === item.pos) {
 		return undefined;
 	}
-	return { side: y < (row.rect.top + row.rect.bottom) / 2 ? "before" : "after", row, target };
+	return { side: y < (row.rect.top + row.rect.bottom) / 2 ? "before" : "after", row, target: row };
 }
 
-function moveBlock(editor: Editor, drop: Drop, item: DragItem) {
+function moveBlock(editor: Editor, drop: Drop<Place>, item: DragItem) {
 	const { state } = editor;
 	const tr = state.tr;
 	if (item.pos !== undefined) {
@@ -92,6 +120,32 @@ function moveBlock(editor: Editor, drop: Drop, item: DragItem) {
 	tr.setSelection(item.pos === undefined ? TextSelection.near(tr.doc.resolve(at + 1)) : NodeSelection.create(tr.doc, at));
 	editor.view.dispatch(tr.scrollIntoView());
 	editor.view.focus();
+}
+
+/** Puts a block of the worksheet or of a task to the right of the block before it, as a new column if that block is columns already. */
+function besidePrevious(editor: Editor, { pos, node }: Place): Drop<Place> | undefined {
+	const $pos = editor.state.doc.resolve(pos);
+	const previous = $pos.nodeBefore;
+	if (!previous || !["doc", "task"].includes($pos.parent.type.name) || !fitsInColumns(node) || previous.type.name === "pageBreak") {
+		return undefined;
+	}
+	const row = { pos: pos - previous.nodeSize, node: previous };
+	if (previous.type.name !== "columns") {
+		return { side: "right", row, target: row };
+	}
+	if (previous.childCount >= maxColumns) {
+		return undefined;
+	}
+	return { side: "right", row, target: { pos: pos - 1 - previous.lastChild!.nodeSize, node: previous.lastChild! } };
+}
+
+export const canPutBesidePrevious = (editor: Editor, block: Place) => !!besidePrevious(editor, block);
+
+export function putBesidePrevious(editor: Editor, block: Place) {
+	const drop = besidePrevious(editor, block);
+	if (drop) {
+		moveBlock(editor, drop, { ...block, label: "" });
+	}
 }
 
 function showIndicator(indicator: HTMLElement, sheet: HTMLElement, drop: Drop | undefined) {

@@ -139,6 +139,7 @@ const german: Record<string, string> = {
 	"Select this block": "Diesen Block auswählen",
 	"Border and background": "Rahmen und Hintergrund",
 	"Points": "Punkte",
+	"Put beside the previous block": "Neben den vorherigen Block stellen",
 	"Text after the points": "Text nach den Punkten",
 	"Duplicate": "Duplizieren",
 	"Delete": "Löschen",

@@ -1,7 +1,7 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
-import { type BlockStyle, styleKeys } from "../format/markdown";
+import { type BlockStyle, boxBlocks, styleKeys } from "../format/markdown";
 import { enableDrag } from "./drag";
 
 export type { BlockStyle };
@@ -13,9 +13,9 @@ export interface Block {
 }
 
 const styledTypes = ["task", "box"];
-const wrappableTypes = ["paragraph", "heading"];
+const textTypes = ["paragraph", "heading"];
 
-/** Finds the block that contains a DOM node: a top-level block, or a block inside columns. */
+/** Finds the block that contains a DOM node: a top-level block, or a block inside columns or a task. */
 export function blockAt(editor: Editor, target: Node): Block | undefined {
 	let found: Block | undefined;
 	const visit = (parent: PmNode, start: number) => parent.forEach((node, offset) => {
@@ -24,7 +24,7 @@ export function blockAt(editor: Editor, target: Node): Block | undefined {
 		if (found || !(dom instanceof HTMLElement) || !dom.contains(target)) {
 			return;
 		}
-		if (node.type.name === "columns") {
+		if (node.type.name === "columns" || node.type.name === "task") {
 			visit(node, pos + 1);
 		}
 		found ??= { pos, node, dom };
@@ -40,7 +40,7 @@ export function selectedBlock(editor: Editor): Block | undefined {
 	}
 	const { depth, parent } = selection.$from;
 	const dom = editor.view.nodeDOM(selection.from);
-	if ((depth === 0 || parent.type.name === "columns") && dom instanceof HTMLElement) {
+	if ((depth === 0 || parent.type.name === "columns" || parent.type.name === "task") && dom instanceof HTMLElement) {
 		return { pos: selection.from, node: selection.node, dom };
 	}
 	return undefined;
@@ -51,8 +51,11 @@ export function labelOf(node: PmNode): string {
 	return text.length > 40 ? `${text.slice(0, 40)}…` : text || node.type.name;
 }
 
-export function isStyleable(block: Block): boolean {
-	return [...styledTypes, ...wrappableTypes].includes(block.node.type.name);
+/** A task holds no styled boxes, so the blocks inside it take no style of their own. */
+export function isStyleable(editor: Editor, block: Block): boolean {
+	const $pos = editor.state.doc.resolve(block.pos);
+	const inTask = [...Array($pos.depth + 1).keys()].some(depth => $pos.node(depth).type.name === "task");
+	return [...styledTypes, ...boxBlocks].includes(block.node.type.name) && !inTask;
 }
 
 export function styleOf(block: Block): BlockStyle {
@@ -61,7 +64,7 @@ export function styleOf(block: Block): BlockStyle {
 }
 
 /**
- * Headings and paragraphs get a style by being wrapped in a styled box, which is removed again once it has no style left.
+ * Text, tables, images and writing lines get a style by being wrapped in a styled box, which is removed again once it has no style left.
  * A selected block stays selected, and a text cursor stays on its text, which moves by the box's opening.
  */
 export function setBlockStyle(editor: Editor, block: Block, style: BlockStyle) {
@@ -75,7 +78,7 @@ export function setBlockStyle(editor: Editor, block: Block, style: BlockStyle) {
 		shift = -1;
 	} else if (styledTypes.includes(node.type.name)) {
 		tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...style });
-	} else if (wrappableTypes.includes(node.type.name) && !plain) {
+	} else if (boxBlocks.includes(node.type.name) && !plain) {
 		tr.replaceWith(pos, pos + node.nodeSize, state.schema.nodes.box.create(style, node));
 		shift = 1;
 	} else {
@@ -103,7 +106,8 @@ export function blockAtCursor(editor: Editor): Block | undefined {
 /** Point summaries are aligned like text, but take no border or pattern, so their alignment is an attribute of their own. */
 const alignedTypes = ["score"];
 
-export const isAlignable = (block: Block) => isStyleable(block) || alignedTypes.includes(block.node.type.name);
+/** Only text, styled blocks and point summaries take an alignment, as images have their own. */
+export const isAlignable = (block: Block) => [...styledTypes, ...textTypes, ...alignedTypes].includes(block.node.type.name);
 
 export const alignOf = (block: Block): string => (alignedTypes.includes(block.node.type.name) ? block.node.attrs.align : styleOf(block).align) ?? "left";
 
@@ -156,19 +160,21 @@ export const ColumnsCleanup = Extension.create({
 				if (!transactions.some(transaction => transaction.docChanged)) {
 					return null;
 				}
-				const single: { pos: number; node: PmNode }[] = [];
+				const single: number[] = [];
 				const tr = state.tr;
-				state.doc.forEach((node, pos) => {
+				state.doc.descendants((node, pos) => {
 					if (node.type.name === "columns" && node.childCount < 2) {
-						single.push({ pos, node });
+						single.push(pos);
 					} else if (node.type.name === "columns" && node.attrs.widths && node.attrs.widths.length !== node.childCount) {
 						tr.setNodeAttribute(pos, "widths", null);
 					}
+					return node.type.name === "columns" || node.type.name === "task";
 				});
 				if (single.length === 0) {
 					return tr.docChanged ? tr : null;
 				}
-				for (const { pos, node } of single.reverse()) {
+				for (const pos of single.reverse()) {
+					const node = tr.doc.nodeAt(pos)!;
 					tr.replaceWith(pos, pos + node.nodeSize, node.content);
 				}
 				return tr;

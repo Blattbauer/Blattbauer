@@ -13,6 +13,7 @@ afterEach(() => editor.destroy());
 
 const rowHeight = 100;
 const width = 400;
+const taskIndent = 40;
 
 function load(source: string) {
 	editor = new Editor({ element: document.createElement("div"), extensions, content: parseWorksheet(source).content });
@@ -20,17 +21,21 @@ function load(source: string) {
 
 const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
 
-/** Lays the blocks out like the browser would: rows of 100px below each other, and blocks in columns sharing the width equally. */
+/** Lays the blocks out like the browser would: rows of 100px below each other, blocks in columns sharing the width equally, and the blocks of a task below each other right of its number. */
 function layOut() {
+	const place = (pos: number, left: number, right: number, top: number, height: number) => {
+		(editor.view.nodeDOM(pos) as HTMLElement).getBoundingClientRect = () => new DOMRect(left, top, right - left, height);
+	};
 	editor.state.doc.forEach((row, rowPos, index) => {
 		const top = index * rowHeight;
-		const place = (pos: number, left: number, right: number) => {
-			(editor.view.nodeDOM(pos) as HTMLElement).getBoundingClientRect = () => new DOMRect(left, top, right - left, rowHeight - 10);
-		};
-		place(rowPos, 0, width);
+		place(rowPos, 0, width, top, rowHeight - 10);
 		if (row.type.name === "columns") {
 			const share = width / row.childCount;
-			row.forEach((_, offset, column) => place(rowPos + 1 + offset, column * share, (column + 1) * share));
+			row.forEach((_, offset, column) => place(rowPos + 1 + offset, column * share, (column + 1) * share, top, rowHeight - 10));
+		}
+		if (row.type.name === "task") {
+			const share = (rowHeight - 10) / row.childCount;
+			row.forEach((_, offset, block) => place(rowPos + 1 + offset, taskIndent, width, top + block * share, share));
 		}
 	});
 }
@@ -130,5 +135,37 @@ describe("dragging blocks", () => {
 		drag(blockAt(0), 200, 40);
 
 		expect(markdown()).toBe("First.\n\nSecond.\n");
+	});
+
+	it("puts a block beside a block of a task when dropped on its edge inside the task", () => {
+		load(":::task\n![A](/images/a.png)\n:::\n\n![B](/images/b.png)\n");
+
+		drag(blockAt(1), 280, 40);
+
+		expect(markdown()).toBe("::::task\n:::columns\n![A](/images/a.png)\n\n![B](/images/b.png)\n:::\n::::\n");
+	});
+
+	it("keeps the outer edges of a task for putting a block beside the whole task", () => {
+		load(":::task\n![A](/images/a.png)\n:::\n\n![B](/images/b.png)\n");
+
+		drag(blockAt(1), width - 10, 40);
+
+		expect(markdown()).toBe("::::columns\n:::task\n![A](/images/a.png)\n:::\n\n![B](/images/b.png)\n::::\n");
+	});
+
+	it("puts a block that a task cannot hold above the task instead of into it", () => {
+		load(":::task\nDo it.\n:::\n\n## Title\n");
+
+		drag(blockAt(1), 280, 40);
+
+		expect(markdown()).toBe("## Title\n\n:::task\nDo it.\n:::\n");
+	});
+
+	it("dissolves columns inside a task when a block is dragged out of them", () => {
+		load("::::task\n:::columns\nA\n\nB\n:::\n::::\n\nC\n");
+
+		drag(blockAt(0, 0, 0), 200, rowHeight + 70);
+
+		expect(markdown()).toBe(":::task\nB\n:::\n\nC\n\nA\n");
 	});
 });

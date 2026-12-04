@@ -34,8 +34,8 @@ interface Mark {
 	attrs?: Record<string, unknown>;
 }
 
-/** Where a block stands, because tasks and columns allow fewer blocks than the top level. */
-type Context = "top" | "task" | "column";
+/** Where a block stands, because tasks and columns allow fewer blocks than the top level, and columns in a task only what the task allows. */
+type Context = "top" | "task" | "column" | "taskColumn";
 
 const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkMath).use(remarkDirective);
 
@@ -103,16 +103,17 @@ export function serializeWorksheet(worksheet: Worksheet): string {
 }
 
 function parseBlock(node: MdNode, source: string, context: Context): JSONContent {
+	const inTask = context === "task" || context === "taskColumn";
 	switch (node.type) {
 		case "heading":
-			if (context !== "task") {
+			if (!inTask) {
 				return { type: "heading", attrs: { level: 2 }, content: parseInline(node.children ?? [], source, []) };
 			}
 			break;
 		case "paragraph":
 			return imageOf(node) ?? withContent({ type: "paragraph" }, parseInline(node.children ?? [], source, []));
 		case "containerDirective":
-			if (node.name === "task" && context !== "task") {
+			if (node.name === "task" && !inTask) {
 				const content = (node.children ?? []).map(child => parseBlock(child, source, "task"));
 				return {
 					type: "task",
@@ -120,9 +121,9 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					content: content.length > 0 ? content : [{ type: "paragraph" }],
 				};
 			}
-			if (node.name === "block" && context !== "task") {
+			if (node.name === "block" && !inTask) {
 				const content = (node.children ?? []).map(child => parseBlock(child, source, context));
-				if (content.length > 0 && content.every(child => child.type === "paragraph" || child.type === "heading")) {
+				if (content.length > 0 && content.every(child => boxBlocks.includes(child.type!))) {
 					return { type: "box", attrs: styleOf(node), content };
 				}
 			}
@@ -135,7 +136,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 						: [{ type: "paragraph" }],
 				};
 			}
-			if (node.name === "score" && context !== "task" && isScore(node)) {
+			if (node.name === "score" && !inTask && isScore(node)) {
 				return {
 					type: "score",
 					attrs: {
@@ -167,9 +168,9 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					attrs: { striped: "striped" in node.attributes!, borderless: "borderless" in node.attributes!, valign: node.attributes?.valign ?? null },
 				};
 			}
-			if (node.name === "columns" && context === "top" && (node.children ?? []).length > 0) {
+			if (node.name === "columns" && (context === "top" || context === "task") && (node.children ?? []).length > 0) {
 				const widths = widthsOf(node.attributes?.widths, node.children!.length);
-				return { type: "columns", ...widths ? { attrs: { widths } } : {}, content: node.children!.map(child => parseBlock(child, source, "column")) };
+				return { type: "columns", ...widths ? { attrs: { widths } } : {}, content: node.children!.map(child => parseBlock(child, source, inTask ? "taskColumn" : "column")) };
 			}
 			break;
 		case "leafDirective": {
@@ -190,7 +191,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 		case "table":
 			return tableOf(node, source, true);
 		case "list":
-			if (context === "task" && isChoiceList(node)) {
+			if (inTask && isChoiceList(node)) {
 				return {
 					type: "choice",
 					content: (node.children ?? []).map(item => withContent(
@@ -198,7 +199,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 						parseInline(item.children?.[0]?.children ?? [], source, []))),
 				};
 			}
-			if (context === "task" && isSubtaskList(node)) {
+			if (inTask && isSubtaskList(node)) {
 				return {
 					type: "subtasks",
 					content: (node.children ?? []).map(item => withContent({ type: "subtask" }, parseInline(item.children?.[0]?.children ?? [], source, []))),
@@ -330,6 +331,9 @@ function serializeTimelineEntry(entry: JSONContent): string {
 export const styleKeys = ["border", "background", "pattern", "icon", "align"] as const;
 
 export type BlockStyle = Record<typeof styleKeys[number], string | null>;
+
+/** The blocks a styled box can hold. */
+export const boxBlocks = ["paragraph", "heading", "table", "image", "lines"];
 
 function styleOf(node: MdNode): BlockStyle {
 	return Object.fromEntries(styleKeys.map(key => [key, node.attributes?.[key] || null])) as BlockStyle;

@@ -5,7 +5,7 @@ import type { ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
-import { enableDrag } from "./editor/drag";
+import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { imagePath, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { showTableTools } from "./editor/table";
@@ -619,8 +619,9 @@ function showBlockStyle() {
 }
 showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"), element("block-tools"), block => {
 	selected = block;
-	element("block-style").hidden = !block || !isStyleable(block);
+	element("block-style").hidden = !block || !isStyleable(editor, block);
 	element("style-icons").hidden = block?.node.type.name === "task";
+	element("block-beside").hidden = !block || !canPutBesidePrevious(editor, block);
 	element("block-points").hidden = block?.node.type.name !== "task";
 	element("block-points").setAttribute("aria-pressed", String(!!block && hasPoints(block)));
 	showBlockStyle();
@@ -633,10 +634,11 @@ for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
 		}
 	});
 }
-for (const id of ["block-style", "block-points", "block-duplicate", "block-delete"]) {
+for (const id of ["block-style", "block-points", "block-beside", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }
 element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
+element("block-beside").addEventListener("click", () => selected && putBesidePrevious(editor, selected));
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));

@@ -545,6 +545,25 @@ describe("blocks menu", () => {
 		expect(element("block-points").hidden).toBe(true);
 	});
 
+	it("puts a selected block of a task beside the previous one from the block tools", () => {
+		editor.commands.setContent([{ type: "task", content: [
+			{ type: "paragraph", content: [{ type: "text", text: "Look." }] },
+			{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } },
+			{ type: "image", attrs: { src: "/images/b.png", alt: "", width: 50 } },
+		] }]);
+		editor.commands.setNodeSelection(0);
+		expect(element("block-beside").hidden).toBe(true);
+
+		editor.commands.setNodeSelection(9);
+		expect(element("block-style").hidden).toBe(true);
+		expect(element("block-beside").hidden).toBe(false);
+		click("#block-beside");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
+			"::::task\nLook.\n\n:::columns\n![](/images/a.png){width=50}\n\n![](/images/b.png){width=50}\n:::\n::::\n");
+		expect(element("block-beside").hidden).toBe(true);
+	});
+
 	it("adds subtasks into the task the cursor is in and outside of tasks as a new task", () => {
 		editor.commands.setContent([
 			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Order the numbers." }] }] },

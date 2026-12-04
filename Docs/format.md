@@ -60,7 +60,7 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 |---|---|---|
 | Heading | `## Text` | Structures the worksheet into sections. |
 | Information text | A paragraph | Text for the students that is not a task. |
-| Task | `:::task{points=2 label=P}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0, which shows no points. A task with points shows a blank for the score, then `/ 2` and the `label`, for example `___ / 2 P`. A `label` with spaces is quoted, `label="von 2 P"`. Contains paragraphs, multiple choice lists, subtasks, bullet lists, timelines, sticky notes, writing space, tables, QR codes and images. |
+| Task | `:::task{points=2 label=P}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0, which shows no points. A task with points shows a blank for the score, then `/ 2` and the `label`, for example `___ / 2 P`. A `label` with spaces is quoted, `label="von 2 P"`. Contains paragraphs, multiple choice lists, subtasks, bullet lists, timelines, sticky notes, writing space, tables, QR codes, images and columns of these. |
 | Multiple choice | `- [x] Right` / `- [ ] Wrong` | A task list inside a task. `[x]` marks a correct answer. |
 | Subtasks | `1. First` / `2. Second` | A numbered list inside a task, lettered a), b), c) on the worksheet. Each subtask is one line of text, formulas and gaps. Other numbered lists, for example ones that start at another number or have more than one paragraph in an item, are kept as they are. |
 | Bullet list | `- First` / `- Second` | A plain list, inside a task or on its own. Each item is one line of text, formulas and gaps. A list right after another list of dashes, such as a multiple choice, is written with `*`, so the two stay apart. Lists with nested lists or more than one paragraph in an item are kept as they are. |
@@ -74,8 +74,8 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 | Table | `\| a \| b \|` / `\| --- \| --- \|` / `\| 1 \| 2 \|` | A GFM table. The first row is the header and is highlighted; inside `:::table{header=none}` ... `:::` it looks like the other rows. Cells hold text, formulas and gaps; a `\|` in a cell is written as `\\|`. Tables with column alignment are kept as they are. |
 | QR code | `::qr{url="https://example.org" size=small}` | A QR code that opens the link, for example to a video. `size` is `small` (2 cm), `medium` (3 cm, default) or `large` (4.5 cm). `"` and `&` in the link are written as `&quot;` and `&amp;`. |
 | Image | `![Description](/images/lever-1a2b3c4d.png){height=4 align=center}` | An image alone in its paragraph. Heftrand stores added images in the `images` folder at the root of the repository and links them from the root, so the link stays right when a worksheet moves to another folder. `height` is 1 to 25 cm in steps of 0.5, and the width follows the picture. Without a height, `width` is 10 to 100 percent of the line and defaults to 100. `align` is `center` or `right`, left otherwise. Other images are kept as they are. |
-| Styled text | `:::block{border=line background=yellow}` ... `:::` | Headings and paragraphs with a border or background, for example an info box. |
-| Columns | `::::columns` ... `::::` | Places the blocks inside side by side, one column each. Columns cannot be nested. |
+| Styled text | `:::block{border=line background=yellow}` ... `:::` | Headings, paragraphs, tables, images and writing space with a border or background, for example an info box. |
+| Columns | `::::columns` ... `::::` | Places the blocks inside side by side, one column each. Columns cannot be nested. Inside a task, `:::columns` holds only blocks a task can hold. |
 
 A container uses one colon more than the containers inside it, so a task inside columns is `:::task` and the columns around it are `::::columns`.
 
