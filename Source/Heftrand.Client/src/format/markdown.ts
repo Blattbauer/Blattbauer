@@ -19,6 +19,9 @@ interface MdNode {
 	depth?: number;
 	checked?: boolean | null;
 	align?: (string | null)[] | null;
+	url?: string;
+	alt?: string | null;
+	title?: string | null;
 	attributes?: Record<string, string | null | undefined> | null;
 	children?: MdNode[];
 	position?: { start: { offset?: number }; end: { offset?: number } };
@@ -36,6 +39,9 @@ const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).us
 
 /** More rows than fit on a page are no writing space a worksheet needs, so such a block is kept as it is. */
 export const maxRows = 40;
+
+/** Narrower images are too small to see on paper. */
+export const minImageWidth = 10;
 
 const markOrder =["bold", "italic", "underline", "highlight", "textColor", "textSize"];
 const emphasisOrder = ["bold", "italic"];
@@ -90,7 +96,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			}
 			break;
 		case "paragraph":
-			return withContent({ type: "paragraph" }, parseInline(node.children ?? [], source, []));
+			return imageOf(node) ?? withContent({ type: "paragraph" }, parseInline(node.children ?? [], source, []));
 		case "containerDirective":
 			if (node.name === "task" && context !== "task") {
 				const content = (node.children ?? []).map(child => parseBlock(child, source, "task"));
@@ -149,6 +155,20 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			break;
 	}
 	return { type: "raw", attrs: { source: sourceOf(node, source) } };
+}
+
+/**
+ * An image of the repository alone in its paragraph is an image block, with an optional width in percent of the line.
+ * Paths start at the repository root, so they stay right when the worksheet moves to another folder.
+ */
+function imageOf(paragraph: MdNode): JSONContent | undefined {
+	const [image, width, ...rest] = paragraph.children ?? [];
+	const percent = width?.type === "text" ? /^\{width=(\d+)\}$/.exec(width.value ?? "")?.[1] : width ? undefined : "100";
+	if (image?.type !== "image" || image.title || !/^\/[^\s()<>]+$/.test(image.url ?? "") || rest.length > 0 || !percent) {
+		return undefined;
+	}
+	const value = Number(percent);
+	return value >= minImageWidth && value <= 100 ? { type: "image", attrs: { src: image.url, alt: image.alt ?? "", width: value } } : undefined;
 }
 
 function styleOf(node: MdNode): { border: string | null; background: string | null } {
@@ -279,6 +299,10 @@ function serializeBlock(node: JSONContent): string {
 				.join("\n");
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
+		case "image": {
+			const width = Number(node.attrs?.width ?? 100);
+			return `![${escapeText(String(node.attrs?.alt ?? ""))}](${node.attrs?.src})${width < 100 ? `{width=${width}}` : ""}`;
+		}
 		case "qr":
 			return node.attrs?.url ? `::qr{url="${String(node.attrs.url).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"}` : "";
 		case "table": {

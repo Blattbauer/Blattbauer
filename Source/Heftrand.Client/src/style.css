@@ -1027,6 +1027,44 @@ body.dragging {
 	opacity: 1;
 }
 
+.image {
+	margin: 0.5rem 0 1rem;
+}
+
+.image-frame {
+	position: relative;
+	display: block;
+}
+
+.image img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.image.missing .image-frame {
+	min-height: 3rem;
+	border: 1px dashed var(--line);
+}
+
+.image-resize {
+	position: absolute;
+	right: -5px;
+	bottom: -5px;
+	width: 12px;
+	height: 12px;
+	border: 2px solid white;
+	border-radius: 50%;
+	background: var(--accent);
+	cursor: ew-resize;
+	opacity: 0;
+}
+
+.image:hover .image-resize,
+.image.ProseMirror-selectednode .image-resize {
+	opacity: 1;
+}
+
 .qr {
 	margin: 0.5rem 0 1rem;
 }
@@ -1264,7 +1302,8 @@ dialog input {
 	.details,
 	.block-handle,
 	.block-tools,
-	.lines-rows {
+	.lines-rows,
+	.image-resize {
 		display: none;
 	}
 

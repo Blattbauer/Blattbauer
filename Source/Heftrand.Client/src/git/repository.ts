@@ -116,13 +116,17 @@ export class Repository {
 		return await this.pfs.readFile(`${dir}/${file}`, { encoding: "utf8" }) as string;
 	}
 
-	async write(file: string, content: string): Promise<void> {
+	async readBinary(file: string): Promise<Uint8Array> {
+		return await this.pfs.readFile(`${dir}/${file}`) as Uint8Array;
+	}
+
+	async write(file: string, content: string | Uint8Array): Promise<void> {
 		let folder = dir;
 		for (const name of file.split("/").slice(0, -1)) {
 			folder = `${folder}/${name}`;
 			await this.pfs.mkdir(folder).catch(() => undefined);
 		}
-		await this.pfs.writeFile(`${dir}/${file}`, content, { encoding: "utf8", mode: 0o666 });
+		await this.pfs.writeFile(`${dir}/${file}`, content, typeof content === "string" ? { encoding: "utf8", mode: 0o666 } : { mode: 0o666 });
 	}
 
 	async move(from: string, to: string): Promise<void> {

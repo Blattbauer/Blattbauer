@@ -4,6 +4,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { extensions, formulaOptions, gapOptions, qrOptions } from "./editor/extensions";
 import { type Block, deleteBlock, duplicateBlock, isStyleable, setBlockStyle, showBlockTools, styleOf } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
+import { imagePath, setImageSource } from "./editor/images";
 import { editValue } from "./editor/popover";
 import { showTableTools } from "./editor/table";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
@@ -389,6 +390,7 @@ const commands: Record<string, () => void> = {
 			insertInTaskOrAfter({ type: "qr", attrs: { url } });
 		}
 	},
+	image: () => element("image-input").click(),
 	table: () => {
 		insertInTaskOrAfter(blockTemplates.table);
 		const { $from } = editor.state.selection;
@@ -483,6 +485,23 @@ for (const id of ["block-style", "block-duplicate", "block-delete"]) {
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));
+
+setImageSource(async path => repository && await queue(() => repository!.readBinary(path.slice(1))));
+element<HTMLInputElement>("image-input").addEventListener("change", async event => {
+	const input = event.target as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = "";
+	if (!file) {
+		return;
+	}
+	if (!repository) {
+		setStatus("Connect a repository to add images", "error");
+		return;
+	}
+	const { path, bytes } = await imagePath(file);
+	await queue(() => repository!.write(path.slice(1), bytes));
+	insertInTaskOrAfter({ type: "image", attrs: { src: path, alt: "", width: 50 } });
+});
 
 onDetailChange(key => {
 	if (key === "folder") {

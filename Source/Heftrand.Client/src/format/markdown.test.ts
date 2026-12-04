@@ -161,6 +161,34 @@ Plain task.
 		expect(roundTrip(source + "\n")).toBe(source + "\n");
 	});
 
+	it("reads and writes images of the repository with their width, also inside tasks", () => {
+		const source = "![Lever with weights](/images/lever-1a2b3c4d.png){width=50}\n\n:::task\nLabel the parts.\n\n![](/images/cell.jpg)\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [image, task] = parseWorksheet(source).content.content!;
+		expect(image).toEqual({ type: "image", attrs: { src: "/images/lever-1a2b3c4d.png", alt: "Lever with weights", width: 50 } });
+		expect(task.content![1]).toEqual({ type: "image", attrs: { src: "/images/cell.jpg", alt: "", width: 100 } });
+	});
+
+	it("keeps the description of an image with brackets and stars", () => {
+		const image = { type: "image", attrs: { src: "/images/a.png", alt: "A [bracket] *star*", width: 30 } };
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [image] } });
+
+		expect(parseWorksheet(markdown).content.content).toEqual([image]);
+	});
+
+	it.each([
+		"![a](images/relative.png)",
+		"![a](https://example.org/a.png)",
+		"![a](/images/a.png \"title\")",
+		"![a](/images/a.png){width=5}",
+		"![a](/images/a.png){width=50} and text",
+		"Text with ![a](/images/a.png)",
+	])("keeps %j as text", source => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("paragraph");
+		expect(parseWorksheet(roundTrip(source)).content).toEqual(parseWorksheet(source).content);
+	});
+
 	it("reads and writes QR codes, also inside tasks", () => {
 		const source = "::qr{url=\"https://example.org/video\"}\n\n:::task\nWatch the video.\n\n::qr{url=\"https://example.org/a\"}\n:::\n";
 

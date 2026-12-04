@@ -2,7 +2,11 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
+import { addMissingBrowserApis } from "../test/page";
 import { extensions } from "./extensions";
+import { setImageSource } from "./images";
+
+addMissingBrowserApis();
 
 let editor: Editor | undefined;
 afterEach(() => editor?.destroy());
@@ -79,6 +83,25 @@ describe("editor schema", () => {
 		expect(short.querySelector("svg")).not.toBeNull();
 		expect(short.getAttribute("title")).toBe("https://example.org/video");
 		expect(long.textContent).toBe("This link is too long for a QR code.");
+	});
+
+	it("keeps images unchanged and resizes them in steps of 5% of the line", async () => {
+		setImageSource(async path => path === "/images/a.png" ? new Uint8Array([1]) : undefined);
+		const source = "![Lever](/images/a.png){width=50}\n\n:::task\nLabel it.\n\n![](/images/missing.png)\n:::\n";
+		expect(throughEditor(source)).toBe(source);
+		const [image, missing] = editor!.view.dom.querySelectorAll<HTMLElement>(".image");
+		await new Promise(resolve => setTimeout(resolve));
+
+		expect(image.querySelector<HTMLElement>(".image-frame")!.style.width).toBe("50%");
+		expect(image.querySelector("img")!.getAttribute("src")).toMatch(/^blob:/);
+		expect(missing.classList.contains("missing")).toBe(true);
+
+		image.getBoundingClientRect = () => new DOMRect(100, 0, 400, 300);
+		image.querySelector(".image-resize")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
+		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 233 }));
+		window.dispatchEvent(new MouseEvent("pointerup"));
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toMatch(/^!\[Lever\]\(\/images\/a\.png\)\{width=35\}\n/);
 	});
 
 	it("lays out the blocks of columns side by side", () => {

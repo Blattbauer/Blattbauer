@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { addMissingBrowserApis } from "../test/page";
+import { imagePath, imageUrl, setImageSource } from "./images";
+
+addMissingBrowserApis();
+
+const file = (name: string, content: string) => new File([content], name);
+
+describe("images", () => {
+	it("names an image after its file and content", async () => {
+		const { path, bytes } = await imagePath(file("My Photo (1).PNG", "picture"));
+
+		expect(path).toMatch(/^\/images\/my-photo-1-[0-9a-f]{8}\.png$/);
+		expect(new TextDecoder().decode(bytes)).toBe("picture");
+		expect((await imagePath(file("my photo 1.png", "picture"))).path).toBe(path);
+		expect((await imagePath(file("My Photo (1).PNG", "other picture"))).path).not.toBe(path);
+		expect((await imagePath(file("scan", "x"))).path).toMatch(/^\/images\/scan-[0-9a-f]{8}$/);
+		expect((await imagePath(file("Ä!.jpg", "x"))).path).toMatch(/^\/images\/image-[0-9a-f]{8}\.jpg$/);
+	});
+
+	it("reads each image once and tries again after it was missing", async () => {
+		const reads: string[] = [];
+		let stored = false;
+		setImageSource(async path => {
+			reads.push(path);
+			return stored ? new Uint8Array([1]) : undefined;
+		});
+
+		expect(await imageUrl("/images/a.png")).toBeUndefined();
+		stored = true;
+		const url = await imageUrl("/images/a.png");
+
+		expect(url).toMatch(/^blob:/);
+		expect(await imageUrl("/images/a.png")).toBe(url);
+		expect(reads).toEqual(["/images/a.png", "/images/a.png"]);
+	});
+});

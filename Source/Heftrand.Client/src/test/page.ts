@@ -8,8 +8,10 @@ export function loadPage() {
 	document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[\s\S]*?<\/script>/g, "");
 }
 
-/** Adds what jsdom lacks and the editor needs: popovers, and the layout of text ranges that ProseMirror measures to scroll. */
+/** Adds what jsdom lacks and the editor needs: popovers, object URLs for images, and the layout of text ranges that ProseMirror measures to scroll. */
 export function addMissingBrowserApis() {
+	let objects = 0;
+	URL.createObjectURL ??= () => `blob:test/${++objects}`;
 	HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {
 		this.dataset.popoverOpen = "";
 	};

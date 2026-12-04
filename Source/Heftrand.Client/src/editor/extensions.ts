@@ -4,8 +4,9 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { maxRows } from "../format/markdown";
+import { maxRows, minImageWidth } from "../format/markdown";
 import { ColumnsCleanup } from "./blocks";
+import { imageUrl } from "./images";
 import { editValue, type EditOptions } from "./popover";
 
 type GetPos = () => number | undefined;
@@ -27,7 +28,7 @@ const styleAttributes = () => Object.fromEntries(["border", "background"].map(ke
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|lines|table|qr)+",
+	content: "(paragraph|choice|lines|table|qr|image)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, ...styleAttributes() };
@@ -145,6 +146,72 @@ export const Lines = Node.create({
 				dom,
 				update: updated => updated.type === node.type && (render(updated), true),
 				stopEvent: event => event.target === rows,
+				ignoreMutation: () => true,
+			};
+		};
+	},
+});
+
+export const Image = Node.create({
+	name: "image",
+	group: "block",
+	atom: true,
+	addAttributes() {
+		return { src: { default: "" }, alt: { default: "" }, width: { default: 100 } };
+	},
+	parseHTML() {
+		return [{ tag: "figure.image img", getAttrs: element => ({ src: element.dataset.src, alt: element.getAttribute("alt") ?? "", width: Number(element.dataset.width) || 100 }) }];
+	},
+	renderHTML({ node }) {
+		return ["figure", { class: "image" }, ["img", { "data-src": node.attrs.src, alt: node.attrs.alt, "data-width": node.attrs.width, style: `width: ${node.attrs.width}%` }]];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("figure");
+			dom.className = "image";
+			const frame = dom.appendChild(document.createElement("span"));
+			frame.className = "image-frame";
+			const img = frame.appendChild(document.createElement("img"));
+			const resize = frame.appendChild(document.createElement("span"));
+			resize.className = "image-resize";
+			resize.title = "Drag to resize";
+			const show = (current: PmNode) => {
+				frame.style.width = `${current.attrs.width}%`;
+				img.alt = current.attrs.alt;
+				void imageUrl(current.attrs.src).then(url => {
+					dom.classList.toggle("missing", !url);
+					img.src = url ?? "";
+				});
+			};
+			show(node);
+			resize.addEventListener("pointerdown", down => {
+				down.preventDefault();
+				const available = dom.getBoundingClientRect();
+				let width = node.attrs.width;
+				const move = (event: PointerEvent) => {
+					const percent = (event.clientX - available.left) / available.width * 100;
+					width = Math.min(100, Math.max(minImageWidth, Math.round(percent / 5) * 5));
+					frame.style.width = `${width}%`;
+				};
+				const up = () => {
+					window.removeEventListener("pointermove", move);
+					window.removeEventListener("pointerup", up);
+					setAttrs(editor, getPos, { width });
+				};
+				window.addEventListener("pointermove", move);
+				window.addEventListener("pointerup", up);
+			});
+			return {
+				dom,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					node = updated;
+					show(updated);
+					return true;
+				},
+				stopEvent: event => event.target === resize,
 				ignoreMutation: () => true,
 			};
 		};
@@ -437,6 +504,7 @@ export const extensions = [
 	TableHeader.extend({ content: "paragraph" }),
 	TableCell.extend({ content: "paragraph" }),
 	Qr,
+	Image,
 	Choice,
 	ChoiceItem,
 	MathInline,

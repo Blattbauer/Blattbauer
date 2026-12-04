@@ -322,6 +322,21 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content![1]).toEqual({ type: "qr", attrs: { url: "https://example.org/video" } });
 	});
 
+	it("stores a chosen image in the repository and syncs it with the worksheet", async () => {
+		editor.commands.setContent("<p>Look at the picture.</p>");
+		const input = element<HTMLInputElement>("image-input");
+		Object.defineProperty(input, "files", { configurable: true, value: [new File(["picture bytes"], "Lever.png", { type: "image/png" })] });
+		fire(input, "change");
+		await until(() => editor.getJSON().content!.some(block => block.type === "image"), "the image");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		const src = String(editor.getJSON().content![1].attrs!.src);
+		expect(src).toMatch(/^\/images\/lever-[0-9a-f]{8}\.png$/);
+		expect(server.show("other", src.slice(1))).toBe("picture bytes");
+		expect(server.show("other", "Physics/styles.md")).toContain(`Look at the picture.\n\n![](${src}){width=50}\n`);
+	});
+
 	it("adds a table and changes its rows and columns where the cursor is", () => {
 		const tools = element("table-tools");
 		editor.commands.setContent("<p>Before.</p>");
