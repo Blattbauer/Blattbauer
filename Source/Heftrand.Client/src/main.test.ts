@@ -481,6 +481,33 @@ describe("blocks menu", () => {
 		expect(document.querySelector(".ProseMirror .figure svg .figure-arc")).not.toBeNull();
 	});
 
+	const addTriangle = () => [...document.querySelectorAll<HTMLButtonElement>("#figure-menu button")].find(button => button.lastChild!.textContent === "Triangle")!.click();
+	const image = { type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } };
+
+	it("puts a figure after an image selected in a task, inside the task", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Look." }] }, image] }]);
+		editor.commands.setNodeSelection(8);
+		addTriangle();
+
+		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "image", "figure"]);
+	});
+
+	it("puts a figure after the columns of a block selected in them", () => {
+		editor.commands.setContent([{ type: "columns", content: [image, image] }, { type: "paragraph", content: [{ type: "text", text: "After." }] }]);
+		editor.commands.setNodeSelection(2);
+		addTriangle();
+
+		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["columns", "figure", "paragraph"]);
+	});
+
+	it("puts a figure after the columns of a block selected in them inside a task", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Look." }] }, { type: "columns", content: [image, image] }] }]);
+		editor.commands.setNodeSelection(10);
+		addTriangle();
+
+		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "columns", "figure"]);
+	});
+
 	it("adds a multiple choice after a selected image and starts typing at its question", () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
 		editor.commands.setNodeSelection(0);

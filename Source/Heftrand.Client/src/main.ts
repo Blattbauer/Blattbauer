@@ -413,12 +413,15 @@ const insertTaskPart = (template: JSONContent) => {
 
 /** Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction. */
 const insertInTaskOrAfter = (content: JSONContent) => {
-	const { $from } = editor.state.selection;
-	for (let depth = $from.depth - 1; depth > 0; depth--) {
+	const { selection } = editor.state;
+	const { $from } = selection;
+	/** A selected block lies one level deeper than the position before it, as the paragraph a cursor is in does. */
+	const blockDepth = selection instanceof NodeSelection ? $from.depth + 1 : $from.depth;
+	for (let depth = blockDepth - 1; depth > 0; depth--) {
 		if ($from.node(depth).type.name === "task") {
 			const position = isEmptyParagraph($from, depth + 1) && $from.index(depth) > 0
 				? { from: $from.before(depth + 1), to: $from.after(depth + 1) }
-				: $from.after(depth + 1);
+				: depth + 1 === blockDepth && selection instanceof NodeSelection ? selection.to : $from.after(depth + 1);
 			editor.chain().insertContentAt(position, content).focus().run();
 			return;
 		}
