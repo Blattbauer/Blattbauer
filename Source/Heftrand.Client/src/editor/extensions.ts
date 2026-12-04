@@ -11,7 +11,7 @@ import { columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, min
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
-import { editValue, type EditOptions } from "./popover";
+import { editValue, editValueAndWidth, type EditOptions } from "./popover";
 
 type GetPos = () => number | undefined;
 
@@ -200,7 +200,7 @@ export const Columns = Node.create({
 	},
 });
 
-/** Empty writing space, as ruled lines or a squared grid, with as many rows as the students need. */
+/** Writing space as ruled lines, squares, millimetre paper or empty space, with as many rows as the students need. */
 export const Lines = Node.create({
 	name: "lines",
 	group: "block",
@@ -1022,9 +1022,22 @@ export const linkOptions = {
 	hint: t("The link can be clicked in the PDF."),
 };
 
+/** Plain text with formulas between `$` signs, as the answers of gaps are written. */
+export function renderAnswer(element: HTMLElement, answer: string) {
+	element.replaceChildren(...answer.split(/\$([^$]+)\$/).map((part, index) => {
+		if (index % 2 === 0) {
+			return document.createTextNode(part);
+		}
+		const formula = document.createElement("span");
+		renderLatex(formula, part);
+		return formula;
+	}));
+}
+
 export const gapOptions = {
 	label: t("Answer for the gap"),
-	hint: t("Students see a blank line. The answer appears on the solution sheet."),
+	hint: t("Students see a blank line. The answer appears on the solution sheet. Formulas go between $ signs."),
+	preview: renderAnswer,
 };
 
 export const MathInline = Node.create({
@@ -1052,7 +1065,15 @@ export const Gap = Node.create({
 	inline: true,
 	atom: true,
 	addAttributes() {
-		return { answer: { default: "" } };
+		return {
+			answer: { default: "" },
+			/** A width in cm that does not give away the length of the answer. */
+			width: {
+				default: null,
+				parseHTML: element => Number(element.dataset.width) || null,
+				renderHTML: attributes => attributes.width ? { "data-width": attributes.width, style: `--gap-width: ${attributes.width}cm` } : {},
+			},
+		};
 	},
 	parseHTML() {
 		return [{ tag: "span.gap" }];
@@ -1061,10 +1082,54 @@ export const Gap = Node.create({
 		return ["span", mergeAttributes(HTMLAttributes, { class: "gap" })];
 	},
 	addNodeView() {
-		return atomView("gap", "answer", (element, value) => {
-			element.textContent = value;
-			element.style.setProperty("--gap-length", String(Math.max(6, value.length + 2)));
-		}, gapOptions);
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("span");
+			dom.className = "gap";
+			const show = (current: PmNode) => {
+				const { answer, width } = current.attrs;
+				renderAnswer(dom, answer);
+				dom.style.setProperty("--gap-length", String(Math.max(6, answer.length + 2)));
+				if (width) {
+					dom.dataset.width = String(width);
+					dom.style.setProperty("--gap-width", `${width}cm`);
+				} else {
+					delete dom.dataset.width;
+					dom.style.removeProperty("--gap-width");
+				}
+			};
+			show(node);
+			dom.addEventListener("click", async () => {
+				const edited = await editValueAndWidth(editor, dom.getBoundingClientRect(), { ...gapOptions, value: node.attrs.answer, width: node.attrs.width });
+				if (edited) {
+					setAttrs(editor, getPos, { answer: edited.value, width: edited.width });
+				}
+			});
+			return {
+				dom,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					node = updated;
+					show(updated);
+					return true;
+				},
+			};
+		};
+	},
+});
+
+/** A line to write on from where it stands to the end of the text line, so a label and its answer share a line, also in a table cell. */
+export const AnswerLine = Node.create({
+	name: "answerLine",
+	group: "inline",
+	inline: true,
+	atom: true,
+	parseHTML() {
+		return [{ tag: "span.answer-line" }];
+	},
+	renderHTML() {
+		return ["span", { class: "answer-line" }];
 	},
 });
 
@@ -1308,6 +1373,7 @@ export const extensions = [
 	TimelineText,
 	MathInline,
 	Gap,
+	AnswerLine,
 	Raw,
 	RawInline,
 ];

@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { maxGapWidth, minGapWidth } from "../format/markdown";
 import { t } from "../i18n";
 
 export interface EditOptions {
@@ -7,14 +8,21 @@ export interface EditOptions {
 	placeholder?: string;
 	hint?: string;
 	preview?: (element: HTMLElement, value: string) => void;
+	/** Offers a width in cm as well, or none when left out. */
+	width?: number | null;
+}
+
+/** Shows a small editing popover for a value alone, see {@link editValueAndWidth}. */
+export async function editValue(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<string | null> {
+	return (await editValueAndWidth(editor, anchor, options))?.value ?? null;
 }
 
 /**
- * Shows a small editing popover next to the anchor. Resolves with the trimmed value when the
+ * Shows a small editing popover next to the anchor. Resolves with the trimmed value and the width when the
  * teacher presses Enter or clicks elsewhere, so typing is never lost, and with null on Escape
  * or when the field is left empty.
  */
-export function editValue(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<string | null> {
+export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<{ value: string; width: number | null } | null> {
 	const popover = document.createElement("form");
 	popover.className = "value-popover";
 	popover.popover = "auto";
@@ -36,6 +44,20 @@ export function editValue(editor: Editor, anchor: DOMRect, options: EditOptions)
 		show();
 		popover.append(preview);
 	}
+	const width = document.createElement("input");
+	if (options.width !== undefined) {
+		const widthLabel = document.createElement("label");
+		widthLabel.className = "value-width";
+		widthLabel.textContent = t("Width in cm");
+		width.type = "number";
+		width.min = String(minGapWidth);
+		width.max = String(maxGapWidth);
+		width.step = "0.5";
+		width.placeholder = "auto";
+		width.value = options.width ? String(options.width) : "";
+		widthLabel.append(width);
+		popover.append(widthLabel);
+	}
 	if (options.hint) {
 		const hint = document.createElement("p");
 		hint.className = "hint";
@@ -47,23 +69,30 @@ export function editValue(editor: Editor, anchor: DOMRect, options: EditOptions)
 	popover.append(done);
 	document.body.append(popover);
 
-	let settle!: (value: string | null) => void;
-	const result = new Promise<string | null>(resolve => settle = resolve);
+	let settle!: (result: { value: string; width: number | null } | null) => void;
+	const result = new Promise<{ value: string; width: number | null } | null>(resolve => settle = resolve);
+	const edited = () => {
+		const value = input.value.trim();
+		const cm = Number(width.value);
+		return value ? { value, width: width.value && cm ? Math.min(maxGapWidth, Math.max(minGapWidth, Math.round(cm * 2) / 2)) : null } : null;
+	};
 	/**
 	 * Settles before the asynchronous toggle event, so the caller edits the document before any further keystroke.
 	 * Focuses the editor itself, because the browser would otherwise refocus it with the caret at the start.
 	 */
 	const close = (cancel: boolean) => {
-		settle(cancel ? null : input.value.trim() || null);
+		settle(cancel ? null : edited());
 		editor.view.focus();
 		popover.hidePopover();
 	};
-	input.addEventListener("keydown", event => {
-		if (event.key === "Enter" || event.key === "Escape") {
-			event.preventDefault();
-			close(event.key === "Escape");
-		}
-	});
+	for (const field of [input, width]) {
+		field.addEventListener("keydown", event => {
+			if (event.key === "Enter" || event.key === "Escape") {
+				event.preventDefault();
+				close(event.key === "Escape");
+			}
+		});
+	}
 	popover.addEventListener("submit", event => {
 		event.preventDefault();
 		close(false);
@@ -71,7 +100,7 @@ export function editValue(editor: Editor, anchor: DOMRect, options: EditOptions)
 	popover.addEventListener("toggle", event => {
 		if ((event as ToggleEvent).newState === "closed") {
 			popover.remove();
-			settle(input.value.trim() || null);
+			settle(edited());
 		}
 	});
 	popover.showPopover();

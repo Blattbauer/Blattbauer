@@ -42,6 +42,13 @@ const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).us
 /** More rows than fit on a page are no writing space a worksheet needs, so such a block is kept as it is. */
 export const maxRows = 40;
 
+/** Writing space as ruled lines, squares, millimetre paper or empty space, each written as a directive of its name. */
+export const lineKinds = ["lines", "grid", "mm", "space"] as const;
+
+/** Fixed widths of gaps in cm, up to the width of the printed sheet. */
+export const minGapWidth = 1;
+export const maxGapWidth = 18;
+
 /** Narrower images are too small to see on paper. */
 export const minImageWidth = 10;
 
@@ -163,7 +170,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 		case "leafDirective": {
 			const rows = Number(node.attributes?.rows ?? 3);
 			const onlyRows = Object.keys(node.attributes ?? {}).every(key => key === "rows") && !node.children?.length;
-			if ((node.name === "lines" || node.name === "grid") && onlyRows && Number.isInteger(rows) && rows >= 1 && rows <= maxRows) {
+			if ((lineKinds as readonly (string | undefined)[]).includes(node.name) && onlyRows && Number.isInteger(rows) && rows >= 1 && rows <= maxRows) {
 				return { type: "lines", attrs: { kind: node.name, rows } };
 			}
 			const onlyUrl = Object.keys(node.attributes ?? {}).every(key => key === "url") && !node.children?.length;
@@ -358,6 +365,10 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = fal
 					result.push(withMarks({ type: "circle" }, marks));
 					break;
 				}
+				if (node.name === "line" && sourceOf(node, source) === ":line[]") {
+					result.push(withMarks({ type: "answerLine" }, marks));
+					break;
+				}
 				const kind = score ? scoreElements[sourceOf(node, source).replace(/\{\}$/, "")] : undefined;
 				if (kind) {
 					result.push(withMarks({ type: "scoreElement", attrs: { kind } }, marks));
@@ -371,7 +382,9 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = fal
 				result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
 		}
 	}
-	return mergeText(result).flatMap(node => node.type === "text" ? parseText(node.text!, (node.marks ?? []) as Mark[]) : [node]);
+	const formulas: string[] = [];
+	return mergeText(result.map(node => node.type === "math" ? text(`\0${formulas.push(String(node.attrs?.latex)) - 1}\0`, (node.marks ?? []) as Mark[]) : node))
+		.flatMap(node => node.type === "text" ? parseText(node.text!, (node.marks ?? []) as Mark[], formulas) : [node]);
 }
 
 /** Only directives with a label are styles, so a `:large` in plain text such as `size:large` stays text. */
@@ -407,20 +420,35 @@ function mergeText(nodes: JSONContent[]): JSONContent[] {
 	return result;
 }
 
-function parseText(value: string, marks: Mark[]): JSONContent[] {
+/**
+ * Formulas stand in the text as numbered placeholders while gaps are found, so a gap such as `[[$\frac{5}{6}$]]` holds its formula
+ * as `$...$` in the answer and brackets inside a formula start no gap.
+ */
+function parseText(value: string, marks: Mark[], formulas: string[]): JSONContent[] {
 	const result: JSONContent[] = [];
-	let last = 0;
-	for (const match of value.matchAll(/\[\[(.+?)\]\]/g)) {
-		if (match.index > last) {
-			result.push(text(value.slice(last, match.index), marks));
+	const plain = (part: string) => part.split(/\0(\d+)\0/).forEach((piece, index) => {
+		if (index % 2) {
+			result.push(withMarks({ type: "math", attrs: { latex: formulas[Number(piece)] } }, marks));
+		} else if (piece) {
+			result.push(text(piece, marks));
 		}
-		result.push(withMarks({ type: "gap", attrs: { answer: match[1] } }, marks));
-		last = match.index + match[0].length;
+	});
+	let last = 0;
+	for (const match of value.matchAll(/\[\[(.+?)\]\](?:\{width=([\d.]+)\})?/g)) {
+		const width = gapWidth(match[2]);
+		plain(value.slice(last, match.index));
+		const answer = match[1].replace(/\0(\d+)\0/g, (_, index: string) => `$${formulas[Number(index)]}$`);
+		result.push(withMarks({ type: "gap", attrs: { answer, ...width ? { width } : {} } }, marks));
+		last = match.index + (width ? match[0].length : match[1].length + 4);
 	}
-	if (last < value.length) {
-		result.push(text(value.slice(last), marks));
-	}
+	plain(value.slice(last));
 	return result;
+}
+
+/** A width in cm in steps of half a cm, or null for a width that is not valid and stays text. */
+function gapWidth(value: string | undefined): number | null {
+	const width = Number(value);
+	return value && /^\d+(\.5)?$/.test(value) && width >= minGapWidth && width <= maxGapWidth ? width : null;
 }
 
 function text(value: string, marks: Mark[]): JSONContent {
@@ -579,9 +607,12 @@ export function columnWidths(table: JSONContent): number[] | undefined {
 	return widths.map(width => Math.max(minColumnWidth, Math.round(width / total * 100)));
 }
 
-/** The math parser keeps the escaped pipes of a cell, which text and gaps lose by themselves. */
+/** The math parser keeps the escaped pipes of a cell, also in the formulas of a gap, which text loses by itself. */
 function unescapeCellMath(nodes: JSONContent[]): JSONContent[] {
-	return nodes.map(node => node.type === "math" ? { ...node, attrs: { latex: String(node.attrs?.latex).replace(/\\\|/g, "|") } } : node);
+	const unescape = (latex: string) => latex.replace(/\\\|/g, "|");
+	return nodes.map(node => node.type === "math"
+		? { ...node, attrs: { latex: unescape(String(node.attrs?.latex)) } }
+		: node.type === "gap" ? { ...node, attrs: { ...node.attrs, answer: String(node.attrs?.answer).replace(/\$[^$]+\$/g, unescape) } } : node);
 }
 
 function styleAttributes(node: JSONContent): string[] {
@@ -686,8 +717,12 @@ function serializeInlineNode(node: JSONContent): string {
 			return escapeText(node.text ?? "");
 		case "math":
 			return `$${node.attrs?.latex ?? ""}$`;
-		case "gap":
-			return `[[${escapeText(String(node.attrs?.answer ?? ""))}]]`;
+		case "gap": {
+			const answer = String(node.attrs?.answer ?? "").split(/(\$[^$]+\$)/).map((part, index) => index % 2 ? part : escapeText(part)).join("");
+			return `[[${answer}]]${node.attrs?.width ? `{width=${node.attrs.width}}` : ""}`;
+		}
+		case "answerLine":
+			return ":line[]";
 		case "hardBreak":
 			return "<br>";
 		case "circle":

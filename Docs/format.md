@@ -68,6 +68,8 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 | Point summary | `:::score{pass=60%}` / `Du hast :field von :total Punkten (bestanden bei :pass).` / `:::` | A box that adds up the points of the tasks before it, back to the previous summary. Its text is written like any paragraph, with places Heftrand fills in or draws: `:total` is the sum of the points, `:pass` the points needed to pass, `:field` a box to write in, `:field{fill}` a box to the end of the line, and the answer circle `:circle[]` works in it as in any text. Right before a letter they are written with `{}`, for example `:total{}P`. `pass` is a share of the total, rounded up, such as `50%` (default), or a number of points. `background` is left out for the color of the page header, or `none`, `gray`, `yellow`, `blue`, `green` or `pink`. Not inside tasks. Summaries with other content are kept as they are. |
 | Writing lines | `::lines{rows=3}` | Ruled lines 9 mm apart for the students to write on. `rows` is 1 to 40 and defaults to 3. |
 | Grid | `::grid{rows=8}` | Squared paper with 5 mm squares, `rows` squares high. |
+| Millimetre paper | `::mm{rows=6}` | Millimetre paper with lines every 1, 5 and 10 mm, `rows` cm high. |
+| Empty space | `::space{rows=4}` | Blank space, for example for a drawing, as high as `rows` writing lines. |
 | Table | `\| a \| b \|` / `\| --- \| --- \|` / `\| 1 \| 2 \|` | A GFM table. The first row is the header and is highlighted; inside `:::table{header=none}` ... `:::` it looks like the other rows. Cells hold text, formulas and gaps; a `\|` in a cell is written as `\\|`. Tables with column alignment are kept as they are. |
 | QR code | `::qr{url="https://example.org"}` | A 3 cm QR code that opens the link, for example to a video. `"` and `&` in the link are written as `&quot;` and `&amp;`. |
 | Image | `![Description](/images/lever-1a2b3c4d.png){height=4 align=center}` | An image alone in its paragraph. Heftrand stores added images in the `images` folder at the root of the repository and links them from the root, so the link stays right when a worksheet moves to another folder. `height` is 1 to 25 cm in steps of 0.5, and the width follows the picture. Without a height, `width` is 10 to 100 percent of the line and defaults to 100. `align` is `center` or `right`, left otherwise. Other images are kept as they are. |
@@ -99,7 +101,8 @@ Backgrounds and patterns are printed even when the browser leaves out background
 | Color | `:color[text]{c=red}` | `red`, `blue`, `green`, `orange` or `purple`. |
 | Size | `:small[text]`, `:large[text]` | |
 | Formula | `$\frac{1}{2}$` | LaTeX, rendered with KaTeX. |
-| Gap | `[[answer]]` | A blank on the worksheet, filled with the answer on the solution sheet. |
+| Gap | `[[answer]]` | A blank on the worksheet, filled with the answer on the solution sheet. Formulas in the answer stand between `$` signs, for example `[[$\frac{5}{6}$]]`. `[[answer]]{width=4}` gives the blank a fixed width of 1 to 18 cm in steps of 0.5, so it does not give away the length of the answer. |
+| Answer line | `:line[]` | A line to write on from where it stands to the end of the line, for example `Name: :line[]` or alone in a table cell. |
 
 Styles can be combined. Heftrand writes them from the outside in as color, size, highlight, underline, then bold and italic, for example `:color[:u[**important**]]{c=red}`. A `{` in text is written as `\{`, so it is not read as the attributes of a style before it.
 

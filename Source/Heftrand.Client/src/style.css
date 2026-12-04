@@ -1676,8 +1676,33 @@ button.primary:hover {
 	cursor: pointer;
 }
 
+.gap[data-width] {
+	box-sizing: border-box;
+	width: var(--gap-width);
+	min-width: 0;
+}
+
 [data-mode="solution"] .gap {
 	color: var(--solution);
+}
+
+/* A flex line lets the answer line take what is left of it, as the field to the end of the line in a point summary does. */
+:is(p, .subtask, .choice-item > span, .timeline-text):has(> .answer-line) {
+	display: flex;
+	align-items: baseline;
+}
+
+.answer-line {
+	display: inline-block;
+	flex: 1;
+	min-width: 2rem;
+	height: 1.4em;
+	border-bottom: 1px solid var(--ink);
+}
+
+.answer-line.ProseMirror-selectednode {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
 }
 
 .math {
@@ -2012,6 +2037,28 @@ body.dragging {
 	border-bottom: 1px solid var(--rule);
 	background: linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / var(--row) var(--row),
 		linear-gradient(to bottom, var(--rule) 1px, transparent 1px) 0 0 / var(--row) var(--row);
+}
+
+.lines[data-kind="mm"] {
+	--row: 10mm;
+	--rule: #d9843f;
+	--half: #e9b88e;
+	--fine: #f5dcc6;
+	border-right: 1px solid var(--rule);
+	border-bottom: 1px solid var(--rule);
+	background: linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 10mm 10mm,
+		linear-gradient(to bottom, var(--rule) 1px, transparent 1px) 0 0 / 10mm 10mm,
+		linear-gradient(to right, var(--half) 1px, transparent 1px) 0 0 / 5mm 5mm,
+		linear-gradient(to bottom, var(--half) 1px, transparent 1px) 0 0 / 5mm 5mm,
+		linear-gradient(to right, var(--fine) 0.5px, transparent 0.5px) 0 0 / 1mm 1mm,
+		linear-gradient(to bottom, var(--fine) 0.5px, transparent 0.5px) 0 0 / 1mm 1mm;
+}
+
+/* Empty space has nothing to print, so only the editor outlines it. */
+.lines[data-kind="space"] {
+	background: none;
+	outline: 1px dashed var(--line);
+	outline-offset: -1px;
 }
 
 .lines-rows {
@@ -2373,6 +2420,10 @@ dialog input {
 	font-size: 0.9rem;
 }
 
+.value-popover .value-width {
+	margin-top: 0.5rem;
+}
+
 .value-popover .hint {
 	margin: 0.5rem 0 0;
 }
@@ -2517,6 +2568,10 @@ dialog input {
 
 	[data-mode="worksheet"] .gap {
 		color: transparent;
+	}
+
+	.lines[data-kind="space"] {
+		outline: none;
 	}
 
 	[data-mode="worksheet"] .choice-item input:checked::after {

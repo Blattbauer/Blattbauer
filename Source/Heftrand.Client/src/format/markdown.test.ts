@@ -319,6 +319,73 @@ Striped.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes millimetre paper and empty space as writing space of their kind", () => {
+		const source = "::mm{rows=6}\n\n:::task\nDraw it.\n\n::space{rows=4}\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [mm, task] = parseWorksheet(source).content.content!;
+		expect(mm).toEqual({ type: "lines", attrs: { kind: "mm", rows: 6 } });
+		expect(task.content?.[1]).toEqual({ type: "lines", attrs: { kind: "space", rows: 4 } });
+	});
+
+	it("reads and writes answer lines in text, subtasks and table cells", () => {
+		const source = "Name: :line[] Class: :line[]\n\n:::task\nWhy?\n\n1. Because :line[]\n:::\n\n| Word | Meaning |\n| --- | --- |\n| Hund | :line[] |\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0].content).toEqual([
+			{ type: "text", text: "Name: " }, { type: "answerLine" }, { type: "text", text: " Class: " }, { type: "answerLine" },
+		]);
+	});
+
+	it.each(["Kept as text: :line and a:line.\n", "Escaped: :line\\[\\].\n"])("keeps %j without an answer line", source => {
+		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("answerLine");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("reads and writes the width of a gap in cm", () => {
+		const source = "Fill in [[Berlin]]{width=4} and **[[Paris]]{width=2.5}** {width=3}.\n";
+
+		expect(roundTrip(source)).toBe("Fill in [[Berlin]]{width=4} and **[[Paris]]{width=2.5}** \\{width=3}.\n");
+		expect(parseWorksheet(source).content.content![0].content!.filter(node => node.type === "gap").map(gap => gap.attrs)).toEqual([
+			{ answer: "Berlin", width: 4 },
+			{ answer: "Paris", width: 2.5 },
+		]);
+	});
+
+	it.each(["[[a]]{width=0}", "[[a]]{width=19}", "[[a]]{width=2.3}", "[[a]]{size=2}"])("reads %j as a gap without a width and keeps the rest as text", source => {
+		const [gap, rest] = parseWorksheet(source).content.content![0].content!;
+
+		expect(gap).toEqual({ type: "gap", attrs: { answer: "a" } });
+		expect(rest.text).toBe(source.slice(5));
+	});
+
+	it("reads and writes formulas in the answer of a gap, also in table cells", () => {
+		const source = "Add: $\\frac{1}{2} + \\frac{1}{3} =$ [[$\\frac{5}{6}$]] or [[$x$ cm]]{width=3}, not $[[a]]$.\n\n| a | b |\n| --- | --- |\n| [[$\\lvert x \\rvert$]] | [[$a \\| b$]] |\n";
+
+		expect(roundTrip(source)).toBe(source);
+		const [text, table] = parseWorksheet(source).content.content!;
+		expect(text.content).toEqual([
+			{ type: "text", text: "Add: " },
+			{ type: "math", attrs: { latex: "\\frac{1}{2} + \\frac{1}{3} =" } },
+			{ type: "text", text: " " },
+			{ type: "gap", attrs: { answer: "$\\frac{5}{6}$" } },
+			{ type: "text", text: " or " },
+			{ type: "gap", attrs: { answer: "$x$ cm", width: 3 } },
+			{ type: "text", text: ", not " },
+			{ type: "math", attrs: { latex: "[[a]]" } },
+			{ type: "text", text: "." },
+		]);
+		expect(table.content![1].content![1].content![0].content).toEqual([{ type: "gap", attrs: { answer: "$a | b$" } }]);
+	});
+
+	it("escapes dollar signs in the text of a gap answer and keeps its formulas", () => {
+		const gap = { type: "gap", attrs: { answer: "$x_1$ or 5 $" } };
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "paragraph", content: [gap] }] } });
+
+		expect(markdown).toBe("[[$x_1$ or 5 \\$]]\n");
+		expect(parseWorksheet(markdown).content.content![0].content).toEqual([gap]);
+	});
+
 	it("reads a gap with a time in it, which contains a colon", () => {
 		const source = "The bus leaves at [[12:30]] and **[[13:45]]**.\n";
 
@@ -452,7 +519,7 @@ Striped.
 		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
 	});
 
-	it.each(["::lines{rows=0}", "::lines{rows=41}", "::lines{rows=2.5}", "::grid{rows=2 color=red}", "::lines[label]{rows=2}"])("keeps %j as it is", source => {
+	it.each(["::lines{rows=0}", "::lines{rows=41}", "::lines{rows=2.5}", "::grid{rows=2 color=red}", "::lines[label]{rows=2}", "::mm{rows=41}", "::space{rows=0}"])("keeps %j as it is", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 		expect(roundTrip(source + "\n")).toBe(source + "\n");
 	});

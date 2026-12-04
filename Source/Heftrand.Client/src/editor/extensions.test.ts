@@ -87,6 +87,53 @@ describe("editor schema", () => {
 		expect(lines.style.getPropertyValue("--rows")).toBe("40");
 	});
 
+	it("keeps millimetre paper and empty space unchanged and shows them by their kind", () => {
+		const source = "::mm{rows=6}\n\n:::task\nDraw it.\n\n::space{rows=4}\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect([...editor!.view.dom.querySelectorAll<HTMLElement>(".lines")].map(lines => `${lines.dataset.kind} ${lines.style.getPropertyValue("--rows")}`))
+			.toEqual(["mm 6", "space 4"]);
+	});
+
+	it("keeps answer lines unchanged and shows them in text, subtasks and table cells", () => {
+		const source = "Name: :line[]\n\n:::task\n1. Because :line[]\n:::\n\n| Word | Meaning |\n| --- | --- |\n| Hund | :line[] |\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect([...editor!.view.dom.querySelectorAll(".answer-line")].map(line => line.parentElement!.tagName)).toEqual(["P", "LI", "P"]);
+	});
+
+	it("keeps the width and formulas of gaps unchanged and shows the formulas with KaTeX", () => {
+		const source = "Sum: [[$\\frac{5}{6}$]]{width=3} and [[x]].\n";
+
+		expect(throughEditor(source)).toBe(source);
+		const [formula, plain] = editor!.view.dom.querySelectorAll<HTMLElement>(".gap");
+		expect(formula.querySelector(".katex")).not.toBeNull();
+		expect([formula.dataset.width, formula.style.getPropertyValue("--gap-width")]).toEqual(["3", "3cm"]);
+		expect([plain.textContent, plain.dataset.width]).toEqual(["x", undefined]);
+	});
+
+	it("changes the answer and the width of a gap in its popover", async () => {
+		load("Capital: [[Berlin]].\n");
+		const gap = editor!.view.dom.querySelector<HTMLElement>(".gap")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+		const edit = async (answer: string, width: string) => {
+			gap.click();
+			const [input, cm] = [...document.querySelectorAll(".value-popover")].at(-1)!.querySelectorAll("input");
+			input.value = answer;
+			cm.value = width;
+			cm.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+			await new Promise(resolve => setTimeout(resolve));
+		};
+
+		await edit("Paris", "4.3");
+		expect(markdown()).toBe("Capital: [[Paris]]{width=4.5}.\n");
+		expect(gap.style.getPropertyValue("--gap-width")).toBe("4.5cm");
+
+		await edit("$x^2$", "");
+		expect(markdown()).toBe("Capital: [[$x^2$]].\n");
+		expect(gap.dataset.width).toBeUndefined();
+	});
+
 	it("keeps QR codes unchanged and draws them, or says why it cannot", () => {
 		const source = "::qr{url=\"https://example.org/video\"}\n\n:::task\nWatch.\n\n::qr{url=\"https://example.org/" + "x".repeat(3000) + "\"}\n:::\n";
 

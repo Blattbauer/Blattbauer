@@ -7,7 +7,7 @@ import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "
 import { type Block, type BlockStyle, alignBlock, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { imagePath, setImageSource } from "./editor/images";
-import { editValue } from "./editor/popover";
+import { editValue, editValueAndWidth } from "./editor/popover";
 import { showTableTools } from "./editor/table";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
@@ -453,6 +453,8 @@ const blockTemplates: Record<string, JSONContent> = {
 	},
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
+	mm: { type: "lines", attrs: { kind: "mm", rows: 6 } },
+	space: { type: "lines", attrs: { kind: "space", rows: 4 } },
 	pagebreak: { type: "pageBreak" },
 	table: {
 		type: "table",
@@ -474,6 +476,8 @@ const commands: Record<string, () => void> = {
 	subtasks: () => insertTaskPart(blockTemplates.subtasks),
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	grid: () => insertInTaskOrAfter(blockTemplates.grid),
+	mm: () => insertInTaskOrAfter(blockTemplates.mm),
+	space: () => insertInTaskOrAfter(blockTemplates.space),
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
 	score: () => insertAfterCurrentBlock(blockTemplates.score),
 	qr: async () => {
@@ -503,11 +507,12 @@ const commands: Record<string, () => void> = {
 	},
 	gap: async () => {
 		const { from, to } = editor.state.selection;
-		const answer = from === to ? await editValue(editor, caret(from), { ...gapOptions, value: "" }) : editor.state.doc.textBetween(from, to);
-		if (answer) {
-			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer } }).run();
+		const gap = from === to ? await editValueAndWidth(editor, caret(from), { ...gapOptions, value: "", width: null }) : { value: editor.state.doc.textBetween(from, to), width: null };
+		if (gap?.value) {
+			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer: gap.value, width: gap.width } }).run();
 		}
 	},
+	answerLine: () => editor.chain().focus().insertContent({ type: "answerLine" }).run(),
 	link: async () => {
 		if (editor.isActive("link")) {
 			editor.chain().focus().extendMarkRange("link").unsetLink().run();

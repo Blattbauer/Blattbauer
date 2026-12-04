@@ -377,6 +377,32 @@ describe("text format", () => {
 		click("[data-command=link]");
 		expect(markdown()).toBe("Watch the video.<https://example.org/more>\n");
 	});
+
+	it("adds a gap with a formula and a fixed width from the popover", async () => {
+		editor.commands.setContent({ type: "paragraph", content: [{ type: "text", text: "Sum: " }] });
+		editor.commands.setTextSelection(6);
+		click("[data-command=gap]");
+		const [answer, width] = [...document.querySelectorAll(".value-popover")].at(-1)!.querySelectorAll("input");
+		answer.value = "$\\frac{5}{6}$";
+		width.value = "3";
+		press(answer, "Enter");
+		await until(() => editor.getJSON().content![0].content!.length > 1, "the gap");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Sum: [[$\\frac{5}{6}$]]{width=3}\n");
+		expect(document.querySelector(".ProseMirror .gap .katex")).not.toBeNull();
+	});
+
+	it("adds an answer line where the cursor is, also in a table cell", () => {
+		editor.commands.setContent({ type: "paragraph", content: [{ type: "text", text: "Name: " }] });
+		editor.commands.setTextSelection(7);
+		click("[data-command=answerLine]");
+		click("[data-command=table]");
+		click("[data-command=answerLine]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
+			"Name: :line[]\n\n| :line[] |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect(document.querySelectorAll(".ProseMirror .answer-line")).toHaveLength(2);
+	});
 });
 
 describe("blocks menu", () => {
@@ -396,6 +422,16 @@ describe("blocks menu", () => {
 		const [task, , grid] = editor.getJSON().content!;
 		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "lines", "paragraph"]);
 		expect(grid).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
+	});
+
+	it("adds millimetre paper and empty space into the task the cursor is in", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Draw." }] }] }]);
+		editor.commands.setTextSelection(4);
+		click("[data-command=space]");
+		editor.commands.setTextSelection(4);
+		click("[data-command=mm]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nDraw.\n\n::mm{rows=6}\n\n::space{rows=4}\n:::\n");
 	});
 
 	it("puts a block in place of the empty paragraph the cursor is in instead of leaving an empty line", () => {
