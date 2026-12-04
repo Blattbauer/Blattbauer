@@ -45,7 +45,7 @@ describe("worksheet markdown", () => {
 	});
 
 	it("keeps content it does not understand unchanged", () => {
-		const source = "Intro with a [link](https://example.org) and `code`.\n\n> A quote\n\n| Left aligned |\n|:---|\n| 1 |\n";
+		const source = "Intro with a [link](https://example.org) and `code`.\n\n> A quote\n";
 
 		expect(roundTrip(source)).toBe(source);
 	});
@@ -135,15 +135,32 @@ describe("worksheet markdown", () => {
 	});
 
 	it.each([
-		[":::table{striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", true, "tableHeader"],
-		[":::table{header=none striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", true, "tableCell"],
-		[":::table{header=none}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", false, "tableCell"],
-	])("reads and writes the options of %j", (source, striped, firstCell) => {
+		[":::table{striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: true, borderless: false, valign: null }, "tableHeader"],
+		[":::table{header=none striped}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: true, borderless: false, valign: null }, "tableCell"],
+		[":::table{header=none}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: false, borderless: false, valign: null }, "tableCell"],
+		[":::table{borderless}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: false, borderless: true, valign: null }, "tableHeader"],
+		[":::table{valign=middle}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: false, borderless: false, valign: "middle" }, "tableHeader"],
+		[":::table{header=none striped borderless valign=middle widths=30,70}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n", { striped: true, borderless: true, valign: "middle" }, "tableCell"],
+	])("reads and writes the options of %j", (source, attrs, firstCell) => {
 		const [table] = parseWorksheet(source).content.content!;
 
-		expect(table.attrs).toEqual({ striped });
+		expect(table.attrs).toEqual(attrs);
 		expect(table.content![0].content![0].type).toBe(firstCell);
 		expect(roundTrip(source)).toBe(source);
+	});
+
+	it.each([
+		"| Name | Points | Grade |\n| :--- | :---: | ---: |\n| Anna | 12 | 2 |\n",
+		"| A | B |\n| --- | ---: |\n| 1 | 2 |\n",
+		":::table{header=none borderless}\n| A | B |\n| :---: | --- |\n| 1 | 2 |\n:::\n",
+	])("reads and writes the column alignment of %j", source => {
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("gives every cell of a column its alignment", () => {
+		const [table] = parseWorksheet("| A | B | C |\n| :--- | :---: | ---: |\n| 1 | 2 | 3 |\n").content.content!;
+
+		expect(table.content!.map(row => row.content!.map(cell => cell.attrs?.align))).toEqual([["left", "center", "right"], ["left", "center", "right"]]);
 	});
 
 	it.each([
@@ -178,6 +195,8 @@ describe("worksheet markdown", () => {
 		":::table{widths=50,50}\n| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n",
 		":::table{striped=no}\n| A |\n| --- |\n| 1 |\n:::\n",
 		":::table{color=red}\n| A |\n| --- |\n| 1 |\n:::\n",
+		":::table{valign=bottom}\n| A |\n| --- |\n| 1 |\n:::\n",
+		":::table{borderless=yes}\n| A |\n| --- |\n| 1 |\n:::\n",
 	])("keeps a table with unknown options as it is in %j", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 		expect(roundTrip(source)).toBe(source);

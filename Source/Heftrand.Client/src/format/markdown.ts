@@ -147,9 +147,13 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			const tableOptions = Object.entries(node.attributes ?? {});
 			const tableWidths = widthsOf(node.attributes?.widths, table?.children?.[0]?.children?.length ?? 0);
 			const knownOptions = tableOptions.length > 0 && tableOptions.every(([key, value]) =>
-				(key === "header" && value === "none") || (key === "striped" && value === "") || (key === "widths" && tableWidths));
-			if (node.name === "table" && knownOptions && table?.type === "table" && !table.align?.some(Boolean) && rest.length === 0) {
-				return { ...tableOf(table, source, node.attributes?.header !== "none", tableWidths), attrs: { striped: "striped" in node.attributes! } };
+				(key === "header" && value === "none") || ((key === "striped" || key === "borderless") && value === "") ||
+				(key === "valign" && value === "middle") || (key === "widths" && tableWidths));
+			if (node.name === "table" && knownOptions && table?.type === "table" && rest.length === 0) {
+				return {
+					...tableOf(table, source, node.attributes?.header !== "none", tableWidths),
+					attrs: { striped: "striped" in node.attributes!, borderless: "borderless" in node.attributes!, valign: node.attributes?.valign ?? null },
+				};
 			}
 			if (node.name === "columns" && context === "top" && (node.children ?? []).length > 0) {
 				const widths = widthsOf(node.attributes?.widths, node.children!.length);
@@ -172,10 +176,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			break;
 		}
 		case "table":
-			if (!node.align?.some(Boolean)) {
-				return tableOf(node, source, true);
-			}
-			break;
+			return tableOf(node, source, true);
 		case "list":
 			if (context === "task" && isChoiceList(node)) {
 				return {
@@ -489,10 +490,17 @@ function serializeBlock(node: JSONContent): string {
 		case "table": {
 			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
-			const table = [line(header), line(header.map(() => "---")), ...body.map(line)].join("\n");
+			const delimiters = (node.content?.[0]?.content ?? []).map(cell => alignDelimiters[cell.attrs?.align] ?? "---");
+			const table = [line(header), line(delimiters), ...body.map(line)].join("\n");
 			const highlighted = node.content?.[0]?.content?.every(cell => cell.type === "tableHeader") ?? true;
 			const widths = columnWidths(node);
-			const options = [highlighted ? "" : "header=none", node.attrs?.striped ? "striped" : "", widths ? `widths=${widths.join(",")}` : ""].filter(Boolean);
+			const options = [
+				highlighted ? "" : "header=none",
+				node.attrs?.striped ? "striped" : "",
+				node.attrs?.borderless ? "borderless" : "",
+				node.attrs?.valign === "middle" ? "valign=middle" : "",
+				widths ? `widths=${widths.join(",")}` : "",
+			].filter(Boolean);
 			return options.length > 0 ? container("table", options, table) : table;
 		}
 		case "raw":
@@ -510,18 +518,30 @@ function serializeCell(cell: JSONContent): string {
 	return (cell.content ?? []).map(paragraph => serializeInline(paragraph.content ?? [])).join(" ").replace(/(?<!\\)((?:\\\\)*)\|/g, "$1\\|");
 }
 
-/** GFM always has a header row, so a table whose first row is not highlighted, or whose rows are striped, comes in a `:::table{header=none striped}` container. */
+const alignDelimiters: Record<string, string> = { left: ":---", center: ":---:", right: "---:" };
+
+/**
+ * GFM always has a header row, so a table whose first row is not highlighted, or with other options such as striped rows,
+ * no borders or vertically centered cells, comes in a `:::table{header=none striped borderless valign=middle}` container.
+ * Columns are aligned in the GFM delimiter row, which every cell of the column keeps.
+ */
 function tableOf(node: MdNode, source: string, header: boolean, widths?: number[]): JSONContent {
 	const width = node.children?.[0]?.children?.length ?? 0;
 	return {
 		type: "table",
 		content: (node.children ?? []).map((row, index) => ({
 			type: "tableRow",
-			content: Array.from({ length: width }, (_, column) => ({
-				type: index === 0 && header ? "tableHeader" : "tableCell",
-				...widths ? { attrs: { colwidth: [Math.round(widths[column] / 100 * sheetWidth)] } } : {},
-				content: [withContent({ type: "paragraph" }, unescapeCellMath(parseInline(row.children?.[column]?.children ?? [], source, [])))],
-			})),
+			content: Array.from({ length: width }, (_, column) => {
+				const attrs = {
+					...widths ? { colwidth: [Math.round(widths[column] / 100 * sheetWidth)] } : {},
+					...node.align?.[column] ? { align: node.align[column] } : {},
+				};
+				return {
+					type: index === 0 && header ? "tableHeader" : "tableCell",
+					...Object.keys(attrs).length > 0 ? { attrs } : {},
+					content: [withContent({ type: "paragraph" }, unescapeCellMath(parseInline(row.children?.[column]?.children ?? [], source, [])))],
+				};
+			}),
 		})),
 	};
 }

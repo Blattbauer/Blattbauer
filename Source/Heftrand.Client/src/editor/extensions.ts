@@ -1,6 +1,7 @@
-import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
+import { Mark, Node, mergeAttributes, type Command, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection } from "@tiptap/pm/state";
+import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { isInTable, selectedRect, TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
@@ -1096,13 +1097,23 @@ class PercentTableView extends TableView {
 	}
 }
 
+export type ColumnAlign = "left" | "center" | "right";
+
 declare module "@tiptap/core" {
 	interface Commands<ReturnType> {
-		stripedTable: { toggleStripes: () => ReturnType };
+		stripedTable: {
+			toggleStripes: () => ReturnType;
+			toggleBorderless: () => ReturnType;
+			toggleVerticalCenter: () => ReturnType;
+			setColumnAlign: (align: ColumnAlign | null) => ReturnType;
+		};
 	}
 }
 
-/** Rows shaded in turn, which guide the eye along long rows such as those of a self-assessment. */
+/**
+ * Rows shaded in turn, which guide the eye along long rows such as those of a self-assessment, tables without borders,
+ * which lay out text without looking like a form, and cells centered vertically.
+ */
 export const StripedTable = Table.extend({
 	addAttributes() {
 		return {
@@ -1112,25 +1123,96 @@ export const StripedTable = Table.extend({
 				parseHTML: element => element.hasAttribute("data-striped"),
 				renderHTML: attributes => attributes.striped ? { "data-striped": "" } : {},
 			},
-		};
-	},
-	addCommands() {
-		return {
-			...this.parent?.(),
-			toggleStripes: () => ({ state, tr, dispatch }) => {
-				const { $from } = state.selection;
-				for (let depth = $from.depth; depth > 0; depth--) {
-					const node = $from.node(depth);
-					if (node.type.name === this.name) {
-						dispatch?.(tr.setNodeMarkup($from.before(depth), undefined, { ...node.attrs, striped: !node.attrs.striped }));
-						return true;
-					}
-				}
-				return false;
+			borderless: {
+				default: false,
+				parseHTML: element => element.hasAttribute("data-borderless"),
+				renderHTML: attributes => attributes.borderless ? { "data-borderless": "" } : {},
+			},
+			valign: {
+				default: null,
+				parseHTML: element => element.getAttribute("data-valign") === "middle" ? "middle" : null,
+				renderHTML: attributes => attributes.valign ? { "data-valign": attributes.valign } : {},
 			},
 		};
 	},
+	addCommands() {
+		const toggle = (change: (attrs: Record<string, unknown>) => Record<string, unknown>): Command => ({ state, tr, dispatch }) => {
+			const { $from } = state.selection;
+			for (let depth = $from.depth; depth > 0; depth--) {
+				const node = $from.node(depth);
+				if (node.type.name === this.name) {
+					dispatch?.(tr.setNodeMarkup($from.before(depth), undefined, { ...node.attrs, ...change(node.attrs) }));
+					return true;
+				}
+			}
+			return false;
+		};
+		return {
+			...this.parent?.(),
+			toggleStripes: () => toggle(attrs => ({ striped: !attrs.striped })),
+			toggleBorderless: () => toggle(attrs => ({ borderless: !attrs.borderless })),
+			toggleVerticalCenter: () => toggle(attrs => ({ valign: attrs.valign ? null : "middle" })),
+			setColumnAlign: align => ({ state, tr, dispatch }) => {
+				if (!isInTable(state)) {
+					return false;
+				}
+				const { map, tableStart, left, right } = selectedRect(state);
+				for (let row = 0; row < map.height; row++) {
+					for (let column = left; column < right; column++) {
+						const pos = tableStart + map.map[row * map.width + column];
+						tr.setNodeMarkup(pos, undefined, { ...tr.doc.nodeAt(pos)!.attrs, align });
+					}
+				}
+				dispatch?.(tr);
+				return true;
+			},
+		};
+	},
+	addProseMirrorPlugins() {
+		return [...this.parent?.() ?? [], new Plugin({ appendTransaction: (transactions, _, state) => alignColumns(transactions, state, this.name) })];
+	},
 });
+
+/**
+ * Markdown aligns whole columns, so cells of added rows take the alignment of the first row,
+ * as they are shown after the worksheet is opened again.
+ */
+function alignColumns(transactions: readonly Transaction[], state: EditorState, name: string): Transaction | null {
+	if (!transactions.some(transaction => transaction.docChanged)) {
+		return null;
+	}
+	const tr = state.tr;
+	state.doc.descendants((node, pos) => {
+		if (node.type.name !== name) {
+			return !node.isTextblock;
+		}
+		const map = TableMap.get(node);
+		for (let column = 0; column < map.width; column++) {
+			const align = node.nodeAt(map.map[column])?.attrs.align ?? null;
+			for (let row = 1; row < map.height; row++) {
+				const offset = map.map[row * map.width + column];
+				const cell = node.nodeAt(offset)!;
+				if (cell.attrs.align !== align) {
+					tr.setNodeMarkup(pos + 1 + offset, undefined, { ...cell.attrs, align });
+				}
+			}
+		}
+		return false;
+	});
+	return tr.docChanged ? tr : null;
+}
+
+/** The alignment of the column a cell is in, which Markdown writes in the row under the first one. */
+function alignedCell(this: { parent?: () => Record<string, unknown> }) {
+	return {
+		...this.parent?.(),
+		align: {
+			default: null,
+			parseHTML: (element: HTMLElement) => ["left", "center", "right"].includes(element.dataset.align ?? "") ? element.dataset.align : null,
+			renderHTML: (attributes: Record<string, unknown>) => attributes.align ? { "data-align": attributes.align } : {},
+		},
+	};
+}
 
 /** An empty circle to tick, for answers that are no multiple choice task, such as a self-assessment in a table. */
 export const Circle = Node.create({
@@ -1207,8 +1289,8 @@ export const extensions = [
 	PageBreak,
 	StripedTable.configure({ resizable: true, View: PercentTableView }),
 	TableRow,
-	TableHeader.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),
-	TableCell.extend({ content: "paragraph", addKeyboardShortcuts: newLineInCell }),
+	TableHeader.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
+	TableCell.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
 	Circle,
 	Qr,
 	Image,

@@ -2157,6 +2157,23 @@ body.dragging {
 	print-color-adjust: exact;
 }
 
+/* A faint guide keeps the cells of a table without borders findable while editing. */
+.ProseMirror table[data-borderless] :is(th, td) {
+	border: 1px dashed #d0d0d0;
+}
+
+.ProseMirror table[data-valign="middle"] :is(th, td) {
+	vertical-align: middle;
+}
+
+.ProseMirror :is(th, td)[data-align="center"] {
+	text-align: center;
+}
+
+.ProseMirror :is(th, td)[data-align="right"] {
+	text-align: right;
+}
+
 .ProseMirror table[data-striped] tr:nth-child(even) > td {
 	background: #e6e6e6;
 	print-color-adjust: exact;
@@ -2468,6 +2485,10 @@ dialog input {
 	.task,
 	.ProseMirror tr {
 		break-inside: avoid;
+	}
+
+	.ProseMirror table[data-borderless] :is(th, td) {
+		border: none;
 	}
 
 	.page-break {

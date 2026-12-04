@@ -624,6 +624,50 @@ describe("blocks menu", () => {
 		expect(toggle.getAttribute("aria-pressed")).toBe("false");
 	});
 
+	it("hides the cell borders and centers the cells vertically in the table the cursor is in", () => {
+		const borderless = document.querySelector("[data-table=toggleBorderless]")!;
+		const middle = document.querySelector("[data-table=toggleVerticalCenter]")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=table]");
+		expect([borderless.getAttribute("aria-pressed"), middle.getAttribute("aria-pressed")]).toEqual(["false", "false"]);
+
+		click("[data-table=toggleBorderless]");
+		click("[data-table=toggleVerticalCenter]");
+		expect(markdown()).toBe("Before.\n\n:::table{borderless valign=middle}\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n:::\n");
+		expect([borderless.getAttribute("aria-pressed"), middle.getAttribute("aria-pressed")]).toEqual(["true", "true"]);
+		const table = document.querySelector(".ProseMirror table")!;
+		expect([table.hasAttribute("data-borderless"), table.getAttribute("data-valign")]).toEqual([true, "middle"]);
+
+		click("[data-table=toggleBorderless]");
+		click("[data-table=toggleVerticalCenter]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect([borderless.getAttribute("aria-pressed"), middle.getAttribute("aria-pressed")]).toEqual(["false", "false"]);
+	});
+
+	it("aligns the column the cursor is in and gives added rows its alignment", () => {
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		const pressed = () => [...document.querySelectorAll("[data-table-align]")].map(button => button.getAttribute("aria-pressed"));
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=table]");
+		editor.commands.goToNextCell();
+		expect(pressed()).toEqual(["true", "false", "false"]);
+
+		click("[data-table-align=center]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | :---: | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect(pressed()).toEqual(["false", "true", "false"]);
+		expect(document.querySelectorAll(".ProseMirror [data-align=center]")).toHaveLength(3);
+
+		click("[data-table=addRowAfter]");
+		expect(document.querySelectorAll(".ProseMirror [data-align=center]")).toHaveLength(4);
+		click("[data-table-align=right]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | ---: | --- |\n|  |  |  |\n|  |  |  |\n|  |  |  |\n");
+
+		click("[data-table-align=left]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n|  |  |  |\n");
+		expect(pressed()).toEqual(["true", "false", "false"]);
+	});
+
 	it("turns the highlighted first row of a table off and on again", () => {
 		const toggle = document.querySelector("[data-table=toggleHeaderRow]")!;
 		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
