@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { t } from "../i18n";
 
 export interface EditOptions {
 	label: string;
@@ -29,6 +30,7 @@ export function editValue(editor: Editor, anchor: DOMRect, options: EditOptions)
 	if (options.preview) {
 		const preview = document.createElement("div");
 		preview.className = "value-preview";
+		preview.dataset.empty = t("Preview");
 		const show = () => options.preview!(preview, input.value);
 		input.addEventListener("input", show);
 		show();
@@ -41,7 +43,7 @@ export function editValue(editor: Editor, anchor: DOMRect, options: EditOptions)
 		popover.append(hint);
 	}
 	const done = document.createElement("button");
-	done.textContent = "Done";
+	done.textContent = t("Done");
 	popover.append(done);
 	document.body.append(popover);
 

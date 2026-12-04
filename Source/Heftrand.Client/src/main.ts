@@ -12,6 +12,9 @@ import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown"
 import { showFooter } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
+import { type Language, language, setLanguage, t, translatePage } from "./i18n";
+
+translatePage(document.body);
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const title = element<HTMLInputElement>("title");
@@ -41,10 +44,10 @@ const editor = new Editor({
 function describe(error: unknown): string {
 	const message = (error as Error).message;
 	if (message.includes("403")) {
-		return "GitHub refused access. Check that the token is valid and has Contents: Read and write on this repository.";
+		return t("GitHub refused access. Check that the token is valid and has Contents: Read and write on this repository.");
 	}
 	if (message.includes("404")) {
-		return "GitHub knows no repository at this address, or the token has no access to it.";
+		return t("GitHub knows no repository at this address, or the token has no access to it.");
 	}
 	return message;
 }
@@ -62,24 +65,12 @@ function queue<T>(work: () => Promise<T>): Promise<T> {
 }
 
 function changed() {
-	updateTotal();
 	if (loading || !repository) {
 		return;
 	}
-	setStatus("Unsaved changes", "pending");
+	setStatus(t("Unsaved changes"), "pending");
 	clearTimeout(saveTimer);
 	saveTimer = window.setTimeout(() => void save(), 800);
-}
-
-function updateTotal() {
-	let total = 0;
-	editor.state.doc.descendants(node => {
-		if (node.type.name === "task") {
-			total += Number(node.attrs.points) || 0;
-		}
-	});
-	element("total").textContent = String(total);
-	element("sheet-footer").hidden = total === 0;
 }
 
 function currentMarkdown(): string {
@@ -107,7 +98,7 @@ function save(): Promise<void> {
 		if (!file) {
 			await showFiles();
 		}
-		setStatus("Saved in this browser");
+		setStatus(t("Saved in this browser"));
 		clearTimeout(commitTimer);
 		commitTimer = window.setTimeout(() => void commitAndSync(), 15000);
 	});
@@ -126,16 +117,16 @@ async function commitAndSync(): Promise<void> {
 	try {
 		const committed = await queue(() => repository!.commit(file ? `Update ${file}` : "Update worksheets"));
 		if (committed) {
-			setStatus("Saved as a new version");
+			setStatus(t("Saved as a new version"));
 			await showHistory();
 		}
 		if (navigator.onLine) {
 			await sync();
 		} else {
-			setStatus("Offline: changes will sync later", "pending");
+			setStatus(t("Offline: changes will sync later"), "pending");
 		}
 	} catch (error) {
-		setStatus(`Saving failed: ${(error as Error).message}`, "error");
+		setStatus(t("Saving failed: {error}", { error: (error as Error).message }), "error");
 	}
 }
 
@@ -144,10 +135,10 @@ async function sync(): Promise<boolean> {
 	if (!repository) {
 		return false;
 	}
-	setStatus("Syncing…", "pending");
+	setStatus(t("Syncing…"), "pending");
 	try {
 		await queue(() => repository!.sync());
-		setStatus("Synced");
+		setStatus(t("Synced"));
 		await showFiles();
 		if (currentFile && saveTimer === undefined) {
 			// Typing during the read must not be replaced by the older file.
@@ -160,7 +151,7 @@ async function sync(): Promise<boolean> {
 		await showHistory();
 		return true;
 	} catch (error) {
-		setStatus(`Sync failed: ${describe(error)}`, "error");
+		setStatus(t("Sync failed: {error}", { error: describe(error) }), "error");
 		return false;
 	}
 }
@@ -176,7 +167,6 @@ function load(markdown: string) {
 	loading = true;
 	editor.commands.setContent(worksheet.content);
 	loading = false;
-	updateTotal();
 }
 
 function showPrintDetails() {
@@ -201,7 +191,7 @@ async function open(file: string) {
 
 /** Refreshes everything that lists the worksheets: the name in the header, the suggestions in the details and the library. */
 async function showFiles() {
-	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : "No worksheet";
+	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : t("No worksheet");
 	const entries = await catalog();
 	const folders = new Set<string>();
 	for (const entry of entries) {
@@ -255,9 +245,9 @@ async function showHistory() {
 		const message = document.createElement("small");
 		message.textContent = version.message;
 		button.append(date, message);
-		button.title = "Restore this version";
+		button.title = t("Restore this version");
 		button.addEventListener("click", async () => {
-			if (confirm(`Restore the version from ${version.date.toLocaleString()}? Your current version stays in the history.`)) {
+			if (confirm(t("Restore the version from {date}? Your current version stays in the history.", { date: version.date.toLocaleString() }))) {
 				load(await repository!.readVersion(version.oid, file));
 				await save();
 			}
@@ -288,7 +278,7 @@ async function newWorksheet(folder: string) {
 		settingsDialog.showModal();
 		return;
 	}
-	const name = prompt(folder ? `Name of the new worksheet in ${folder}` : "Name of the new worksheet");
+	const name = prompt(folder ? t("Name of the new worksheet in {folder}", { folder }) : t("Name of the new worksheet"));
 	const slug = slugify(name ?? "");
 	if (!name || !slug) {
 		return;
@@ -313,7 +303,7 @@ async function copyWorksheet(file: string) {
 	}
 	const original = parseWorksheet(await queue(() => repository!.read(file)));
 	const title = String(original.meta.title ?? fileName(file));
-	const name = prompt("Name of the copy", `${title} (copy)`);
+	const name = prompt(t("Name of the copy"), t("{title} (copy)", { title }));
 	const slug = slugify(name ?? "");
 	if (!name || !slug) {
 		return;
@@ -325,7 +315,7 @@ async function copyWorksheet(file: string) {
 }
 
 async function connect(settings: Settings) {
-	setStatus("Opening repository…", "pending");
+	setStatus(t("Opening repository…"), "pending");
 	try {
 		repository = await Repository.open(settings);
 		currentFile = undefined;
@@ -337,11 +327,11 @@ async function connect(settings: Settings) {
 		} else {
 			await showFiles();
 			if (synced) {
-				setStatus("Connected. Start writing your first worksheet");
+				setStatus(t("Connected. Start writing your first worksheet"));
 			}
 		}
 	} catch (error) {
-		setStatus(`Could not open the repository: ${describe(error)}`, "error");
+		setStatus(t("Could not open the repository: {error}", { error: describe(error) }), "error");
 	}
 }
 
@@ -469,7 +459,7 @@ function showTextStyle() {
 		button.setAttribute("aria-pressed", String(editor.isActive(button.dataset.format!)));
 	}
 	const size = String(editor.getAttributes("textSize").size ?? "");
-	element("size-value").textContent = size === "small" ? "Small" : size === "large" ? "Large" : "Normal";
+	element("size-value").textContent = t(size === "small" ? "Small" : size === "large" ? "Large" : "Normal");
 	const color = String(editor.getAttributes("textColor").color ?? "");
 	element("color-value").dataset.color = color;
 	for (const [menu, attribute, value] of [["size-menu", "size", size], ["color-menu", "color", color]]) {
@@ -538,7 +528,7 @@ element<HTMLInputElement>("image-input").addEventListener("change", async event 
 		return;
 	}
 	if (!repository) {
-		setStatus("Connect a repository to add images", "error");
+		setStatus(t("Connect a repository to add images"), "error");
 		return;
 	}
 	const { path, bytes } = await imagePath(file);
@@ -596,7 +586,21 @@ element("file-button").addEventListener("click", async () => {
 		});
 	}
 });
-element("open-settings").addEventListener("click", () => {
+for (const button of document.querySelectorAll<HTMLElement>("[data-language]")) {
+	button.setAttribute("aria-pressed", String(button.dataset.language === language));
+	button.addEventListener("click", async () => {
+		if (button.dataset.language === language) {
+			return;
+		}
+		setLanguage(button.dataset.language as Language);
+		if (saveTimer !== undefined) {
+			await save();
+		}
+		location.reload();
+	});
+}
+element("open-connection").addEventListener("click", () => {
+	element("settings-menu").hidePopover();
 	const settings = readSettings();
 	for (const [key, value] of Object.entries(settings ?? {})) {
 		(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
@@ -611,12 +615,12 @@ settingsForm.addEventListener("submit", async event => {
 	event.preventDefault();
 	const settings = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
 	const error = element("settings-error");
-	error.textContent = "Checking the connection…";
+	error.textContent = t("Checking the connection…");
 	settingsForm.inert = true;
 	try {
 		await Repository.check(settings);
 	} catch (failure) {
-		error.textContent = navigator.onLine ? describe(failure) : "You are offline. Connect to the internet to check the repository.";
+		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the repository.");
 		return;
 	} finally {
 		settingsForm.inert = false;
@@ -649,6 +653,6 @@ const settings = readSettings();
 if (settings) {
 	void connect(settings);
 } else {
-	setStatus("Connect a repository to start", "pending");
+	setStatus(t("Connect a repository to start"), "pending");
 	settingsDialog.showModal();
 }

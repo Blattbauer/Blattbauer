@@ -75,7 +75,7 @@
 			<label><input type="radio" name="mode" value="solution">Solution</label>
 		</span>
 		<button id="print" class="icon-button" title="Print or save as PDF"><svg class="icon"><use href="#i-print"/></svg></button>
-		<button id="open-settings" class="icon-button" title="Repository"><svg class="icon"><use href="#i-settings"/></svg></button>
+		<button id="open-settings" class="icon-button" popovertarget="settings-menu" title="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
 	</header>
 	<section id="library" class="library" hidden>
 		<header class="library-header">
@@ -91,6 +91,14 @@
 			<ul id="library-list" class="library-list"></ul>
 		</div>
 	</section>
+	<div id="settings-menu" class="menu style-menu settings-menu" popover>
+		<h3>Language</h3>
+		<div class="style-options">
+			<button data-language="en" lang="en">English</button>
+			<button data-language="de" lang="de">Deutsch</button>
+		</div>
+		<button id="open-connection"><svg class="icon"><use href="#i-sync"/></svg>Repository connection…</button>
+	</div>
 	<div id="history-menu" class="menu" popover>
 		<div class="menu-header">
 			<span>Version history</span>
@@ -188,7 +196,6 @@
 					<button class="icon-button" data-table="deleteRow" title="Delete row"><svg class="icon"><use href="#i-row-delete"/></svg></button>
 					<button class="icon-button" data-table="deleteColumn" title="Delete column"><svg class="icon"><use href="#i-column-delete"/></svg></button>
 				</div>
-				<footer id="sheet-footer" class="sheet-footer" hidden>You scored <span class="blank"></span> of <span id="total">0</span> points.</footer>
 			</article>
 		</main>
 		<aside id="details-panel" class="details">
@@ -241,7 +248,7 @@
 	</div>
 	<dialog id="settings">
 		<form method="dialog">
-			<h2>Repository</h2>
+			<h2>Repository connection</h2>
 			<p>Heftrand keeps your worksheets in a GitHub repository of your own and a copy of it in this browser.</p>
 			<label>Repository address<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of a repository on GitHub, for example https://github.com/you/worksheets" required></label>
 			<label>Access token<input name="token" type="password" required></label>

@@ -1033,6 +1033,19 @@ body.dragging {
 	gap: 0.25rem;
 }
 
+.settings-menu > button {
+	width: 100%;
+	margin-top: 0.25rem;
+	justify-content: flex-start;
+	border-color: transparent;
+	background: transparent;
+	white-space: nowrap;
+}
+
+.settings-menu > button:hover {
+	background: var(--hover);
+}
+
 .style-options button {
 	border-color: transparent;
 	background: transparent;
@@ -1310,21 +1323,6 @@ pre.raw {
 	padding: 0.5rem;
 }
 
-.sheet-footer[hidden] {
-	display: none;
-}
-
-.sheet-footer {
-	margin-top: 2rem;
-	padding-top: 0.5rem;
-	border-top: 1px solid var(--line);
-}
-
-.blank {
-	display: inline-block;
-	width: 3rem;
-	border-bottom: 1px solid var(--ink);
-}
 
 dialog {
 	width: min(32rem, 90vw);
@@ -1418,7 +1416,7 @@ dialog input {
 }
 
 .value-preview:empty::after {
-	content: "Preview";
+	content: attr(data-empty);
 	color: var(--muted);
 	font-size: 0.9rem;
 }

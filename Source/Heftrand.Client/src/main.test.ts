@@ -220,12 +220,25 @@ describe("repository dialog", () => {
 	const error = element("settings-error");
 
 	function submit(changes: Record<string, string>) {
-		element("open-settings").click();
+		element("open-connection").click();
 		for (const [name, value] of Object.entries(changes)) {
 			(form.elements.namedItem(name) as HTMLInputElement).value = value;
 		}
 		form.requestSubmit(connect);
 	}
+
+	it("is one entry of the settings menu, next to the language", () => {
+		const menu = element("settings-menu");
+
+		expect(element("open-settings").getAttribute("popovertarget")).toBe("settings-menu");
+		expect(menu.querySelector("[data-language=en]")!.getAttribute("aria-pressed")).toBe("true");
+		expect(menu.querySelector("[data-language=de]")!.getAttribute("aria-pressed")).toBe("false");
+		menu.showPopover();
+		element("open-connection").click();
+		expect(menu.dataset.popoverOpen).toBeUndefined();
+		expect(element<HTMLDialogElement>("settings").open).toBe(true);
+		form.requestSubmit(form.querySelector<HTMLButtonElement>("button[value=cancel]")!);
+	});
 
 	it("keeps the dialog open and the settings unchanged when the token is wrong", async () => {
 		submit({ token: "wrong" });
@@ -339,19 +352,17 @@ describe("blocks menu", () => {
 		expect(server.show("other", "Physics/styles.md")).toContain(`Look at the picture.\n\n![](${src}){width=50}\n`);
 	});
 
-	it("adds tasks without points and counts only the points turned on in the block tools", () => {
+	it("adds tasks without points and turns them on in the block tools", () => {
 		editor.commands.setContent("<p>Before.</p>");
 		editor.commands.setTextSelection(2);
 		click("[data-command=task]");
 
 		expect(editor.getJSON().content![1].attrs!.points).toBe(0);
-		expect(element("sheet-footer").hidden).toBe(true);
 		editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
 		expect(element("block-points").hidden).toBe(false);
 		click("#block-points");
 		expect(element("block-points").getAttribute("aria-pressed")).toBe("true");
-		expect(element("total").textContent).toBe("1");
-		expect(element("sheet-footer").hidden).toBe(false);
+		expect(editor.getJSON().content![1].attrs!.points).toBe(1);
 		editor.commands.setNodeSelection(0);
 		expect(element("block-points").hidden).toBe(true);
 	});

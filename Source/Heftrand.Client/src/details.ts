@@ -1,4 +1,6 @@
-export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "color" | "footer";
+import { t } from "./i18n";
+
+export type DetailKey ="folder" | "grade" | "difficulty" | "topics" | "description" | "color" | "footer";
 
 const form = document.getElementById("details") as HTMLFormElement;
 const chips = document.getElementById("topics")!;
@@ -72,7 +74,7 @@ function showTopics() {
 	chips.replaceChildren(...topics.map(topic => {
 		const remove = document.createElement("button");
 		remove.type = "button";
-		remove.title = `Remove ${topic}`;
+		remove.title = t("Remove {topic}", { topic });
 		remove.textContent = `${topic} ×`;
 		remove.addEventListener("click", () => {
 			topics = topics.filter(other => other !== topic);

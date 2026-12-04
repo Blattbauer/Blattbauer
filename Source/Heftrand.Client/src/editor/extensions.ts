@@ -6,6 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
 import { maxImageHeight, maxRows, minImageHeight, styleKeys } from "../format/markdown";
+import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
 import { editValue, type EditOptions } from "./popover";
@@ -53,11 +54,11 @@ export const Task = Node.create({
 			points.type = "number";
 			points.min = "0";
 			points.className = "task-points";
-			points.title = "Points";
+			points.title = t("Points");
 			points.addEventListener("change", () => setAttrs(editor, getPos, { points: Math.max(0, Number(points.value) || 0) }));
 			const label = document.createElement("input");
 			label.className = "task-points-label";
-			label.title = "Text after the points";
+			label.title = t("Text after the points");
 			label.placeholder = "P";
 			label.addEventListener("change", () => {
 				const text = label.value.trim();
@@ -143,7 +144,7 @@ export const Lines = Node.create({
 			rows.min = "1";
 			rows.max = String(maxRows);
 			rows.className = "lines-rows";
-			rows.title = "Rows";
+			rows.title = t("Rows");
 			rows.addEventListener("change", () => setAttrs(editor, getPos, { rows: Math.min(maxRows, Math.max(1, Math.round(Number(rows.value)) || 1)) }));
 			dom.append(rows);
 			const render = (current: PmNode) => {
@@ -204,7 +205,7 @@ export const Image = Node.create({
 				const button = tools.appendChild(document.createElement("button"));
 				button.type = "button";
 				button.className = "icon-button";
-				button.title = `Align ${align}`;
+				button.title = t({ left: "Align left", center: "Center", right: "Align right" }[align]);
 				button.dataset.align = align;
 				const icon = button.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
 				icon.classList.add("icon");
@@ -214,7 +215,7 @@ export const Image = Node.create({
 				return button;
 			});
 			const heightLabel = tools.appendChild(document.createElement("label"));
-			heightLabel.title = "Height in cm";
+			heightLabel.title = t("Height in cm");
 			const height = heightLabel.appendChild(document.createElement("input"));
 			height.type = "number";
 			height.className = "image-height";
@@ -234,7 +235,7 @@ export const Image = Node.create({
 			const img = frame.appendChild(document.createElement("img"));
 			const resize = frame.appendChild(document.createElement("span"));
 			resize.className = "image-resize";
-			resize.title = "Drag to resize";
+			resize.title = t("Drag to resize");
 			const show = (current: PmNode) => {
 				const { width, height: cm, align } = current.attrs;
 				frame.style.width = cm ? "" : `${width}%`;
@@ -292,9 +293,9 @@ export const Image = Node.create({
 });
 
 export const qrOptions = {
-	label: "Link for the QR code",
+	label: t("Link for the QR code"),
 	placeholder: "https://",
-	hint: "Students scan the code to open the link.",
+	hint: t("Students scan the code to open the link."),
 };
 
 /** Shows the code, or why there is none, because a link can be too long for a QR code. */
@@ -303,7 +304,7 @@ export function renderQr(element: HTMLElement, url: string) {
 		element.innerHTML = renderSVG(url, { border: 0 });
 		element.title = url;
 	} catch {
-		element.textContent = "This link is too long for a QR code.";
+		element.textContent = t("This link is too long for a QR code.");
 	}
 }
 
@@ -416,7 +417,7 @@ export const ChoiceItem = Node.create({
 			const box = document.createElement("input");
 			box.type = "checkbox";
 			box.contentEditable = "false";
-			box.title = "Correct answer";
+			box.title = t("Correct answer");
 			box.addEventListener("change", () => setAttrs(editor, getPos, { correct: box.checked }));
 			const contentDOM = document.createElement("span");
 			dom.append(box, contentDOM);
@@ -508,14 +509,14 @@ export function renderLatex(element: HTMLElement, latex: string) {
 }
 
 export const formulaOptions = {
-	label: "Formula (LaTeX)",
+	label: t("Formula (LaTeX)"),
 	placeholder: "\\frac{1}{2}",
 	preview: renderLatex,
 };
 
 export const gapOptions = {
-	label: "Answer for the gap",
-	hint: "Students see a blank line. The answer appears on the solution sheet.",
+	label: t("Answer for the gap"),
+	hint: t("Students see a blank line. The answer appears on the solution sheet."),
 };
 
 export const MathInline = Node.create({
@@ -570,7 +571,7 @@ export const Raw = Node.create({
 		return [{ tag: "pre.raw" }];
 	},
 	renderHTML({ node }) {
-		return ["pre", { class: "raw", title: "Not supported by Heftrand yet, kept as it is" }, node.attrs.source];
+		return ["pre", { class: "raw", title: t("Not supported by Heftrand yet, kept as it is") }, node.attrs.source];
 	},
 });
 
@@ -586,7 +587,7 @@ export const RawInline = Node.create({
 		return [{ tag: "code.raw" }];
 	},
 	renderHTML({ node }) {
-		return ["code", { class: "raw", title: "Not supported by Heftrand yet, kept as it is" }, node.attrs.source];
+		return ["code", { class: "raw", title: t("Not supported by Heftrand yet, kept as it is") }, node.attrs.source];
 	},
 });
 

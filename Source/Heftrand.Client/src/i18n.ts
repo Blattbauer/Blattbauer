@@ -1,0 +1,211 @@
+export type Language = "en" | "de";
+
+export const languages: Record<Language, string> = { en: "English", de: "Deutsch" };
+
+const languageKey = "heftrand.language";
+
+/** Texts are keyed by their English wording, so a missing translation shows the English text. */
+const german: Record<string, string> = {
+	"Library: find and open worksheets": "Bibliothek: Arbeitsblätter finden und öffnen",
+	"No worksheet": "Kein Arbeitsblatt",
+	"Undo (Ctrl+Z)": "Rückgängig (Strg+Z)",
+	"Redo (Ctrl+Y)": "Wiederholen (Strg+Y)",
+	"Folder, grade, difficulty, topics and description": "Ordner, Klasse, Schwierigkeit, Themen und Beschreibung",
+	"Version history": "Versionsverlauf",
+	"Show the worksheet or the solution": "Arbeitsblatt oder Lösung anzeigen",
+	"Worksheet": "Arbeitsblatt",
+	"Solution": "Lösung",
+	"Print or save as PDF": "Drucken oder als PDF speichern",
+	"Settings": "Einstellungen",
+	"Language": "Sprache",
+	"Repository connection…": "Repository-Verbindung…",
+	"Library": "Bibliothek",
+	"Search titles, descriptions and topics": "Titel, Beschreibungen und Themen durchsuchen",
+	"Create a worksheet": "Arbeitsblatt erstellen",
+	"Create a worksheet in {folder}": "Arbeitsblatt in {folder} erstellen",
+	"New worksheet": "Neues Arbeitsblatt",
+	"New in {folder}": "Neu in {folder}",
+	"Close (Esc)": "Schließen (Esc)",
+	"Folders": "Ordner",
+	"All worksheets": "Alle Arbeitsblätter",
+	"No worksheets yet. Create one with New.": "Noch keine Arbeitsblätter. Erstelle eines mit „Neues Arbeitsblatt“.",
+	"No worksheet matches these filters.": "Kein Arbeitsblatt passt zu diesen Filtern.",
+	"Grade {grade}": "Klasse {grade}",
+	"Copy {title} under a new name": "{title} unter neuem Namen kopieren",
+	"Save a new version and sync it (Ctrl+S)": "Neue Version speichern und synchronisieren (Strg+S)",
+	"Sync now": "Jetzt synchronisieren",
+	"No saved versions yet": "Noch keine gespeicherten Versionen",
+	"Restore this version": "Diese Version wiederherstellen",
+	"Restore the version from {date}? Your current version stays in the history.": "Die Version vom {date} wiederherstellen? Deine aktuelle Version bleibt im Verlauf.",
+	"Text format": "Textformat",
+	"Bold (Ctrl+B)": "Fett (Strg+B)",
+	"Italic (Ctrl+I)": "Kursiv (Strg+I)",
+	"Underline (Ctrl+U)": "Unterstrichen (Strg+U)",
+	"Highlight": "Hervorheben",
+	"Align left": "Linksbündig",
+	"Center": "Zentriert",
+	"Align right": "Rechtsbündig",
+	"Text size": "Schriftgröße",
+	"Size": "Größe",
+	"Small": "Klein",
+	"Normal": "Normal",
+	"Large": "Groß",
+	"Text color": "Textfarbe",
+	"Color": "Farbe",
+	"Default": "Standard",
+	"Formula": "Formel",
+	"Gap": "Lücke",
+	"Blocks": "Blöcke",
+	"Heading": "Überschrift",
+	"Info text": "Infotext",
+	"Task": "Aufgabe",
+	"Multiple choice": "Multiple Choice",
+	"Subtasks a), b), c)": "Teilaufgaben a), b), c)",
+	"Subtasks": "Teilaufgaben",
+	"Writing lines": "Schreiblinien",
+	"Grid": "Kästchen",
+	"Table": "Tabelle",
+	"QR code": "QR-Code",
+	"Image": "Bild",
+	"Border": "Rahmen",
+	"None": "Ohne",
+	"Line": "Linie",
+	"Dashed": "Gestrichelt",
+	"Bold": "Dick",
+	"Background": "Hintergrund",
+	"Pattern": "Muster",
+	"Stripes": "Streifen",
+	"Dots": "Punkte",
+	"Gray": "Grau",
+	"Yellow": "Gelb",
+	"Blue": "Blau",
+	"Green": "Grün",
+	"Pink": "Rosa",
+	"Red": "Rot",
+	"Orange": "Orange",
+	"Purple": "Lila",
+	"Title": "Titel",
+	"Subheadline, for example Mathematics · Numbers · Grade 7": "Unterzeile, zum Beispiel Mathematik · Zahlen · 7. Klasse",
+	"Select this block": "Diesen Block auswählen",
+	"Border and background": "Rahmen und Hintergrund",
+	"Points": "Punkte",
+	"Text after the points": "Text nach den Punkten",
+	"Duplicate": "Duplizieren",
+	"Delete": "Löschen",
+	"Highlight the first row": "Erste Zeile hervorheben",
+	"Add row below": "Zeile darunter einfügen",
+	"Add column to the right": "Spalte rechts einfügen",
+	"Delete row": "Zeile löschen",
+	"Delete column": "Spalte löschen",
+	"Details": "Details",
+	"Folder": "Ordner",
+	"Mathematics/Grade 6": "Mathematik/Klasse 6",
+	"Separate subfolders with /. Moving a worksheet starts a new version history.": "Unterordner mit / trennen. Wird ein Arbeitsblatt verschoben, beginnt ein neuer Versionsverlauf.",
+	"Subject": "Fach",
+	"Mathematics": "Mathematik",
+	"Grade": "Klasse",
+	"Not set": "Keine Angabe",
+	"Difficulty": "Schwierigkeit",
+	"Easy": "Leicht",
+	"Medium": "Mittel",
+	"Hard": "Schwer",
+	"Topics": "Themen",
+	"Add a topic and press Enter": "Thema eingeben und Enter drücken",
+	"Remove {topic}": "{topic} entfernen",
+	"Description": "Beschreibung",
+	"What the worksheet is for, for the library": "Wofür das Arbeitsblatt gedacht ist, für die Bibliothek",
+	"Print": "Druck",
+	"Header color": "Farbe der Kopfzeile",
+	"No color": "Keine Farbe",
+	"Footer": "Fußzeile",
+	"Page {page} of {pages}": "Seite {page} von {pages}",
+	"Printed at the bottom of every page. {page} and {pages} become the page number and the number of pages.": "Wird unten auf jede Seite gedruckt. {page} und {pages} werden zur Seitenzahl und zur Anzahl der Seiten.",
+	"Repository connection": "Repository-Verbindung",
+	"Heftrand keeps your worksheets in a GitHub repository of your own and a copy of it in this browser.": "Heftrand speichert deine Arbeitsblätter in einem eigenen GitHub-Repository und eine Kopie davon in diesem Browser.",
+	"Repository address": "Adresse des Repositorys",
+	"The address of a repository on GitHub, for example https://github.com/you/worksheets": "Die Adresse eines Repositorys auf GitHub, zum Beispiel https://github.com/du/arbeitsblaetter",
+	"Access token": "Zugriffstoken",
+	"A fine-grained personal access token with read and write access to the contents of this repository only.": "Ein „fine-grained personal access token“ mit Lese- und Schreibzugriff nur auf die Inhalte dieses Repositorys.",
+	"Your name": "Dein Name",
+	"Your email": "Deine E-Mail-Adresse",
+	"Cancel": "Abbrechen",
+	"Connect": "Verbinden",
+	"Rows": "Zeilen",
+	"Height in cm": "Höhe in cm",
+	"Drag to resize": "Ziehen, um die Größe zu ändern",
+	"Link for the QR code": "Link für den QR-Code",
+	"Students scan the code to open the link.": "Die Schülerinnen und Schüler scannen den Code, um den Link zu öffnen.",
+	"This link is too long for a QR code.": "Dieser Link ist zu lang für einen QR-Code.",
+	"Correct answer": "Richtige Antwort",
+	"Formula (LaTeX)": "Formel (LaTeX)",
+	"Answer for the gap": "Antwort für die Lücke",
+	"Students see a blank line. The answer appears on the solution sheet.": "Die Schülerinnen und Schüler sehen eine leere Linie. Die Antwort steht auf dem Lösungsblatt.",
+	"Not supported by Heftrand yet, kept as it is": "Wird von Heftrand noch nicht unterstützt und bleibt unverändert",
+	"Preview": "Vorschau",
+	"Done": "Fertig",
+	"Unsaved changes": "Ungespeicherte Änderungen",
+	"Saved in this browser": "In diesem Browser gespeichert",
+	"Saved as a new version": "Als neue Version gespeichert",
+	"Offline: changes will sync later": "Offline: Änderungen werden später synchronisiert",
+	"Saving failed: {error}": "Speichern fehlgeschlagen: {error}",
+	"Syncing…": "Synchronisiere…",
+	"Synced": "Synchronisiert",
+	"Sync failed: {error}": "Synchronisieren fehlgeschlagen: {error}",
+	"Name of the new worksheet": "Name des neuen Arbeitsblatts",
+	"Name of the new worksheet in {folder}": "Name des neuen Arbeitsblatts in {folder}",
+	"Name of the copy": "Name der Kopie",
+	"{title} (copy)": "{title} (Kopie)",
+	"Opening repository…": "Öffne Repository…",
+	"Connected. Start writing your first worksheet": "Verbunden. Schreibe dein erstes Arbeitsblatt",
+	"Could not open the repository: {error}": "Das Repository konnte nicht geöffnet werden: {error}",
+	"Connect a repository to add images": "Verbinde ein Repository, um Bilder einzufügen",
+	"Connect a repository to start": "Verbinde ein Repository, um zu beginnen",
+	"Checking the connection…": "Verbindung wird geprüft…",
+	"You are offline. Connect to the internet to check the repository.": "Du bist offline. Verbinde dich mit dem Internet, um das Repository zu prüfen.",
+	"GitHub refused access. Check that the token is valid and has Contents: Read and write on this repository.": "GitHub hat den Zugriff verweigert. Prüfe, ob das Token gültig ist und für dieses Repository „Contents: Read and write“ hat.",
+	"GitHub knows no repository at this address, or the token has no access to it.": "GitHub kennt unter dieser Adresse kein Repository, oder das Token hat keinen Zugriff darauf.",
+};
+
+const translations: Record<Language, Record<string, string>> = { en: {}, de: german };
+
+function storedLanguage(): Language {
+	const stored = localStorage.getItem(languageKey);
+	if (stored === "en" || stored === "de") {
+		return stored;
+	}
+	return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
+}
+
+export let language: Language = storedLanguage();
+
+export function setLanguage(next: Language) {
+	language = next;
+	localStorage.setItem(languageKey, next);
+}
+
+/** Looks up the text in the chosen language and fills in `{name}` placeholders that have a value. */
+export function t(text: string, values: Record<string, string | number> = {}): string {
+	return (translations[language][text] ?? text).replace(/\{(\w+)\}/g, (placeholder, name: string) => name in values ? String(values[name]) : placeholder);
+}
+
+const translatedAttributes = ["title", "placeholder", "aria-label", "data-empty"];
+
+/** Translates the fixed texts and hints of the page once, before the editor and user content are added. */
+export function translatePage(root: HTMLElement) {
+	document.documentElement.lang = language;
+	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const text = node.nodeValue!.trim();
+		if (text) {
+			node.nodeValue = node.nodeValue!.replace(text, t(text));
+		}
+	}
+	for (const element of root.querySelectorAll<HTMLElement>(translatedAttributes.map(name => `[${name}]`).join())) {
+		for (const name of translatedAttributes) {
+			const value = element.getAttribute(name);
+			if (value) {
+				element.setAttribute(name, t(value));
+			}
+		}
+	}
+}

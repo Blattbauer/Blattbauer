@@ -1,4 +1,5 @@
 import { folderOf } from "./details";
+import { t } from "./i18n";
 
 export interface Entry {
 	file: string;
@@ -13,7 +14,7 @@ export interface Entry {
 
 type Facet = "grade" | "difficulty" | "topic";
 
-const difficulties: Record<string, string> = { 1: "Easy", 2: "Medium", 3: "Hard" };
+const difficulties = (): Record<string, string> => ({ 1: t("Easy"), 2: t("Medium"), 3: t("Hard") });
 const library = document.getElementById("library")!;
 const search = document.getElementById("library-search") as HTMLInputElement;
 const filters = document.getElementById("library-filters")!;
@@ -82,9 +83,9 @@ function showFilters() {
 	const grades = unique(entries.map(entry => entry.grade)).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
 	const topics = unique(entries.flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
 	filters.replaceChildren(
-		...filterGroup("Grade", "grade", grades.map(grade => [grade, grade])),
-		...filterGroup("Difficulty", "difficulty", Object.entries(difficulties)),
-		...filterGroup("Topics", "topic", topics.map(topic => [topic, topic])),
+		...filterGroup(t("Grade"), "grade", grades.map(grade => [grade, grade])),
+		...filterGroup(t("Difficulty"), "difficulty", Object.entries(difficulties())),
+		...filterGroup(t("Topics"), "topic", topics.map(topic => [topic, topic])),
 	);
 }
 
@@ -120,9 +121,9 @@ function showFolders() {
 	if (folder && !paths.includes(folder)) {
 		folder = "";
 	}
-	folders.replaceChildren(folderButton("", "All worksheets", 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)));
-	newLabel.textContent = folder ? `New in ${folder.slice(folder.lastIndexOf("/") + 1)}` : "New worksheet";
-	newButton.title = folder ? `Create a worksheet in ${folder}` : "Create a worksheet";
+	folders.replaceChildren(folderButton("", t("All worksheets"), 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)));
+	newLabel.textContent = folder ? t("New in {folder}", { folder: folder.slice(folder.lastIndexOf("/") + 1) }) : t("New worksheet");
+	newButton.title = folder ? t("Create a worksheet in {folder}", { folder }) : t("Create a worksheet");
 }
 
 function folderButton(path: string, label: string, depth: number): HTMLButtonElement {
@@ -150,7 +151,7 @@ function showEntries() {
 			&& matchesFacet("topic", entry.topics)
 			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
 		.sort((a, b) => a.title.localeCompare(b.title));
-	list.dataset.empty = entries.length === 0 ? "No worksheets yet. Create one with New." : "No worksheet matches these filters.";
+	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : t("No worksheet matches these filters.");
 	list.replaceChildren(...matches.map(entry => {
 		const button = document.createElement("button");
 		button.classList.toggle("active", entry.file === current);
@@ -160,8 +161,8 @@ function showEntries() {
 		details.className = "entry-meta";
 		details.textContent = [
 			entry.subject,
-			entry.grade && `Grade ${entry.grade}`,
-			difficulties[entry.difficulty] ?? entry.difficulty,
+			entry.grade && t("Grade {grade}", { grade: entry.grade }),
+			difficulties()[entry.difficulty] ?? entry.difficulty,
 			entry.topics.join(", "),
 			entry.folder,
 		].filter(Boolean).join(" · ");
@@ -178,7 +179,7 @@ function showEntries() {
 		});
 		const copy = document.createElement("button");
 		copy.className = "entry-copy";
-		copy.title = `Copy ${entry.title} under a new name`;
+		copy.title = t("Copy {title} under a new name", { title: entry.title });
 		copy.innerHTML = `<svg class="icon"><use href="#i-copy"/></svg>`;
 		copy.addEventListener("click", () => {
 			hideLibrary();
