@@ -349,3 +349,67 @@ describe("sticky note", () => {
 		expect(editor!.view.dom.querySelector<HTMLElement>(".note")!.dataset.align).toBeUndefined();
 	});
 });
+
+describe("point summary", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const values = () => [...editor!.view.dom.querySelectorAll<HTMLElement>(".score-line .score-element:is([data-kind=total], [data-kind=pass])")]
+		.map(element => `${element.dataset.kind}=${element.dataset.value}`);
+	const tool = (selector: string, index = 0) => editor!.view.dom.querySelectorAll<HTMLElement>(`.score .block-colors ${selector}`)[index];
+
+	it("adds up the points of the tasks since the previous summary and the points to pass them", () => {
+		const source = ":::task{points=2}\nOne\n:::\n\n:::task{points=3}\nTwo\n:::\n\n:::score\n:total and :pass\n:::\n\n:::task{points=4}\nThree\n:::\n\n:::score{pass=3}\n:total and :pass\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect(values()).toEqual(["total=5", "pass=3", "total=4", "pass=3"]);
+
+		editor!.commands.command(({ tr }) => {
+			tr.setNodeMarkup(0, undefined, { ...tr.doc.nodeAt(0)!.attrs, points: 7 });
+			return true;
+		});
+		expect(values()).toEqual(["total=10", "pass=5", "total=4", "pass=3"]);
+	});
+
+	it("adds a place where the cursor is in the summary, or at its end", () => {
+		load("Before\n\n:::score\nDu hast  Punkte.\n:::\n");
+
+		tool("[data-kind=circle]").click();
+		expect(markdown()).toBe("Before\n\n:::score\nDu hast  Punkte.:circle[]\n:::\n");
+
+		editor!.commands.setTextSelection(18);
+		tool("[data-kind=total]").click();
+		expect(markdown()).toBe("Before\n\n:::score\nDu hast :total Punkte.:circle[]\n:::\n");
+	});
+
+	it("adds a dragged place where it is dropped in the summary and nowhere else", () => {
+		load("Before\n\n:::score\nDu hast  Punkte.\n:::\n");
+		const drop = (pos: number) => {
+			editor!.view.posAtCoords = () => ({ pos, inside: -1, affinity: 0 });
+			const event = Object.assign(new Event("drop"), { clientX: 0, clientY: 0, dataTransfer: { getData: (type: string) => type === "application/x-heftrand-score" ? "fill" : "" } });
+			return editor!.view.someProp("handleDrop", handle => handle(editor!.view, event as unknown as DragEvent, editor!.state.doc.slice(0, 0), false));
+		};
+
+		expect(drop(3)).toBe(true);
+		expect(drop(18)).toBe(true);
+
+		expect(markdown()).toBe("Before\n\n:::score\nDu hast :field{fill} Punkte.\n:::\n");
+	});
+
+	it("changes the pass mark and the background with its tools", () => {
+		load(":::score\n:pass\n:::\n");
+		const pass = tool("input") as HTMLInputElement;
+		expect(pass.value).toBe("50%");
+		expect(tool("[data-value=header]").getAttribute("aria-pressed")).toBe("true");
+
+		pass.value = "60 %";
+		pass.dispatchEvent(new Event("change"));
+		tool("[data-value=none]").click();
+		expect(markdown()).toBe(":::score{pass=60% background=none}\n:pass\n:::\n");
+		expect(editor!.view.dom.querySelector<HTMLElement>(".score")!.dataset.background).toBe("none");
+
+		pass.value = "half";
+		pass.dispatchEvent(new Event("change"));
+		tool("[data-value=header]").click();
+		expect(pass.value).toBe("60%");
+		expect(markdown()).toBe(":::score{pass=60%}\n:pass\n:::\n");
+	});
+});

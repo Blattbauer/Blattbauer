@@ -171,13 +171,15 @@ function load(markdown: string) {
 
 function showPrintDetails() {
 	const header = element("sheet-header");
+	const sheet = document.querySelector<HTMLElement>(".sheet")!;
 	if (typeof meta.color === "string") {
 		header.dataset.color = meta.color;
+		sheet.dataset.headerColor = meta.color;
 	} else {
 		delete header.dataset.color;
+		delete sheet.dataset.headerColor;
 	}
 	showFooter(typeof meta.footer === "string" ? meta.footer : "");
-	const sheet = document.querySelector<HTMLElement>(".sheet")!;
 	if (typeof meta.language === "string") {
 		sheet.lang = meta.language;
 	} else {
@@ -372,6 +374,18 @@ const blockTemplates: Record<string, JSONContent> = {
 	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask" }] }] },
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	note: { type: "note", content: [{ type: "paragraph" }] },
+	score: {
+		type: "score",
+		content: [
+			t("You scored {field} out of {total} points (passed with {pass} points)."),
+			t("{circle} passed {circle} not passed Date/initials: {fill}"),
+		].map(line => ({
+			type: "scoreLine",
+			content: line.split(/(\{\w+\})/).filter(Boolean).map(part => part === "{circle}"
+				? { type: "circle" }
+				: /^\{\w+\}$/.test(part) ? { type: "scoreElement", attrs: { kind: part.slice(1, -1) } } : { type: "text", text: part }),
+		})),
+	},
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
 	pagebreak: { type: "pageBreak" },
@@ -408,6 +422,7 @@ const commands: Record<string, () => void> = {
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	grid: () => insertInTaskOrAfter(blockTemplates.grid),
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
+	score: () => insertAfterCurrentBlock(blockTemplates.score),
 	qr: async () => {
 		const url = await editValue(editor, caret(editor.state.selection.from), { ...qrOptions, value: "" });
 		if (url) {

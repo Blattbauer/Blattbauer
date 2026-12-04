@@ -903,6 +903,7 @@ button.primary:hover {
 
 .timeline:hover > .block-colors,
 .note:hover > .block-colors,
+.score:hover > .block-colors,
 .block-colors:focus-within {
 	opacity: 1;
 }
@@ -964,6 +965,154 @@ button.primary:hover {
 	left: 0;
 	white-space: nowrap;
 	transform: rotate(1.5deg);
+}
+
+.score {
+	position: relative;
+	margin: 1rem 0;
+	padding: 0.5rem 1rem;
+	border-radius: 8px;
+	background: var(--text-color, var(--accent));
+	color: white;
+	print-color-adjust: exact;
+	break-inside: avoid;
+}
+
+.score[data-background] {
+	background: var(--block-background, none);
+	color: inherit;
+}
+
+.score[data-background="none"] {
+	border: 1px solid var(--ink);
+}
+
+.score-line {
+	margin: 0.35rem 0;
+}
+
+.score-line:has(> [data-kind="fill"]) {
+	display: flex;
+	align-items: center;
+}
+
+.score-element {
+	display: inline-block;
+	box-sizing: border-box;
+	vertical-align: middle;
+	print-color-adjust: exact;
+}
+
+.score-element:is([data-kind="total"], [data-kind="pass"])::after {
+	content: attr(data-value);
+}
+
+.score-element:is([data-kind="field"], [data-kind="fill"]) {
+	width: 3.5rem;
+	height: 1.6rem;
+	border-radius: 4px;
+	background: white;
+}
+
+.score-element[data-kind="fill"] {
+	flex: 1;
+	min-width: 3.5rem;
+}
+
+.score .circle {
+	width: 1.5rem;
+	height: 1.5rem;
+	background: white;
+	vertical-align: middle;
+	print-color-adjust: exact;
+}
+
+.score:not([data-background]) .circle {
+	border-color: white;
+}
+
+.score[data-background] .score-element:is([data-kind="field"], [data-kind="fill"]),
+.score-chip .score-element {
+	border: 1px solid var(--ink);
+}
+
+.score-element.ProseMirror-selectednode {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.score > .block-colors {
+	top: auto;
+	bottom: 100%;
+	left: 0;
+	flex-wrap: wrap;
+	align-items: center;
+	white-space: nowrap;
+	color: var(--ink);
+}
+
+.score-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.2rem;
+}
+
+.score-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.1rem 0.45rem;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: white;
+	font: inherit;
+	font-size: 0.8rem;
+	cursor: grab;
+}
+
+.score-chip:hover {
+	background: var(--hover);
+}
+
+.score-chip .score-element:is([data-kind="field"], [data-kind="fill"]) {
+	width: 1.1rem;
+	height: 0.75rem;
+	border-radius: 2px;
+	flex: none;
+	min-width: 0;
+}
+
+.score-tools .score-chip .circle {
+	width: 0.75rem;
+	height: 0.75rem;
+	border: 1px solid var(--ink);
+}
+
+.score-chip .score-element:is([data-kind="total"], [data-kind="pass"]) {
+	border: none;
+	font-weight: 600;
+}
+
+.score-pass {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin: 0 0.4rem;
+	font-size: 0.8rem;
+}
+
+.score-pass input {
+	width: 3.5rem;
+	font: inherit;
+}
+
+.score-tools .swatch[data-background] {
+	background: var(--block-background, white);
+	box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
+}
+
+.score-tools .swatch[data-background="header"] {
+	background: var(--text-color, var(--accent));
 }
 
 .gap {
@@ -1501,27 +1650,33 @@ body.dragging {
 	print-color-adjust: exact;
 }
 
-[data-color="red"] {
+[data-color="red"],
+.sheet[data-header-color="red"] .score {
 	--text-color: #c0392b;
 }
 
-[data-color="blue"] {
+[data-color="blue"],
+.sheet[data-header-color="blue"] .score {
 	--text-color: #2f6fdb;
 }
 
-[data-color="green"] {
+[data-color="green"],
+.sheet[data-header-color="green"] .score {
 	--text-color: #2e7d32;
 }
 
-[data-color="orange"] {
+[data-color="orange"],
+.sheet[data-header-color="orange"] .score {
 	--text-color: #d9730d;
 }
 
-[data-color="purple"] {
+[data-color="purple"],
+.sheet[data-header-color="purple"] .score {
 	--text-color: #7b3fb5;
 }
 
-[data-color="gray"] {
+[data-color="gray"],
+.sheet[data-header-color="gray"] .score {
 	--text-color: #5f6b7a;
 }
 

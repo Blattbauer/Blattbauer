@@ -384,6 +384,51 @@ Striped.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes a point summary with the places Heftrand fills in", () => {
+		const source = ":::score{pass=9 background=none}\nDu hast :field von **:total** Punkten (bestanden bei :pass).\n\n:circle[] bestanden Datum: :field{fill}\n:::\n";
+		const score = parseWorksheet(source).content.content![0];
+
+		expect(score.type).toBe("score");
+		expect(score.attrs).toEqual({ pass: "9", background: "none" });
+		expect(score.content![0].content!.map(node => node.type === "scoreElement" ? node.attrs!.kind : node.text))
+			.toEqual(["Du hast ", "field", " von ", "total", " Punkten (bestanden bei ", "pass", ")."]);
+		expect(score.content![0].content![3].marks).toEqual([{ type: "bold" }]);
+		expect(score.content![1].content!.map(node => node.attrs?.kind ?? node.text ?? node.type)).toEqual(["circle", " bestanden Datum: ", "fill"]);
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("leaves out the default pass mark and keeps the summary places apart from the text after them", () => {
+		expect(roundTrip(":::score{pass=50%}\n:total\n:::\n")).toBe(":::score\n:total\n:::\n");
+		expect(roundTrip(":::score{pass=60%}\n:total{}P\n:::\n")).toBe(":::score{pass=60%}\n:total{}P\n:::\n");
+		expect(parseWorksheet(":::score\n:total{}P\n:::\n").content.content![0].content![0].content!.map(node => node.attrs?.kind ?? node.text)).toEqual(["total", "P"]);
+	});
+
+	it("keeps the text :total as text in a summary and the places as text outside of it", () => {
+		const content = { type: "doc", content: [{ type: "score", attrs: { pass: "50%", background: null }, content: [{ type: "scoreLine", content: [{ type: "text", text: "Gesamt:total" }] }] }] };
+
+		expect(serializeWorksheet({ meta: {}, content })).toBe(":::score\nGesamt\\:total\n:::\n");
+		expect(parseWorksheet(":::score\nGesamt\\:total\n:::\n").content).toEqual(content);
+		expect(parseWorksheet("Gesamt :total\n").content.content![0].content).toEqual([{ type: "text", text: "Gesamt :total" }]);
+	});
+
+	it.each([
+		["a pass mark over 100%", ":::score{pass=120%}\n:total\n:::\n"],
+		["an unknown pass mark", ":::score{pass=half}\n:total\n:::\n"],
+		["an unknown background", ":::score{background=black}\n:total\n:::\n"],
+		["other attributes", ":::score{size=large}\n:total\n:::\n"],
+		["a list", ":::score\n- :total\n:::\n"],
+	])("keeps a point summary with %s as it is", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("keeps a point summary inside a task as it is", () => {
+		const source = "::::task\n:::score\n:total\n:::\n::::\n";
+
+		expect(parseWorksheet(source).content.content![0].content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes the default number of rows of lines without any", () => {
 		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
 	});

@@ -1,11 +1,12 @@
 import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import { Plugin, TextSelection } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { columnWidths, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, styleKeys, timelineColors } from "../format/markdown";
+import { columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -656,6 +657,183 @@ export const Note = Node.create({
 	},
 });
 
+const scoreKinds = { total: "Total points", pass: "Points to pass", field: "Field", fill: "Field to the end of the line", circle: "Circle" } as const;
+
+const scoreDragType = "application/x-heftrand-score";
+
+/** Circles are the answer circles that text and tables have as well. */
+const scoreNode = (kind: string) => kind === "circle" ? { type: "circle" } : { type: "scoreElement", attrs: { kind } };
+
+/** The points of the tasks since the previous summary, and how many of them are needed to pass, by the position of each summary. */
+export function scoreValues(doc: PmNode): Map<number, { total: number; pass: number }> {
+	const values = new Map<number, { total: number; pass: number }>();
+	let total = 0;
+	doc.descendants((node, position) => {
+		if (node.type.name === "task") {
+			total += Number(node.attrs.points) || 0;
+			return false;
+		}
+		if (node.type.name === "score") {
+			const pass = String(node.attrs.pass);
+			values.set(position, { total, pass: pass.endsWith("%") ? Math.ceil(total * parseInt(pass) / 100) : Number(pass) });
+			total = 0;
+			return false;
+		}
+		return true;
+	});
+	return values;
+}
+
+/** A summary of the points under the tasks before it, with texts the teacher writes and places to fill in. */
+export const Score = Node.create({
+	name: "score",
+	group: "block",
+	content: "scoreLine+",
+	defining: true,
+	addAttributes() {
+		return { pass: { default: defaultPassMark }, background: { default: null } };
+	},
+	parseHTML() {
+		return [{ tag: "div.score", getAttrs: element => ({ pass: element.dataset.pass ?? defaultPassMark, background: element.dataset.background ?? null }) }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "score", "data-pass": node.attrs.pass, ...node.attrs.background ? { "data-background": node.attrs.background } : {} }, 0];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "score";
+			const colors = colorTools(["header", ...scoreBackgrounds], "background", color => setAttrs(editor, getPos, { background: color === "header" ? null : color }));
+			const { tools } = colors;
+			tools.classList.add("score-tools");
+			const insert = (kind: string) => {
+				const position = getPos();
+				const score = position === undefined ? null : editor.state.doc.nodeAt(position);
+				if (position === undefined || !score) {
+					return;
+				}
+				const { from, $from } = editor.state.selection;
+				const inside = from > position && from < position + score.nodeSize && $from.parent.type.name === "scoreLine";
+				editor.chain().focus().insertContentAt(inside ? from : position + score.nodeSize - 2, scoreNode(kind)).run();
+			};
+			const chips = document.createElement("span");
+			chips.className = "score-chips";
+			for (const [kind, title] of Object.entries(scoreKinds)) {
+				const chip = chips.appendChild(document.createElement("button"));
+				chip.type = "button";
+				chip.className = "score-chip";
+				chip.draggable = true;
+				chip.title = t("Drag into the text or click to add");
+				chip.dataset.kind = kind;
+				const sample = chip.appendChild(document.createElement("span"));
+				sample.className = kind === "circle" ? "circle" : "score-element";
+				sample.dataset.kind = kind;
+				sample.dataset.value = kind === "total" ? "Σ" : "✓";
+				chip.append(t(title));
+				chip.addEventListener("click", () => insert(kind));
+				chip.addEventListener("dragstart", event => {
+					event.dataTransfer?.setData(scoreDragType, kind);
+					event.dataTransfer!.effectAllowed = "copy";
+				});
+			}
+			const passLabel = document.createElement("label");
+			passLabel.className = "score-pass";
+			const pass = document.createElement("input");
+			pass.title = t("Points or percent of the total, for example 50%");
+			pass.addEventListener("change", () => {
+				const value = pass.value.trim().replace(/\s+/g, "");
+				if (isPassMark(value)) {
+					setAttrs(editor, getPos, { pass: value });
+				} else {
+					pass.value = node.attrs.pass;
+				}
+			});
+			passLabel.append(t("Pass at"), pass);
+			tools.prepend(chips, passLabel);
+			const contentDOM = document.createElement("div");
+			contentDOM.className = "score-body";
+			dom.append(tools, contentDOM);
+			const render = (current: PmNode) => {
+				node = current;
+				pass.value = current.attrs.pass;
+				colors.show(current.attrs.background ?? "header");
+				if (current.attrs.background) {
+					dom.dataset.background = current.attrs.background;
+				} else {
+					delete dom.dataset.background;
+				}
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => tools.contains(event.target as globalThis.Node),
+				ignoreMutation: mutation => tools.contains(mutation.target),
+			};
+		};
+	},
+	addProseMirrorPlugins() {
+		return [new Plugin({
+			props: {
+				decorations(state) {
+					const decorations: Decoration[] = [];
+					for (const [position, values] of scoreValues(state.doc)) {
+						state.doc.nodeAt(position)!.descendants((child, offset) => {
+							const kind = child.attrs.kind as string;
+							if (child.type.name === "scoreElement" && (kind === "total" || kind === "pass")) {
+								const at = position + 1 + offset;
+								decorations.push(Decoration.node(at, at + 1, { "data-value": String(values[kind]) }));
+							}
+						});
+					}
+					return DecorationSet.create(state.doc, decorations);
+				},
+				handleDrop(view, event) {
+					const kind = event.dataTransfer?.getData(scoreDragType);
+					if (!kind) {
+						return false;
+					}
+					const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+					if (at && view.state.doc.resolve(at.pos).parent.type.name === "scoreLine") {
+						view.dispatch(view.state.tr.insert(at.pos, view.state.schema.nodeFromJSON(scoreNode(kind))));
+						view.focus();
+					}
+					return true;
+				},
+			},
+		})];
+	},
+});
+
+export const ScoreLine = Node.create({
+	name: "scoreLine",
+	content: "(inline | scoreElement)*",
+	parseHTML() {
+		return [{ tag: "p.score-line", priority: 60 }];
+	},
+	renderHTML() {
+		return ["p", { class: "score-line" }, 0];
+	},
+});
+
+/** The total, the points to pass or a field to write in. */
+export const ScoreElement = Node.create({
+	name: "scoreElement",
+	inline: true,
+	atom: true,
+	draggable: true,
+	addAttributes() {
+		return { kind: { default: "field" } };
+	},
+	parseHTML() {
+		return [{ tag: "span.score-element", getAttrs: element => ({ kind: element.dataset.kind ?? "field" }) }];
+	},
+	renderHTML({ node }) {
+		return ["span", { class: "score-element", "data-kind": node.attrs.kind }];
+	},
+});
+
 /** Entries with a date or time on the left, joined by a colored line with a circle for each entry. */
 export const Timeline = Node.create({
 	name: "timeline",
@@ -1039,6 +1217,9 @@ export const extensions = [
 	Subtasks,
 	Subtask,
 	Note,
+	Score,
+	ScoreLine,
+	ScoreElement,
 	Timeline,
 	TimelineEntry,
 	TimelineTime,

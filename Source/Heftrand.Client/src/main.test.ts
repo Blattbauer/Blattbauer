@@ -438,6 +438,15 @@ describe("blocks menu", () => {
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n:::note\nDenk an die Einheiten!\n:::\n");
 	});
 
+	it("adds a point summary after the current block with texts in the language of the page", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=score]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
+			"Before.\n\n:::score\nYou scored :field out of :total points (passed with :pass points).\n\n:circle[] passed :circle[] not passed Date/initials: :field{fill}\n:::\n");
+	});
+
 	it("gives the selected block a background and a pattern from the style menu", () => {
 		editor.commands.setContent("<p>Goals</p>");
 		editor.commands.setNodeSelection(0);
@@ -538,6 +547,7 @@ describe("header and footer", () => {
 		await saveAndSync();
 
 		expect(header.dataset.color).toBe("blue");
+		expect(document.querySelector<HTMLElement>(".sheet")!.dataset.headerColor).toBe("blue");
 		expect(pageRules()).toContain("content: \"Seite \" counter(page) \" / \" counter(pages);");
 		const frontMatter = server.show("other", "Physics/styles.md")!.split("\n---\n")[0].split("\n");
 		expect(frontMatter).toEqual(expect.arrayContaining(["subtitle: Mathematik · Zahlen · M 7", "color: blue", "footer: Seite {page} / {pages}"]));
@@ -559,6 +569,7 @@ describe("header and footer", () => {
 		form.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
 
 		expect(header.dataset.color).toBeUndefined();
+		expect(document.querySelector<HTMLElement>(".sheet")!.dataset.headerColor).toBeUndefined();
 	});
 
 	it("gives the sheet the language of the worksheet, so its words are hyphenated by the right rules", async () => {

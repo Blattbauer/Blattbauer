@@ -128,6 +128,15 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 						: [{ type: "paragraph" }],
 				};
 			}
+			if (node.name === "score" && context !== "task" && isScore(node)) {
+				return {
+					type: "score",
+					attrs: { pass: node.attributes?.pass ?? defaultPassMark, background: node.attributes?.background ?? null },
+					content: node.children?.length
+						? node.children.map(child => withContent({ type: "scoreLine" }, parseInline(child.children ?? [], source, [], true)))
+						: [{ type: "scoreLine" }],
+				};
+			}
 			if (node.name === "timeline") {
 				const timeline = timelineOf(node, source);
 				if (timeline) {
@@ -225,6 +234,27 @@ function isNote(node: MdNode): boolean {
 		&& (node.children ?? []).every(child => child.type === "paragraph" && !imageOf(child));
 }
 
+export const defaultPassMark = "50%";
+
+/** Without a background the summary takes the color of the page header. */
+export const scoreBackgrounds = ["none", "gray", "yellow", "blue", "green", "pink"] as const;
+
+/** A share of the total points, such as `50%`, or a number of points. */
+export function isPassMark(value: string): boolean {
+	return /^\d+$/.test(value) || (/^\d+%$/.test(value) && parseInt(value) <= 100);
+}
+
+/** The places of a summary that Heftrand fills in or draws, written as text directives such as `:total`, or `:total{}` right before a letter. */
+const scoreElements: Record<string, string> = { ":total": "total", ":pass": "pass", ":field": "field", ":field{fill}": "fill" };
+
+function isScore(node: MdNode): boolean {
+	const { pass, background, ...other } = node.attributes ?? {};
+	return Object.keys(other).length === 0
+		&& (pass == null || isPassMark(pass))
+		&& (background == null || (scoreBackgrounds as readonly string[]).includes(background))
+		&& (node.children ?? []).every(child => child.type === "paragraph" && !imageOf(child));
+}
+
 export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 
 /**
@@ -296,7 +326,7 @@ function isSubtaskList(list: MdNode): boolean {
 		(item.children ?? []).every(child => child.type === "paragraph"));
 }
 
-function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONContent[] {
+function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = false): JSONContent[] {
 	const result: JSONContent[] = [];
 	for (const node of nodes) {
 		switch (node.type) {
@@ -304,14 +334,14 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONConten
 				result.push(text(node.value ?? "", marks));
 				break;
 			case "strong":
-				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "bold" }]));
+				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "bold" }], score));
 				break;
 			case "emphasis":
-				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "italic" }]));
+				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "italic" }], score));
 				break;
 			case "link":
 				if (node.url && !node.title && node.children?.length) {
-					result.push(...parseInline(node.children, source, [...marks, { type: "link", attrs: { href: node.url } }]));
+					result.push(...parseInline(node.children, source, [...marks, { type: "link", attrs: { href: node.url } }], score));
 				} else {
 					result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
 				}
@@ -327,8 +357,13 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[]): JSONConten
 					result.push(withMarks({ type: "circle" }, marks));
 					break;
 				}
+				const kind = score ? scoreElements[sourceOf(node, source).replace(/\{\}$/, "")] : undefined;
+				if (kind) {
+					result.push(withMarks({ type: "scoreElement", attrs: { kind } }, marks));
+					break;
+				}
 				const mark = directiveMark(node, source);
-				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark]) : [text(sourceOf(node, source), marks)]));
+				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark], score) : [text(sourceOf(node, source), marks)]));
 				break;
 			}
 			default:
@@ -412,7 +447,13 @@ function serializeBlock(node: JSONContent): string {
 		case "heading":
 			return "## " + serializeInline(node.content ?? []);
 		case "paragraph":
+		case "scoreLine":
 			return escapeLineStart(serializeInline(node.content ?? []));
+		case "score":
+			return container("score", [
+				node.attrs?.pass && node.attrs.pass !== defaultPassMark ? `pass=${node.attrs.pass}` : "",
+				node.attrs?.background ? `background=${node.attrs.background}` : "",
+			], serializeBlocks(node.content ?? []));
 		case "task": {
 			const points = Number(node.attrs?.points ?? 0);
 			const label = node.attrs?.label ? `label=${attributeValue(String(node.attrs.label))}` : "";
@@ -586,7 +627,8 @@ function serializeEmphasis(nodes: JSONContent[]): string {
 			result += emphasisSyntax[open.pop()!];
 		}
 	};
-	for (const run of splitWhitespace(nodes)) {
+	const runs = splitWhitespace(nodes);
+	for (const [index, run] of runs.entries()) {
 		const marks = emphasisOrder.filter(mark => run.marks?.some(m => m.type === mark));
 		closeTo(marks);
 		for (const mark of marks.filter(mark => !open.includes(mark))) {
@@ -594,6 +636,10 @@ function serializeEmphasis(nodes: JSONContent[]): string {
 			open.push(mark);
 		}
 		result += serializeInlineNode(run);
+		const next = runs[index + 1];
+		if (run.type === "scoreElement" && run.attrs?.kind !== "fill" && /^[\w-]/.test(next?.type === "text" ? next.text ?? "" : "") && JSON.stringify(next.marks) === JSON.stringify(run.marks)) {
+			result += "{}";
+		}
 	}
 	closeTo([]);
 	return result;
@@ -628,14 +674,19 @@ function serializeInlineNode(node: JSONContent): string {
 			return ":circle[]";
 		case "rawInline":
 			return String(node.attrs?.source ?? "");
+		case "scoreElement":
+			return Object.keys(scoreElements).find(syntax => scoreElements[syntax] === node.attrs?.kind) ?? "";
 		default:
 			return "";
 	}
 }
 
-/** Escapes `{` as well, because it would otherwise be read as the attributes of a style directive right before it. */
+/**
+ * Escapes `{` as well, because it would otherwise be read as the attributes of a style directive right before it,
+ * and the colon of a text such as `:total`, which a summary would read as the total.
+ */
 function escapeText(value: string): string {
-	return value.replace(/[\\*_$[\]`<~&{]/g, "\\$&");
+	return value.replace(/[\\*_$[\]`<~&{]/g, "\\$&").replace(/:(?=(?:total|pass|field)(?![\w-]))/g, "\\:");
 }
 
 function escapeLineStart(value: string): string {
