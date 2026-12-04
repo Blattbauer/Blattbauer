@@ -6,7 +6,7 @@
 	--solution: #c0392b;
 	--paper-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
 	--hover: #eef1f4;
-	--toolbar-height: 3.25rem;
+	--toolbar-height: 3.5rem;
 	font-family: system-ui, sans-serif;
 	color: var(--ink);
 }
@@ -100,15 +100,151 @@ button:hover {
 	color: var(--accent);
 }
 
-.file-button {
-	max-width: 18rem;
-	font-weight: 500;
+.brand,
+.toolbar .icon-button {
+	flex: none;
 }
 
+.file-button {
+	gap: 0.6rem;
+	min-width: 0;
+	max-width: 24rem;
+	padding: 0.2rem 0.6rem 0.2rem 0.3rem;
+	border-color: transparent;
+	text-align: left;
+}
+
+.library-icon {
+	display: flex;
+	padding: 0.3rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+
+.file-title {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.2;
+}
+
+.file-folder,
 #file-name {
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+.file-folder {
+	font-size: 0.75rem;
+	color: var(--muted);
+}
+
+.file-folder:empty {
+	display: none;
+}
+
+#file-name {
+	font-size: 0.95rem;
+	font-weight: 600;
+}
+
+.switch {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.25rem 0.4rem;
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.switch input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.track {
+	position: relative;
+	width: 2rem;
+	height: 1.15rem;
+	border-radius: 999px;
+	background: #c3c9d0;
+	transition: background 0.15s;
+}
+
+.track::after {
+	content: "";
+	position: absolute;
+	top: 0.15rem;
+	left: 0.15rem;
+	width: 0.85rem;
+	height: 0.85rem;
+	border-radius: 50%;
+	background: white;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+	transition: translate 0.15s;
+}
+
+.switch:has(:checked) {
+	color: var(--solution);
+	font-weight: 500;
+}
+
+.switch:has(:checked) .track {
+	background: var(--solution);
+}
+
+.switch:has(:checked) .track::after {
+	translate: 0.85rem 0;
+}
+
+.switch:has(:focus-visible) .track {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.more-menu {
+	width: 15rem;
+}
+
+.more-menu button {
+	width: 100%;
+	border-color: transparent;
+}
+
+.more-menu kbd {
+	margin-left: auto;
+	font: 0.75rem system-ui, sans-serif;
+	color: var(--muted);
+}
+
+.more-button,
+.narrowest-only {
+	display: none;
+}
+
+@media (max-width: 760px) {
+	.brand-name,
+	.wide-only {
+		display: none;
+	}
+
+	.more-button {
+		display: inline-flex;
+	}
+}
+
+@media (max-width: 560px) {
+	.brand,
+	.toolbar .undo-redo {
+		display: none;
+	}
+
+	.more-menu .narrowest-only {
+		display: inline-flex;
+	}
 }
 
 .divider {

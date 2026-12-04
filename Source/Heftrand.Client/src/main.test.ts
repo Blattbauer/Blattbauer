@@ -137,6 +137,7 @@ describe("library", () => {
 		await until(() => element("file-name").textContent === "Forces", "opening the worksheet");
 
 		expect(element("library").hidden).toBe(true);
+		expect(element("file-folder").textContent).toBe("Physics");
 		expect(element<HTMLInputElement>("title").value).toBe("Forces");
 		expect(details.folder.value).toBe("Physics");
 		expect(details.grade.value).toBe("8");

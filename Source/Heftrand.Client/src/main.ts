@@ -207,6 +207,7 @@ async function open(file: string) {
 /** Refreshes everything that lists the worksheets: the name in the header, the suggestions in the details and the library. */
 async function showFiles() {
 	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : t("No worksheet");
+	element("file-folder").textContent = folderOf(currentFile).split("/").join(" / ");
 	const entries = await catalog();
 	const folders = new Set<string>();
 	for (const entry of entries) {
@@ -671,20 +672,31 @@ detailsButton.addEventListener("click", () => toggleDetails(detailsButton.getAtt
 title.addEventListener("input", () => changed());
 subject.addEventListener("input", () => changed());
 subtitle.addEventListener("input", () => changed());
-for (const radio of document.querySelectorAll<HTMLInputElement>("input[name=mode]")) {
-	radio.addEventListener("change", () => document.body.dataset.mode = radio.value);
-}
+const solutionSwitch = element<HTMLInputElement>("solution-switch");
+solutionSwitch.addEventListener("change", () => document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet");
 for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 	menu.addEventListener("toggle", event => {
 		if ((event as ToggleEvent).newState !== "open") {
 			return;
 		}
-		const anchor = document.querySelector(`[popovertarget="${menu.id}"]`)!.getBoundingClientRect();
+		// In a narrow window the menu's own button may sit in the closed "More" menu, so the menu opens under the button that is visible.
+		const anchor = [...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
+			.find(button => button.getClientRects().length > 0)!.getBoundingClientRect();
 		menu.style.top = `${anchor.bottom + 6}px`;
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
 	});
 }
 element("print").addEventListener("click", () => window.print());
+const moreMenu = element("more-menu");
+moreMenu.addEventListener("click", event => {
+	const button = (event.target as HTMLElement).closest("button");
+	if (button?.dataset.click) {
+		element(button.dataset.click).click();
+	}
+	if (button && !button.hasAttribute("popovertarget")) {
+		moreMenu.hidePopover();
+	}
+});
 window.addEventListener("beforeprint", showPrintDetails);
 element("sync").addEventListener("click", () => void commitAndSync());
 element("file-button").addEventListener("click", async () => {
