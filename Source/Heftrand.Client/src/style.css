@@ -2403,6 +2403,8 @@ dialog input {
 
 	.sheet {
 		--print-header-height: calc(3.75rem + 2px);
+		/* Chrome drops the cloned padding of a flex container on later pages, so content would slide under the header. */
+		display: block;
 		width: auto;
 		min-height: 0;
 		padding: calc(var(--print-header-height) + 1rem) 0 0;
