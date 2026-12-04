@@ -1,7 +1,5 @@
 export type Language = "en" | "de";
 
-export const languages: Record<Language, string> = { en: "English", de: "Deutsch" };
-
 const languageKey = "heftrand.language";
 
 /** Texts are keyed by their English wording, so a missing translation shows the English text. */
@@ -166,8 +164,6 @@ const german: Record<string, string> = {
 	"GitHub knows no repository at this address, or the token has no access to it.": "GitHub kennt unter dieser Adresse kein Repository, oder das Token hat keinen Zugriff darauf.",
 };
 
-const translations: Record<Language, Record<string, string>> = { en: {}, de: german };
-
 function storedLanguage(): Language {
 	const stored = localStorage.getItem(languageKey);
 	if (stored === "en" || stored === "de") {
@@ -185,10 +181,10 @@ export function setLanguage(next: Language) {
 
 /** Looks up the text in the chosen language and fills in `{name}` placeholders that have a value. */
 export function t(text: string, values: Record<string, string | number> = {}): string {
-	return (translations[language][text] ?? text).replace(/\{(\w+)\}/g, (placeholder, name: string) => name in values ? String(values[name]) : placeholder);
+	return ((language === "de" && german[text]) || text).replace(/\{(\w+)\}/g, (placeholder, name: string) => name in values ? String(values[name]) : placeholder);
 }
 
-const translatedAttributes = ["title", "placeholder", "aria-label", "data-empty"];
+export const translatedAttributes = ["title", "placeholder", "aria-label", "data-empty"];
 
 /** Translates the fixed texts and hints of the page once, before the editor and user content are added. */
 export function translatePage(root: HTMLElement) {

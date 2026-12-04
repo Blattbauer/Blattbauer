@@ -14,7 +14,7 @@ export interface Entry {
 
 type Facet = "grade" | "difficulty" | "topic";
 
-const difficulties = (): Record<string, string> => ({ 1: t("Easy"), 2: t("Medium"), 3: t("Hard") });
+const difficulties: Record<string, string> = { 1: t("Easy"), 2: t("Medium"), 3: t("Hard") };
 const library = document.getElementById("library")!;
 const search = document.getElementById("library-search") as HTMLInputElement;
 const filters = document.getElementById("library-filters")!;
@@ -84,7 +84,7 @@ function showFilters() {
 	const topics = unique(entries.flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
 	filters.replaceChildren(
 		...filterGroup(t("Grade"), "grade", grades.map(grade => [grade, grade])),
-		...filterGroup(t("Difficulty"), "difficulty", Object.entries(difficulties())),
+		...filterGroup(t("Difficulty"), "difficulty", Object.entries(difficulties)),
 		...filterGroup(t("Topics"), "topic", topics.map(topic => [topic, topic])),
 	);
 }
@@ -162,7 +162,7 @@ function showEntries() {
 		details.textContent = [
 			entry.subject,
 			entry.grade && t("Grade {grade}", { grade: entry.grade }),
-			difficulties()[entry.difficulty] ?? entry.difficulty,
+			difficulties[entry.difficulty] ?? entry.difficulty,
 			entry.topics.join(", "),
 			entry.folder,
 		].filter(Boolean).join(" · ");

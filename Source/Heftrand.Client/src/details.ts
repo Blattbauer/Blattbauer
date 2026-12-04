@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 
-export type DetailKey ="folder" | "grade" | "difficulty" | "topics" | "description" | "color" | "footer";
+export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "color" | "footer";
 
 const form = document.getElementById("details") as HTMLFormElement;
 const chips = document.getElementById("topics")!;

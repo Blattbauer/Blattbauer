@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+/// <reference types="node" />
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { language, setLanguage, t, translatePage } from "./i18n";
+import { language, setLanguage, t, translatedAttributes, translatePage } from "./i18n";
 import { loadPage } from "./test/page";
 
 afterEach(() => setLanguage("en"));
@@ -43,10 +45,21 @@ describe("translations", () => {
 		setLanguage("de");
 		const texts = [...document.body.querySelectorAll("*")].flatMap(element => [
 			...[...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.nodeValue!.trim()),
-			...["title", "placeholder", "aria-label", "data-empty"].map(name => element.getAttribute(name) ?? ""),
+			...translatedAttributes.map(name => element.getAttribute(name) ?? ""),
 		]);
 		const sameInGerman = /^(\d+|Heftrand|English|Deutsch|Details|Normal|Orange|https:\/\/.*)$/;
 
 		expect([...new Set(texts)].filter(text => text && t(text) === text && !sameInGerman.test(text))).toEqual([]);
+	});
+
+	it("has a German text for every text the code shows", () => {
+		setLanguage("de");
+		const code = readdirSync("src", { recursive: true, encoding: "utf8" })
+			.filter(file => file.endsWith(".ts") && !file.includes("test"))
+			.map(file => readFileSync(`src/${file}`, "utf8"));
+		const texts = code.flatMap(source => [...source.matchAll(/\bt\("([^"]+)"/g)].map(match => match[1]));
+
+		expect(texts.length).toBeGreaterThan(50);
+		expect([...new Set(texts)].filter(text => t(text) === text)).toEqual([]);
 	});
 });
