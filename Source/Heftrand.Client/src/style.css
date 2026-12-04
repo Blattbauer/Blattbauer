@@ -768,6 +768,25 @@ button.primary:hover {
 	flex: 1;
 }
 
+.subtasks {
+	margin: 0.25rem 0 0.75rem;
+	padding: 0;
+	list-style: none;
+	counter-reset: subtask;
+}
+
+.subtask {
+	position: relative;
+	padding-left: 1.5rem;
+	counter-increment: subtask;
+}
+
+.subtask::before {
+	content: counter(subtask, lower-alpha) ")";
+	position: absolute;
+	left: 0;
+}
+
 .gap {
 	display: inline-block;
 	min-width: calc(var(--gap-length, 6) * 0.6em);

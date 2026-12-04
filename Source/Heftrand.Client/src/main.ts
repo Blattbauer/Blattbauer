@@ -358,6 +358,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	text: { type: "paragraph" },
 	task: { type: "task", content: [{ type: "paragraph" }] },
 	choice: { type: "task", content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
+	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask" }] }] },
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
 	table: {
@@ -381,6 +382,13 @@ const commands: Record<string, () => void> = {
 			editor.chain().focus().insertContent(blockTemplates.choice.content![1]).run();
 		} else {
 			insertAfterCurrentBlock(blockTemplates.choice);
+		}
+	},
+	subtasks: () => {
+		if (editor.isActive("task")) {
+			editor.chain().focus().insertContent(blockTemplates.subtasks.content![1]).run();
+		} else {
+			insertAfterCurrentBlock(blockTemplates.subtasks);
 		}
 	},
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),

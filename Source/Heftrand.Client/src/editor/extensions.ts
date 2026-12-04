@@ -1,5 +1,6 @@
 import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
@@ -28,7 +29,7 @@ const styleAttributes = () => Object.fromEntries(["border", "background"].map(ke
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|lines|table|qr|image)+",
+	content: "(paragraph|choice|subtasks|lines|table|qr|image)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, ...styleAttributes() };
@@ -426,6 +427,47 @@ export const ChoiceItem = Node.create({
 	},
 });
 
+/** Parts of a task, lettered a), b), c) by the style sheet. */
+export const Subtasks = Node.create({
+	name: "subtasks",
+	content: "subtask+",
+	parseHTML() {
+		return [{ tag: "ol.subtasks" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["ol", mergeAttributes(HTMLAttributes, { class: "subtasks" }), 0];
+	},
+});
+
+export const Subtask = Node.create({
+	name: "subtask",
+	content: "inline*",
+	defining: true,
+	parseHTML() {
+		return [{ tag: "li.subtask" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["li", mergeAttributes(HTMLAttributes, { class: "subtask" }), 0];
+	},
+	addKeyboardShortcuts() {
+		return {
+			/** Enter in an empty last subtask ends the list, so the task can go on with text, writing space or a table. */
+			Enter: ({ editor }) => {
+				const { $from, empty } = editor.state.selection;
+				if (!empty || $from.parent.type.name !== this.name || $from.parent.content.size > 0 || $from.indexAfter(-1) !== $from.node(-1).childCount) {
+					return false;
+				}
+				const { tr, schema } = editor.state;
+				const after = $from.after(-1);
+				const [from, to] = $from.node(-1).childCount === 1 ? [$from.before(-1), after] : [$from.before(), $from.after()];
+				tr.insert(after, schema.nodes.paragraph.create()).delete(from, to);
+				editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + 1)).scrollIntoView());
+				return true;
+			},
+		};
+	},
+});
+
 function atomView(className: string, attribute: string, render: (element: HTMLElement, value: string) => void, options: Omit<EditOptions, "value">) {
 	return ({ node, getPos, editor }: { node: PmNode; getPos: GetPos; editor: Editor }) => {
 		const dom = document.createElement("span");
@@ -570,6 +612,8 @@ export const extensions = [
 	Image,
 	Choice,
 	ChoiceItem,
+	Subtasks,
+	Subtask,
 	MathInline,
 	Gap,
 	Raw,

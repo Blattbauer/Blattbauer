@@ -123,3 +123,62 @@ describe("editor schema", () => {
 		expect([...dom.querySelectorAll(".columns > .task .task-body")].map(body => body.textContent)).toEqual(["Left", "Right"]);
 	});
 });
+
+describe("subtasks", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const endOf = (text: string) => {
+		let end = 0;
+		editor!.state.doc.descendants((node, position) => {
+			if (node.isTextblock && node.textContent === text) {
+				end = position + node.nodeSize - 1;
+			}
+		});
+		return end;
+	};
+
+	it("keeps subtasks unchanged and shows them as an ordered list that the style sheet letters", () => {
+		const source = ":::task{points=2}\nOrder the numbers.\n\n1. $-\\frac{1}{3}$; $99$\n2. $70$; $-1{,}75$\n\n::grid{rows=8}\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect([...editor!.view.dom.querySelectorAll("ol.subtasks > li.subtask")]).toHaveLength(2);
+	});
+
+	it("adds the next subtask with Enter", () => {
+		load(":::task\n1. First\n:::\n");
+		editor!.commands.setTextSelection(endOf("First"));
+
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.insertContent("Second");
+
+		expect(markdown()).toBe(":::task\n1. First\n2. Second\n:::\n");
+	});
+
+	it("ends the subtasks with Enter in an empty last subtask and goes on with text in the task", () => {
+		load(":::task\n1. First\n2.\n:::\n");
+		editor!.commands.setTextSelection(endOf(""));
+
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.insertContent("Explain your order.");
+
+		expect(markdown()).toBe(":::task\n1. First\n\nExplain your order.\n:::\n");
+	});
+
+	it("turns a single empty subtask back into text with Enter", () => {
+		load(":::task\nOrder the numbers.\n\n1.\n:::\n");
+		editor!.commands.setTextSelection(endOf(""));
+
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.insertContent("Below.");
+
+		expect(markdown()).toBe(":::task\nOrder the numbers.\n\nBelow.\n:::\n");
+	});
+
+	it("adds another subtask with Enter in an empty subtask that is not the last", () => {
+		load(":::task\n1.\n2. Second\n:::\n");
+		editor!.commands.setTextSelection(endOf(""));
+
+		editor!.commands.keyboardShortcut("Enter");
+
+		expect(markdown()).toBe(":::task\n1.\n2.\n3. Second\n:::\n");
+	});
+});

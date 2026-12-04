@@ -356,6 +356,22 @@ describe("blocks menu", () => {
 		expect(element("block-points").hidden).toBe(true);
 	});
 
+	it("adds subtasks into the task the cursor is in and outside of tasks as a new task", () => {
+		editor.commands.setContent([
+			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Order the numbers." }] }] },
+			{ type: "paragraph", content: [{ type: "text", text: "Below." }] },
+		]);
+		editor.commands.setTextSelection(20);
+		click("[data-command=subtasks]");
+		editor.commands.insertContent("-1; 3");
+		editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+		click("[data-command=subtasks]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
+			":::task\nOrder the numbers.\n\n1. \\-1; 3\n:::\n\nBelow.\n\n:::task\n1.\n:::\n");
+		expect(document.querySelector(".subtask")!.textContent).toBe("-1; 3");
+	});
+
 	it("adds a table and changes its rows and columns where the cursor is", () => {
 		const tools = element("table-tools");
 		editor.commands.setContent("<p>Before.</p>");

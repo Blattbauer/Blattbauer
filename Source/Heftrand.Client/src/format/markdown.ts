@@ -18,6 +18,8 @@ interface MdNode {
 	name?: string;
 	depth?: number;
 	checked?: boolean | null;
+	ordered?: boolean | null;
+	start?: number | null;
 	align?: (string | null)[] | null;
 	url?: string;
 	alt?: string | null;
@@ -156,6 +158,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 						parseInline(item.children?.[0]?.children ?? [], source, []))),
 				};
 			}
+			if (context === "task" && isSubtaskList(node)) {
+				return {
+					type: "subtasks",
+					content: (node.children ?? []).map(item => withContent({ type: "subtask" }, parseInline(item.children?.[0]?.children ?? [], source, []))),
+				};
+			}
 			break;
 	}
 	return { type: "raw", attrs: { source: sourceOf(node, source) } };
@@ -195,6 +203,14 @@ function styleOf(node: MdNode): { border: string | null; background: string | nu
 function isChoiceList(list: MdNode): boolean {
 	return (list.children ?? []).every(item =>
 		typeof item.checked === "boolean" &&
+		(item.children ?? []).length <= 1 &&
+		(item.children ?? []).every(child => child.type === "paragraph"));
+}
+
+/** Only a list numbered from 1 with one line of text per item is written back the same, so other lists are kept as they are. */
+function isSubtaskList(list: MdNode): boolean {
+	return list.ordered === true && list.start === 1 && (list.children ?? []).every(item =>
+		item.checked == null &&
 		(item.children ?? []).length <= 1 &&
 		(item.children ?? []).every(child => child.type === "paragraph"));
 }
@@ -313,6 +329,10 @@ function serializeBlock(node: JSONContent): string {
 		case "choice":
 			return (node.content ?? [])
 				.map(item => `- [${item.attrs?.correct ? "x" : " "}] ${serializeInline(item.content ?? [])}`)
+				.join("\n");
+		case "subtasks":
+			return (node.content ?? [])
+				.map((item, index) => `${index + 1}.${item.content?.length ? " " + escapeLineStart(serializeInline(item.content)) : ""}`)
 				.join("\n");
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;

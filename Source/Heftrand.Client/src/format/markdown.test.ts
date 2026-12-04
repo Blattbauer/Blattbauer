@@ -152,6 +152,36 @@ Plain task.
 		expect(task.content?.[1]).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
 	});
 
+	it("reads and writes subtasks of a task as a numbered list", () => {
+		const source = ":::task{points=4}\nOrder the numbers.\n\n1. $-\\frac{1}{3}$; $-150$; **99**\n2. [[70]]; $\\frac{7}{4}$\n3.\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0].content![1]).toMatchObject({
+			type: "subtasks",
+			content: [{ type: "subtask" }, { type: "subtask" }, { type: "subtask" }],
+		});
+	});
+
+	it("writes subtasks numbered from 1 and keeps text that looks like a list literal", () => {
+		const subtask = (text: string) => ({ type: "subtask", content: [{ type: "text", text }] });
+		const task = { type: "task", attrs: { points: 0 }, content: [{ type: "subtasks", content: [subtask("# not a heading"), subtask("1. not a list")] }] };
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [task] } });
+
+		expect(markdown).toBe(":::task\n1. \\# not a heading\n2. 1\\. not a list\n:::\n");
+		expect(parseWorksheet(markdown).content.content![0].content).toEqual(task.content);
+	});
+
+	it.each([
+		["outside of a task", "1. First\n2. Second\n"],
+		["starting at another number", ":::task\n3. Third\n4. Fourth\n:::\n"],
+		["with more than one paragraph in an item", ":::task\n1. First\n\n   More\n2. Second\n:::\n"],
+		["with a nested list", ":::task\n1. First\n   - nested\n:::\n"],
+		["with bullets", ":::task\n- First\n- Second\n:::\n"],
+	])("keeps a list %s as it is", (_, source) => {
+		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("subtask");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes the default number of rows of lines without any", () => {
 		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
 	});
