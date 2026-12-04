@@ -502,6 +502,35 @@ main {
 	color: var(--muted);
 }
 
+.library-list li {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.library-list .entry-copy {
+	width: auto;
+	flex: none;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	padding: 0 0.75rem;
+	color: var(--muted);
+}
+
+.library-list .entry-copy:hover {
+	color: var(--ink);
+}
+
+button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: white;
+}
+
+button.primary:hover {
+	background: #275fc0;
+}
+
 .library-list button {
 	width: 100%;
 	flex-direction: column;

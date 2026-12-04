@@ -54,6 +54,17 @@ async function saveAndSync() {
 	await until(() => status() === "Synced", "the sync");
 }
 
+async function openLibrary() {
+	if (!element("library").hidden) {
+		element("library-close").click();
+	}
+	element("file-button").click();
+	await until(() => !element("library").hidden && document.querySelectorAll("#library-list li").length > 0, "the library");
+	for (const pressed of document.querySelectorAll<HTMLButtonElement>(".filter-group [aria-pressed=true]")) {
+		pressed.click();
+	}
+}
+
 function type(input: HTMLElement, text: string) {
 	if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) {
 		throw new Error("Only text fields can be typed into.");
@@ -129,12 +140,72 @@ describe("library", () => {
 		expect(document.querySelector(".ProseMirror")!.textContent).toBe("Push and pull.");
 	});
 
-	it("creates a new worksheet in the folder of the open one", async () => {
-		window.prompt = () => "Levers";
-		element("new-file").click();
+	it("creates a new worksheet in the folder selected in the library", async () => {
+		await openLibrary();
+		[...document.querySelectorAll<HTMLButtonElement>("#library-folders button")].find(button => button.firstChild?.textContent === "Physics")!.click();
+		let question: string | undefined;
+		window.prompt = message => {
+			question = message;
+			return "Levers";
+		};
+		element("library-new").click();
 		await until(() => server.show(repository, "Physics/levers.md") !== undefined, "the new worksheet");
 
+		expect(question).toBe("Name of the new worksheet in Physics");
 		expect(element("file-name").textContent).toBe("Levers");
+		expect(element("new-file")).toBeNull();
+	});
+});
+
+describe("copying", () => {
+	async function copy(title: string | undefined, name: string | null): Promise<string | undefined> {
+		await openLibrary();
+		const entry = [...document.querySelectorAll("#library-list li")]
+			.find(item => title === undefined ? item.querySelector(".active") : item.querySelector("strong")!.textContent === title)!;
+		let suggested: string | undefined;
+		window.prompt = (_, value) => {
+			suggested = value;
+			return name;
+		};
+		entry.querySelector<HTMLButtonElement>(".entry-copy")!.click();
+		return await new Promise(resolve => setTimeout(() => resolve(suggested), 100));
+	}
+
+	it("copies a worksheet with its tasks and details under a new name and opens the copy", async () => {
+		const suggested = await copy("Forces", "Forces for grade 7");
+		await until(() => server.show(repository, "Physics/forces-for-grade-7.md") !== undefined, "the copy");
+
+		expect(suggested).toBe("Forces (copy)");
+		expect(server.show(repository, "Physics/forces-for-grade-7.md")).toBe("---\ntitle: Forces for grade 7\ngrade: 8\n---\n\nPush and pull.\n");
+		expect(server.show(repository, "Physics/forces.md")).toBe("---\ntitle: Forces\ngrade: 8\n---\n\nPush and pull.\n");
+		expect(element("file-name").textContent).toBe("Forces for grade 7");
+		expect(document.querySelector(".ProseMirror")!.textContent).toBe("Push and pull.");
+	});
+
+	it("does not overwrite a worksheet that already has the name of the copy", async () => {
+		await copy("Forces", "Forces");
+		await until(() => server.show(repository, "Physics/forces-2.md") !== undefined, "the copy");
+
+		expect(server.show(repository, "Physics/forces.md")).toBe("---\ntitle: Forces\ngrade: 8\n---\n\nPush and pull.\n");
+	});
+
+	it("includes changes to the open worksheet that were not saved yet", async () => {
+		expect(element("file-name").textContent).toBe("Forces");
+		type(element("subject"), "Physics");
+		const suggested = await copy(undefined, "Revised copy");
+		await until(() => server.show(repository, "Physics/revised-copy.md") !== undefined, "the copy");
+
+		expect(suggested).toBe("Forces (copy)");
+		expect(server.show(repository, "Physics/revised-copy.md")).toBe("---\ntitle: Revised copy\ngrade: 8\nsubject: Physics\n---\n\nPush and pull.\n");
+	});
+
+	it("copies nothing when the name is cancelled", async () => {
+		await openLibrary();
+		const before = document.querySelectorAll("#library-list li").length;
+		await copy("Levers", null);
+		await openLibrary();
+
+		expect(document.querySelectorAll("#library-list li")).toHaveLength(before);
 	});
 });
 

@@ -17,7 +17,8 @@ const titles = () => [...document.querySelectorAll("#library-list strong")].map(
 const button = (selector: string, text: string) => [...document.querySelectorAll<HTMLButtonElement>(`${selector} button`)].find(button => button.firstChild?.textContent === text)!;
 const filter = (text: string) => button(".filter-group", text).click();
 const folder = (text: string) => button("#library-folders", text).click();
-const onOpen = vi.fn();
+const actions = { open: vi.fn(), create: vi.fn(), copy: vi.fn() };
+const newButton = document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
 	hideLibrary();
@@ -25,9 +26,9 @@ beforeEach(() => {
 		pressed.click();
 	}
 	search.value = "";
-	showLibrary(entries, "Physics/forces.md", onOpen);
+	showLibrary(entries, "Physics/forces.md", actions);
 	document.querySelector<HTMLButtonElement>("#library-folders button")!.click();
-	onOpen.mockClear();
+	vi.clearAllMocks();
 });
 
 describe("entries", () => {
@@ -103,8 +104,42 @@ describe("library", () => {
 	it("opens a worksheet and closes", () => {
 		document.querySelector<HTMLButtonElement>("#library-list button")!.click();
 
-		expect(onOpen).toHaveBeenCalledWith("Mathematics/Grade 6/fractions.md");
+		expect(actions.open).toHaveBeenCalledWith("Mathematics/Grade 6/fractions.md");
 		expect(isLibraryOpen()).toBe(false);
+	});
+
+	it("copies a worksheet with the button beside it and closes", () => {
+		const forces = [...document.querySelectorAll("#library-list li")].find(item => item.textContent?.startsWith("Forces"))!;
+		forces.querySelector<HTMLButtonElement>(".entry-copy")!.click();
+
+		expect(actions.copy).toHaveBeenCalledWith("Physics/forces.md");
+		expect(actions.open).not.toHaveBeenCalled();
+		expect(isLibraryOpen()).toBe(false);
+	});
+
+	it("offers a copy button for every worksheet", () => {
+		expect(document.querySelectorAll("#library-list .entry-copy")).toHaveLength(entries.length);
+	});
+
+	it("creates a new worksheet at the top when all worksheets are shown", () => {
+		expect(newButton.textContent).toBe("New worksheet");
+
+		newButton.click();
+
+		expect(actions.create).toHaveBeenCalledWith("");
+		expect(isLibraryOpen()).toBe(false);
+	});
+
+	it("creates a new worksheet in the selected folder", () => {
+		folder("Mathematics");
+		folder("Grade 7");
+
+		expect(newButton.textContent).toBe("New in Grade 7");
+		expect(newButton.title).toBe("Create a worksheet in Mathematics/Grade 7");
+
+		newButton.click();
+
+		expect(actions.create).toHaveBeenCalledWith("Mathematics/Grade 7");
 	});
 
 	it("closes with Escape", () => {
@@ -115,7 +150,7 @@ describe("library", () => {
 });
 
 it("asks to create the first worksheet in an empty library", () => {
-	showLibrary([], undefined, onOpen);
+	showLibrary([], undefined, actions);
 
 	expect(isLibraryOpen()).toBe(true);
 	expect((document.getElementById("library-list") as HTMLElement).dataset.empty).toBe("No worksheets yet. Create one with New.");

@@ -19,11 +19,20 @@ const search = document.getElementById("library-search") as HTMLInputElement;
 const filters = document.getElementById("library-filters")!;
 const folders = document.getElementById("library-folders")!;
 const list = document.getElementById("library-list")!;
+const newButton = document.getElementById("library-new")!;
+const newLabel = document.getElementById("library-new-label")!;
 const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
 let entries: Entry[] = [];
 let current: string | undefined;
 let folder = "";
-let openFile: (file: string) => void = () => undefined;
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, copy: () => undefined };
+
+export interface LibraryActions {
+	open(file: string): void;
+	/** Creates a worksheet in the folder selected in the library, or at the top when all worksheets are shown. */
+	create(folder: string): void;
+	copy(file: string): void;
+}
 
 export function entryOf(file: string, meta: Record<string, unknown>): Entry {
 	const text = (value: unknown) => value === undefined || value === null ? "" : String(value);
@@ -44,8 +53,8 @@ export function isLibraryOpen(): boolean {
 	return !library.hidden;
 }
 
-export function showLibrary(all: Entry[], currentFile: string | undefined, onOpen: (file: string) => void) {
-	openFile = onOpen;
+export function showLibrary(all: Entry[], currentFile: string | undefined, libraryActions: LibraryActions) {
+	actions = libraryActions;
 	library.hidden = false;
 	updateLibrary(all, currentFile);
 	search.focus();
@@ -112,6 +121,8 @@ function showFolders() {
 		folder = "";
 	}
 	folders.replaceChildren(folderButton("", "All worksheets", 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)));
+	newLabel.textContent = folder ? `New in ${folder.slice(folder.lastIndexOf("/") + 1)}` : "New worksheet";
+	newButton.title = folder ? `Create a worksheet in ${folder}` : "Create a worksheet";
 }
 
 function folderButton(path: string, label: string, depth: number): HTMLButtonElement {
@@ -163,10 +174,18 @@ function showEntries() {
 		}
 		button.addEventListener("click", () => {
 			hideLibrary();
-			openFile(entry.file);
+			actions.open(entry.file);
+		});
+		const copy = document.createElement("button");
+		copy.className = "entry-copy";
+		copy.title = `Copy ${entry.title} under a new name`;
+		copy.innerHTML = `<svg class="icon"><use href="#i-copy"/></svg>`;
+		copy.addEventListener("click", () => {
+			hideLibrary();
+			actions.copy(entry.file);
 		});
 		const item = document.createElement("li");
-		item.append(button);
+		item.append(button, copy);
 		return item;
 	}));
 }
@@ -193,6 +212,10 @@ function unique(values: string[]): string[] {
 }
 
 search.addEventListener("input", showEntries);
+newButton.addEventListener("click", () => {
+	hideLibrary();
+	actions.create(folder);
+});
 document.getElementById("library-close")!.addEventListener("click", hideLibrary);
 library.addEventListener("keydown", event => {
 	if (event.key === "Escape") {

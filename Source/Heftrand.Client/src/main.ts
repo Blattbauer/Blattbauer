@@ -256,17 +256,16 @@ async function unusedFileName(folder: string, name: string): Promise<string> {
 	return file;
 }
 
-async function newWorksheet() {
+async function newWorksheet(folder: string) {
 	if (!repository) {
 		settingsDialog.showModal();
 		return;
 	}
-	const name = prompt("Name of the new worksheet");
+	const name = prompt(folder ? `Name of the new worksheet in ${folder}` : "Name of the new worksheet");
 	const slug = slugify(name ?? "");
 	if (!name || !slug) {
 		return;
 	}
-	const folder = detailFolder();
 	const file = `${folder ? `${folder}/` : ""}${slug}.md`;
 	if ((await repository.listWorksheets()).includes(file)) {
 		await open(file);
@@ -277,6 +276,24 @@ async function newWorksheet() {
 		content: { type: "doc", content: [{ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] }] },
 	})));
 	await open(file);
+	await commitAndSync();
+}
+
+/** Copies a worksheet with all its tasks and details next to the original, so a variant does not start from scratch. */
+async function copyWorksheet(file: string) {
+	if (file === currentFile && saveTimer !== undefined) {
+		await save();
+	}
+	const original = parseWorksheet(await queue(() => repository!.read(file)));
+	const title = String(original.meta.title ?? fileName(file));
+	const name = prompt("Name of the copy", `${title} (copy)`);
+	const slug = slugify(name ?? "");
+	if (!name || !slug) {
+		return;
+	}
+	const copy = await unusedFileName(folderOf(file), slug);
+	await queue(() => repository!.write(copy, serializeWorksheet({ ...original, meta: { ...original.meta, title: name.trim() } })));
+	await open(copy);
 	await commitAndSync();
 }
 
@@ -382,15 +399,15 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 }
 element("print").addEventListener("click", () => window.print());
 element("sync").addEventListener("click", () => void commitAndSync());
-element("new-file").addEventListener("click", () => {
-	hideLibrary();
-	void newWorksheet();
-});
 element("file-button").addEventListener("click", async () => {
 	if (isLibraryOpen()) {
 		hideLibrary();
 	} else {
-		showLibrary(await catalog(), currentFile, file => void open(file));
+		showLibrary(await catalog(), currentFile, {
+			open: file => void open(file),
+			create: folder => void newWorksheet(folder),
+			copy: file => void copyWorksheet(file),
+		});
 	}
 });
 element("open-settings").addEventListener("click", () => {
