@@ -6,44 +6,73 @@
 	<title>Heftrand</title>
 </head>
 <body data-mode="worksheet">
+	<svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+		<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+		<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+		<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+		<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+		<symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></symbol>
+		<symbol id="i-bold" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></symbol>
+		<symbol id="i-italic" viewBox="0 0 24 24"><path d="M11 5h6M7 19h6M14 5l-4 14"/></symbol>
+		<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+		<symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.6 6.6L4 8M4 4v4h4M4 13a8 8 0 0 0 14.4 4.4L20 16M20 20v-4h-4"/></symbol>
+		<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
+		<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+		<symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M6 12h12"/></symbol>
+		<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></symbol>
+		<symbol id="i-task" viewBox="0 0 24 24"><path d="M11 6h9M11 12h9M11 18h9M4 6h1v4M4 10h2M4 14.5a1.5 1.5 0 0 1 3 0c0 1-3 2.5-3 3.5h3"/></symbol>
+		<symbol id="i-choice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 5-5"/></symbol>
+		<symbol id="i-gap" viewBox="0 0 24 24"><path d="M4 18h16M9 6h6M12 6v8"/></symbol>
+		<symbol id="i-formula" viewBox="0 0 24 24"><path d="M14 4h-1a3 3 0 0 0-3 3v10a3 3 0 0 1-3 3H6M7 11h7M15 13l5 5M20 13l-5 5"/></symbol>
+	</svg>
 	<header class="toolbar">
 		<strong class="brand">Heftrand</strong>
+		<button id="file-button" class="file-button" popovertarget="file-menu" title="Open a worksheet">
+			<svg class="icon"><use href="#i-file"/></svg>
+			<span id="file-name">No worksheet</span>
+			<svg class="icon small"><use href="#i-chevron"/></svg>
+		</button>
+		<button id="new-file" title="New worksheet"><svg class="icon"><use href="#i-plus"/></svg>New</button>
+		<span class="divider"></span>
 		<span class="group">
-			<button data-command="undo" title="Undo">↶</button>
-			<button data-command="redo" title="Redo">↷</button>
-		</span>
-		<span class="group">
-			<button data-command="heading">Heading</button>
-			<button data-command="bold"><b>B</b></button>
-			<button data-command="italic"><i>I</i></button>
-		</span>
-		<span class="group">
-			<button data-command="task">Task</button>
-			<button data-command="choice">Multiple choice</button>
-			<button data-command="gap">Gap</button>
-			<button data-command="math">Formula</button>
-		</span>
-		<span class="group">
-			<select id="mode" title="Show the worksheet or the solution">
-				<option value="worksheet">Worksheet</option>
-				<option value="solution">Solution</option>
-			</select>
-			<button id="print">Print / PDF</button>
+			<button class="icon-button" data-command="undo" title="Undo (Ctrl+Z)"><svg class="icon"><use href="#i-undo"/></svg></button>
+			<button class="icon-button" data-command="redo" title="Redo (Ctrl+Y)"><svg class="icon"><use href="#i-redo"/></svg></button>
+			<button class="icon-button" data-command="bold" title="Bold (Ctrl+B)"><svg class="icon"><use href="#i-bold"/></svg></button>
+			<button class="icon-button" data-command="italic" title="Italic (Ctrl+I)"><svg class="icon"><use href="#i-italic"/></svg></button>
 		</span>
 		<span class="spacer"></span>
-		<span id="status" class="status"></span>
-		<button id="sync">Sync</button>
-		<button id="open-settings">Repository</button>
+		<button id="history-button" class="status-button" popovertarget="history-menu" title="Version history">
+			<span class="dot"></span>
+			<span id="status" class="status"></span>
+			<svg class="icon"><use href="#i-history"/></svg>
+		</button>
+		<span class="segmented" role="radiogroup" title="Show the worksheet or the solution">
+			<label><input type="radio" name="mode" value="worksheet" checked>Worksheet</label>
+			<label><input type="radio" name="mode" value="solution">Solution</label>
+		</span>
+		<button id="print" class="icon-button" title="Print or save as PDF"><svg class="icon"><use href="#i-print"/></svg></button>
+		<button id="open-settings" class="icon-button" title="Repository"><svg class="icon"><use href="#i-settings"/></svg></button>
 	</header>
+	<div id="file-menu" class="menu" popover>
+		<ul id="files" class="list" data-empty="No worksheets yet"></ul>
+	</div>
+	<div id="history-menu" class="menu" popover>
+		<div class="menu-header">
+			<span>Version history</span>
+			<button id="sync"><svg class="icon"><use href="#i-sync"/></svg>Sync now</button>
+		</div>
+		<ul id="history" class="list" data-empty="No saved versions yet"></ul>
+	</div>
 	<div class="layout">
-		<aside class="sidebar">
-			<div class="sidebar-title">
-				<h2>Worksheets</h2>
-				<button id="new-file" title="New worksheet">+</button>
-			</div>
-			<ul id="files" class="list"></ul>
-			<h2>History</h2>
-			<ul id="history" class="list"></ul>
+		<aside class="palette">
+			<h2>Structure</h2>
+			<button data-command="heading" title="Heading"><svg class="icon"><use href="#i-heading"/></svg><span>Heading</span></button>
+			<button data-command="text" title="Info text"><svg class="icon"><use href="#i-text"/></svg><span>Info text</span></button>
+			<h2>Exercises</h2>
+			<button data-command="task" title="Task"><svg class="icon"><use href="#i-task"/></svg><span>Task</span></button>
+			<button data-command="choice" title="Multiple choice"><svg class="icon"><use href="#i-choice"/></svg><span>Multiple choice</span></button>
+			<button data-command="gap" title="Gap"><svg class="icon"><use href="#i-gap"/></svg><span>Gap</span></button>
+			<button data-command="math" title="Formula"><svg class="icon"><use href="#i-formula"/></svg><span>Formula</span></button>
 		</aside>
 		<main>
 			<article class="sheet">

@@ -35,9 +35,9 @@ function describe(error: unknown): string {
 		: message;
 }
 
-function setStatus(text: string, isError = false) {
+function setStatus(text: string, tone: "done" | "pending" | "error" = "done") {
 	status.textContent = text;
-	status.classList.toggle("error", isError);
+	element("history-button").dataset.tone = tone;
 }
 
 /** Runs repository work one after another, so a sync never races a save. */
@@ -52,7 +52,7 @@ function changed() {
 	if (loading || !currentFile) {
 		return;
 	}
-	setStatus("Unsaved changes");
+	setStatus("Unsaved changes", "pending");
 	clearTimeout(saveTimer);
 	saveTimer = window.setTimeout(() => void save(), 800);
 }
@@ -108,10 +108,10 @@ async function commitAndSync(): Promise<void> {
 		if (navigator.onLine) {
 			await sync();
 		} else {
-			setStatus("Offline: changes will sync later");
+			setStatus("Offline: changes will sync later", "pending");
 		}
 	} catch (error) {
-		setStatus(`Saving failed: ${(error as Error).message}`, true);
+		setStatus(`Saving failed: ${(error as Error).message}`, "error");
 	}
 }
 
@@ -120,7 +120,7 @@ async function sync(): Promise<boolean> {
 	if (!repository) {
 		return false;
 	}
-	setStatus("Syncing…");
+	setStatus("Syncing…", "pending");
 	try {
 		await queue(() => repository!.sync());
 		setStatus("Synced");
@@ -134,7 +134,7 @@ async function sync(): Promise<boolean> {
 		await showHistory();
 		return true;
 	} catch (error) {
-		setStatus(`Sync failed: ${describe(error)}`, true);
+		setStatus(`Sync failed: ${describe(error)}`, "error");
 		return false;
 	}
 }
@@ -163,11 +163,15 @@ async function open(file: string) {
 async function showFiles() {
 	const list = element("files");
 	list.replaceChildren();
+	element("file-name").textContent = currentFile ? (title.value.trim() || currentFile.replace(/\.md$/, "")) : "No worksheet";
 	for (const file of await repository?.listWorksheets() ?? []) {
 		const button = document.createElement("button");
 		button.textContent = file.replace(/\.md$/, "");
 		button.classList.toggle("active", file === currentFile);
-		button.addEventListener("click", () => void open(file));
+		button.addEventListener("click", () => {
+			element("file-menu").hidePopover();
+			void open(file);
+		});
 		const item = document.createElement("li");
 		item.append(button);
 		list.append(item);
@@ -183,7 +187,11 @@ async function showHistory() {
 	const file = currentFile;
 	for (const version of await repository.history(file)) {
 		const button = document.createElement("button");
-		button.textContent = `${version.date.toLocaleString()} · ${version.message}`;
+		const date = document.createElement("span");
+		date.textContent = version.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+		const message = document.createElement("small");
+		message.textContent = version.message;
+		button.append(date, message);
 		button.title = "Restore this version";
 		button.addEventListener("click", async () => {
 			if (confirm(`Restore the version from ${version.date.toLocaleString()}? Your current version stays in the history.`)) {
@@ -221,7 +229,7 @@ async function newWorksheet() {
 }
 
 async function connect(settings: Settings) {
-	setStatus("Opening repository…");
+	setStatus("Opening repository…", "pending");
 	try {
 		repository = await Repository.open(settings);
 		currentFile = undefined;
@@ -237,7 +245,7 @@ async function connect(settings: Settings) {
 			}
 		}
 	} catch (error) {
-		setStatus(`Could not open the repository: ${describe(error)}`, true);
+		setStatus(`Could not open the repository: ${describe(error)}`, "error");
 	}
 }
 
@@ -249,7 +257,8 @@ const insertAfterCurrentBlock = (content: JSONContent) => {
 const commands: Record<string, () => void> = {
 	undo: () => editor.chain().focus().undo().run(),
 	redo: () => editor.chain().focus().redo().run(),
-	heading: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+	heading: () => insertAfterCurrentBlock({ type: "heading", attrs: { level: 2 } }),
+	text: () => insertAfterCurrentBlock({ type: "paragraph" }),
 	bold: () => editor.chain().focus().toggleBold().run(),
 	italic: () => editor.chain().focus().toggleItalic().run(),
 	task: () => insertAfterCurrentBlock({ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph" }] }),
@@ -283,9 +292,19 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command
 
 title.addEventListener("input", () => changed());
 subject.addEventListener("input", () => changed());
-element<HTMLSelectElement>("mode").addEventListener("change", event => {
-	document.body.dataset.mode = (event.target as HTMLSelectElement).value;
-});
+for (const radio of document.querySelectorAll<HTMLInputElement>("input[name=mode]")) {
+	radio.addEventListener("change", () => document.body.dataset.mode = radio.value);
+}
+for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
+	menu.addEventListener("toggle", event => {
+		if ((event as ToggleEvent).newState !== "open") {
+			return;
+		}
+		const anchor = document.querySelector(`[popovertarget="${menu.id}"]`)!.getBoundingClientRect();
+		menu.style.top = `${anchor.bottom + 6}px`;
+		menu.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+	});
+}
 element("print").addEventListener("click", () => window.print());
 element("sync").addEventListener("click", () => void commitAndSync());
 element("new-file").addEventListener("click", () => void newWorksheet());
@@ -321,6 +340,6 @@ const settings = readSettings();
 if (settings) {
 	void connect(settings);
 } else {
-	setStatus("Connect a repository to start");
+	setStatus("Connect a repository to start", "pending");
 	settingsDialog.showModal();
 }
