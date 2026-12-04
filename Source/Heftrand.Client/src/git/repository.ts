@@ -143,16 +143,24 @@ export class Repository {
 		return new TextDecoder().decode(blob);
 	}
 
-	/** Merges the remote changes into the local branch and pushes the result. */
+	/**
+	 * Merges the remote changes into the local branch and pushes the result.
+	 * Fetches and merges separately, because `pull` fails on a repository without any commits.
+	 */
 	async sync(): Promise<void> {
 		const ref = await git.currentBranch({ fs: this.fs, dir }) ?? "main";
+		let fetched: { fetchHead: string | null; fetchHeadDescription: string | null } = { fetchHead: null, fetchHeadDescription: null };
 		try {
-			await git.pull({ ...this.remote, ref, singleBranch: true, author: this.author });
+			fetched = await git.fetch({ ...this.remote, ref, singleBranch: true });
 		} catch (error) {
 			const remoteIsEmpty = error instanceof Errors.NotFoundError || error instanceof Errors.EmptyServerResponseError;
 			if (!remoteIsEmpty) {
 				throw error;
 			}
+		}
+		if (fetched.fetchHead) {
+			await git.merge({ fs: this.fs, dir, ours: ref, theirs: fetched.fetchHead, message: `Merge ${fetched.fetchHeadDescription}`, author: this.author });
+			await git.checkout({ fs: this.fs, dir, ref });
 		}
 		const local = await this.resolve(ref);
 		if (local && local !== await this.resolve(`refs/remotes/origin/${ref}`)) {
