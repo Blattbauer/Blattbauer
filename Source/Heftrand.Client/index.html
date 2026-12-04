@@ -72,10 +72,10 @@
 		</span>
 		<span class="spacer"></span>
 		<button id="details-button" aria-pressed="true" title="Folder, grade, difficulty, topics and description"><svg class="icon"><use href="#i-details"/></svg>Details</button>
-		<button id="history-button" class="status-button" popovertarget="history-menu" title="Version history">
-			<span class="dot"></span>
-			<span id="status" class="status"></span>
+		<button id="history-button" class="icon-button status-button" popovertarget="history-menu" title="Version history">
+			<span id="status-hint" class="status-hint"></span>
 			<svg class="icon"><use href="#i-history"/></svg>
+			<span class="dot"></span>
 		</button>
 		<span class="segmented" role="radiogroup" title="Show the worksheet or the solution">
 			<label><input type="radio" name="mode" value="worksheet" checked>Worksheet</label>
@@ -111,6 +111,7 @@
 			<span>Version history</span>
 			<button id="sync" title="Save a new version and sync it (Ctrl+S)"><svg class="icon"><use href="#i-sync"/></svg>Sync now</button>
 		</div>
+		<p class="status-line"><span class="dot"></span><span id="status"></span></p>
 		<ul id="history" class="list" data-empty="No saved versions yet"></ul>
 	</div>
 	<div class="layout">

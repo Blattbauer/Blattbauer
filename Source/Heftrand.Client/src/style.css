@@ -111,16 +111,40 @@ button:hover {
 }
 
 .status-button {
-	max-width: 22rem;
+	position: relative;
+}
+
+.status-hint {
+	font-weight: 500;
+	color: var(--accent);
+}
+
+.status-hint:empty {
+	display: none;
+}
+
+.status-button .dot {
+	position: absolute;
+	top: 0.2rem;
+	right: 0.2rem;
+	box-shadow: 0 0 0 2px white;
+}
+
+.status-line {
+	display: flex;
+	gap: 0.5rem;
+	margin: 0 0 0.35rem;
+	padding: 0.4rem 0.4rem 0.6rem;
+	border-bottom: 1px solid var(--line);
+	font-size: 0.85rem;
 	color: var(--muted);
 }
 
-.status {
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+.status-line .dot {
+	margin-top: 0.3rem;
 }
 
+/* A ring for "saved locally" and a filled dot for "synced", so the two differ without relying on color. */
 .dot {
 	flex: none;
 	width: 0.5rem;
@@ -129,16 +153,37 @@ button:hover {
 	background: #2e9e6a;
 }
 
-[data-tone="pending"] .dot {
+[data-sync="none"] .dot {
+	border: 1.5px solid #9aa3ad;
+	background: white;
+}
+
+[data-sync="unsaved"] .dot,
+[data-sync="busy"] .dot {
 	background: #d99a1e;
 }
 
-[data-tone="error"] {
+[data-sync="busy"] .dot {
+	animation: pulse 1s ease-in-out infinite;
+}
+
+[data-sync="local"] .dot {
+	border: 2px solid #2e9e6a;
+	background: white;
+}
+
+[data-sync="error"] :is(.status-button, .status-hint, .status-line) {
 	color: var(--solution);
 }
 
-[data-tone="error"] .dot {
+[data-sync="error"] .dot {
 	background: var(--solution);
+}
+
+@keyframes pulse {
+	50% {
+		opacity: 0.3;
+	}
 }
 
 .segmented {

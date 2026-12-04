@@ -52,9 +52,15 @@ function describe(error: unknown): string {
 	return message;
 }
 
-function setStatus(text: string, tone: "done" | "pending" | "error" = "done") {
+type Tone = "none" | "unsaved" | "busy" | "local" | "synced" | "error";
+
+/** The full text shows in the tooltip and the version history; the toolbar shows words only when the teacher has to act. */
+function setStatus(text: string, tone: Tone) {
 	status.textContent = text;
-	element("history-button").dataset.tone = tone;
+	document.body.dataset.sync = tone;
+	element("history-button").title = text;
+	element("status-hint").textContent = tone === "none" ? t("Connect a repository") : tone === "error" ? t("Not synced") : "";
+	element("sync").lastChild!.nodeValue = tone === "error" ? t("Try again") : t("Sync now");
 }
 
 /** Runs repository work one after another, so a sync never races a save. */
@@ -68,7 +74,7 @@ function changed() {
 	if (loading || !repository) {
 		return;
 	}
-	setStatus(t("Unsaved changes"), "pending");
+	setStatus(t("Unsaved changes"), "unsaved");
 	clearTimeout(saveTimer);
 	saveTimer = window.setTimeout(() => void save(), 800);
 }
@@ -98,7 +104,7 @@ function save(): Promise<void> {
 		if (!file) {
 			await showFiles();
 		}
-		setStatus(t("Saved in this browser"));
+		setStatus(t("Saved in this browser"), "local");
 		clearTimeout(commitTimer);
 		commitTimer = window.setTimeout(() => void commitAndSync(), 15000);
 	});
@@ -117,13 +123,13 @@ async function commitAndSync(): Promise<void> {
 	try {
 		const committed = await queue(() => repository!.commit(file ? `Update ${file}` : "Update worksheets"));
 		if (committed) {
-			setStatus(t("Saved as a new version"));
+			setStatus(t("Saved as a new version"), "local");
 			await showHistory();
 		}
 		if (navigator.onLine) {
 			await sync();
 		} else {
-			setStatus(t("Offline: changes will sync later"), "pending");
+			setStatus(t("Offline: changes will sync later"), "local");
 		}
 	} catch (error) {
 		setStatus(t("Saving failed: {error}", { error: (error as Error).message }), "error");
@@ -135,10 +141,10 @@ async function sync(): Promise<boolean> {
 	if (!repository) {
 		return false;
 	}
-	setStatus(t("Syncing…"), "pending");
+	setStatus(t("Syncing…"), "busy");
 	try {
 		await queue(() => repository!.sync());
-		setStatus(t("Synced"));
+		setStatus(t("Synced"), "synced");
 		await showFiles();
 		if (currentFile && saveTimer === undefined) {
 			// Typing during the read must not be replaced by the older file.
@@ -353,7 +359,7 @@ async function deleteWorksheet(file: string) {
 }
 
 async function connect(settings: Settings) {
-	setStatus(t("Opening repository…"), "pending");
+	setStatus(t("Opening repository…"), "busy");
 	try {
 		repository = await Repository.open(settings);
 		currentFile = undefined;
@@ -365,7 +371,7 @@ async function connect(settings: Settings) {
 		} else {
 			await showFiles();
 			if (synced) {
-				setStatus(t("Connected. Start writing your first worksheet"));
+				setStatus(t("Connected. Start writing your first worksheet"), "synced");
 			}
 		}
 	} catch (error) {
@@ -610,7 +616,7 @@ element<HTMLInputElement>("image-input").addEventListener("change", async event 
 		return;
 	}
 	if (!repository) {
-		setStatus(t("Connect a repository to add images"), "error");
+		setStatus(t("Connect a repository to add images"), "none");
 		return;
 	}
 	const { path, bytes } = await imagePath(file);
@@ -683,7 +689,7 @@ for (const button of document.querySelectorAll<HTMLElement>("[data-language]")) 
 		location.reload();
 	});
 }
-element("open-connection").addEventListener("click", () => {
+function openConnection() {
 	element("settings-menu").hidePopover();
 	const settings = readSettings();
 	for (const [key, value] of Object.entries(settings ?? {})) {
@@ -691,6 +697,13 @@ element("open-connection").addEventListener("click", () => {
 	}
 	element("settings-error").textContent = "";
 	settingsDialog.showModal();
+}
+element("open-connection").addEventListener("click", openConnection);
+element("history-button").addEventListener("click", event => {
+	if (!repository) {
+		event.preventDefault();
+		openConnection();
+	}
 });
 settingsForm.addEventListener("submit", async event => {
 	if (event.submitter?.getAttribute("value") !== "save") {
@@ -737,6 +750,6 @@ const settings = readSettings();
 if (settings) {
 	void connect(settings);
 } else {
-	setStatus(t("Connect a repository to start"), "pending");
+	setStatus(t("Connect a repository to start"), "none");
 	settingsDialog.showModal();
 }
