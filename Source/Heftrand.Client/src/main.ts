@@ -4,7 +4,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
-import { type Block, type BlockStyle, alignBlock, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
+import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { imagePath, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
@@ -14,7 +14,7 @@ import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown"
 import { showFooter } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
-import { type Language, language, setLanguage, shortDate, t, translatePage } from "./i18n";
+import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
 
 translatePage(document.body);
 
@@ -439,17 +439,21 @@ const blockTemplates: Record<string, JSONContent> = {
 	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask" }] }] },
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	note: { type: "note", content: [{ type: "paragraph" }] },
-	score: {
-		type: "score",
-		content: [
-			t("You scored {field} out of {total} points (passed with {pass} points)."),
-			t("{circle} passed {circle} not passed Date/initials: {fill}"),
-		].map(line => ({
-			type: "scoreLine",
-			content: line.split(/(\{\w+\})/).filter(Boolean).map(part => part === "{circle}"
-				? { type: "circle" }
-				: /^\{\w+\}$/.test(part) ? { type: "scoreElement", attrs: { kind: part.slice(1, -1) } } : { type: "text", text: part }),
-		})),
+	/** The texts go onto the sheet, so they are in the language of the worksheet, read when the summary is added. */
+	get score(): JSONContent {
+		const to = sheetLanguage(meta.language);
+		return {
+			type: "score",
+			content: [
+				t("You scored {field} out of {total} points (passed with {pass} points).", {}, to),
+				t("{circle} passed {circle} not passed Date/initials: {fill}", {}, to),
+			].map(line => ({
+				type: "scoreLine",
+				content: line.split(/(\{\w+\})/).filter(Boolean).map(part => part === "{circle}"
+					? { type: "circle" }
+					: /^\{\w+\}$/.test(part) ? { type: "scoreElement", attrs: { kind: part.slice(1, -1) } } : { type: "text", text: part }),
+			})),
+		};
 	},
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
@@ -540,9 +544,9 @@ const commands: Record<string, () => void> = {
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command]")) {
 	button.addEventListener("mousedown", event => event.preventDefault());
 	button.addEventListener("click", () => commands[button.dataset.command!]());
-	const template = blockTemplates[button.dataset.command!];
-	if (template) {
-		enableDrag(button, editor, document.querySelector(".sheet")!, () => ({ node: editor.schema.nodeFromJSON(template), label: button.title }));
+	const command = button.dataset.command!;
+	if (command in blockTemplates) {
+		enableDrag(button, editor, document.querySelector(".sheet")!, () => ({ node: editor.schema.nodeFromJSON(blockTemplates[command]), label: button.title }));
 	}
 }
 
@@ -578,7 +582,7 @@ function showTextStyle() {
 		}
 	}
 	const block = blockAtCursor(editor);
-	const align = block && isStyleable(block) ? styleOf(block).align ?? "left" : undefined;
+	const align = block && isAlignable(block) ? alignOf(block) : undefined;
 	for (const button of alignButtons) {
 		button.disabled = !align;
 		button.setAttribute("aria-pressed", String(button.dataset.textAlign === align));
@@ -589,7 +593,7 @@ for (const button of alignButtons) {
 	button.addEventListener("mousedown", event => event.preventDefault());
 	button.addEventListener("click", () => {
 		const block = blockAtCursor(editor);
-		if (block && isStyleable(block)) {
+		if (block && isAlignable(block)) {
 			alignBlock(editor, block, button.dataset.textAlign as "left" | "center" | "right");
 		}
 	});

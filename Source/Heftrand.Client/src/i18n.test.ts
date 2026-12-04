@@ -2,7 +2,7 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { language, setLanguage, t, translatedAttributes, translatePage } from "./i18n";
+import { language, setLanguage, sheetLanguage, t, translatedAttributes, translatePage } from "./i18n";
 import { loadPage } from "./test/page";
 
 afterEach(() => setLanguage("en"));
@@ -23,6 +23,16 @@ describe("translations", () => {
 		expect(t("Sync failed: {error}", { error: "offline" })).toBe("Synchronisieren fehlgeschlagen: offline");
 		expect(t("A text without translation")).toBe("A text without translation");
 		expect(t("Page {page} of {pages}")).toBe("Seite {page} von {pages}");
+	});
+
+	it("puts texts onto a worksheet in its own language, or in the language of the interface when it has none Heftrand knows", () => {
+		setLanguage("en");
+
+		expect([sheetLanguage("de"), sheetLanguage("de-AT"), sheetLanguage(undefined), sheetLanguage("fr")]).toEqual(["de", "de", "en", "en"]);
+		expect(t("Points to pass", {}, sheetLanguage("de"))).toBe("Punkte zum Bestehen");
+		setLanguage("de");
+		expect([sheetLanguage("en"), sheetLanguage(""), sheetLanguage(3)]).toEqual(["en", "de", "de"]);
+		expect(t("Points to pass", {}, sheetLanguage("en"))).toBe("Points to pass");
 	});
 
 	it("translates the texts, hints and placeholders of the page", () => {

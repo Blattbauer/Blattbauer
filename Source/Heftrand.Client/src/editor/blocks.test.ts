@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { alignBlock, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, type Block } from "./blocks";
+import { alignBlock, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, type Block } from "./blocks";
 import { extensions } from "./extensions";
 
 let editor: Editor;
@@ -70,6 +70,22 @@ describe("block tools", () => {
 
 		expect(markdown()).toBe(":::task{background=blue align=right}\nDo it.\n:::\n");
 		expect(editor.view.dom.querySelector<HTMLElement>(".task")!.dataset.align).toBe("right");
+	});
+
+	it("aligns a point summary without offering it a border or background", () => {
+		load(":::score{background=none}\n:total\n:::\n");
+		editor.commands.setTextSelection(2);
+		const score = blockAtCursor(editor)!;
+		expect([isStyleable(score), isAlignable(score), alignOf(score)]).toEqual([false, true, "left"]);
+
+		alignBlock(editor, score, "center");
+		expect(markdown()).toBe(":::score{background=none align=center}\n:total\n:::\n");
+		expect(alignOf(blockAtCursor(editor)!)).toBe("center");
+		expect(editor.state.selection.from).toBe(2);
+
+		alignBlock(editor, selectFirst(), "left");
+		expect(markdown()).toBe(":::score{background=none}\n:total\n:::\n");
+		expect(selectedBlock(editor)?.node.type.name).toBe("score");
 	});
 
 	it("styles a task in place and keeps it selected", () => {

@@ -99,6 +99,7 @@ const german: Record<string, string> = {
 	"Circle": "Kreis",
 	"Drag into the text or click to add": "In den Text ziehen oder zum Einfügen klicken",
 	"Pass at": "Bestanden ab",
+	"Small text": "Kleine Schrift",
 	"Points or percent of the total, for example 50%": "Punkte oder Prozent der Gesamtpunkte, zum Beispiel 50%",
 	"Header": "Wie die Kopfzeile",
 	"Writing lines": "Schreiblinien",
@@ -166,7 +167,7 @@ const german: Record<string, string> = {
 	"More about the folder": "Mehr zum Ordner",
 	"Classification": "Einordnung",
 	"More about the language": "Mehr zur Sprache",
-	"Printed words are hyphenated by the rules of this language.": "Gedruckte Wörter werden nach den Regeln dieser Sprache getrennt.",
+	"Printed words are hyphenated by the rules of this language. New point summaries start with texts in this language, or in the language of Heftrand when it is not set.": "Gedruckte Wörter werden nach den Regeln dieser Sprache getrennt. Neue Punkteübersichten beginnen mit Texten in dieser Sprache, oder in der Sprache von Heftrand, wenn keine angegeben ist.",
 	"What is the worksheet for?": "Wofür ist das Arbeitsblatt gedacht?",
 	"Print": "Druck",
 	"Header color": "Farbe der Kopfzeile",
@@ -187,7 +188,8 @@ const german: Record<string, string> = {
 	"Cancel": "Abbrechen",
 	"Connect": "Verbinden",
 	"Rows": "Zeilen",
-	"Height in cm": "Höhe in cm",
+	"Height": "Höhe",
+	"Height (cm)": "Höhe (cm)",
 	"Drag to resize": "Ziehen, um die Größe zu ändern",
 	"Drag to change the widths of the columns": "Ziehen, um die Breiten der Spalten zu ändern",
 	"Link for the QR code": "Link für den QR-Code",
@@ -239,9 +241,15 @@ export function setLanguage(next: Language) {
 	localStorage.setItem(languageKey, next);
 }
 
-/** Looks up the text in the chosen language and fills in `{name}` placeholders that have a value. */
-export function t(text: string, values: Record<string, string | number> = {}): string {
-	return ((language === "de" && german[text]) || text).replace(/\{(\w+)\}/g, (placeholder, name: string) => name in values ? String(values[name]) : placeholder);
+/** The language of texts Heftrand puts onto a worksheet: the worksheet's own language if Heftrand has texts in it, the language of the interface otherwise. */
+export function sheetLanguage(worksheetLanguage: unknown): Language {
+	const code = typeof worksheetLanguage === "string" ? worksheetLanguage.toLowerCase().split(/[-_]/)[0] : "";
+	return code === "de" || code === "en" ? code : language;
+}
+
+/** Looks up the text in the chosen language, or the given one, and fills in `{name}` placeholders that have a value. */
+export function t(text: string, values: Record<string, string | number> = {}, to: Language = language): string {
+	return ((to === "de" && german[text]) || text).replace(/\{(\w+)\}/g, (placeholder, name: string) => name in values ? String(values[name]) : placeholder);
 }
 
 /** Today only the time, then "Yesterday", then the day. */

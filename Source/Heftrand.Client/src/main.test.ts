@@ -512,7 +512,7 @@ describe("blocks menu", () => {
 		press(input, "Enter");
 		await until(() => editor.getJSON().content!.length > 1, "the QR code");
 
-		expect(editor.getJSON().content![1]).toEqual({ type: "qr", attrs: { url: "https://example.org/video" } });
+		expect(editor.getJSON().content![1]).toEqual({ type: "qr", attrs: { url: "https://example.org/video", size: "medium" } });
 	});
 
 	it("stores a chosen image in the repository and syncs it with the worksheet", async () => {
@@ -587,6 +587,32 @@ describe("blocks menu", () => {
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
 			"Before.\n\n:::score\nYou scored :field out of :total points (passed with :pass points).\n\n:circle[] passed :circle[] not passed Date/initials: :field{fill}\n:::\n");
+	});
+
+	it("adds a point summary with texts in the language of the worksheet when it has one", () => {
+		const language = form.elements.namedItem("language") as HTMLSelectElement;
+		language.value = "de";
+		fire(language, "change");
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=score]");
+		language.value = "";
+		fire(language, "change");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
+			"Before.\n\n:::score\nDu hast :field von :total Punkten erreicht (bestanden bei :pass Punkten).\n\n:circle[] bestanden :circle[] nicht bestanden Datum/Kürzel: :field{fill}\n:::\n");
+	});
+
+	it("centers a point summary the cursor is in", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=score]");
+		editor.commands.setTextSelection(12);
+		click("[data-text-align=center]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toMatch(/^Before\.\n\n:::score\{align=center\}\n/);
+		expect(document.querySelector("[data-text-align=center]")!.getAttribute("aria-pressed")).toBe("true");
+		expect(document.querySelector<HTMLElement>(".ProseMirror .score")!.dataset.align).toBe("center");
 	});
 
 	it("gives the selected block a background and a pattern from the style menu", () => {

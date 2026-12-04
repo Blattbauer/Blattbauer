@@ -1,13 +1,13 @@
-import { Mark, Node, mergeAttributes, type Command, type Editor } from "@tiptap/core";
+import { Extension, Mark, Node, mergeAttributes, type Command, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { isInTable, selectedRect, TableMap } from "@tiptap/pm/tables";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
+import { columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrSizes, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -307,8 +307,10 @@ export const Image = Node.create({
 				return button;
 			});
 			const heightLabel = tools.appendChild(document.createElement("label"));
-			heightLabel.title = t("Height in cm");
+			heightLabel.title = t("Height (cm)");
+			heightLabel.append(t("Height"), " ");
 			const height = heightLabel.appendChild(document.createElement("input"));
+			height.setAttribute("aria-label", t("Height (cm)"));
 			height.type = "number";
 			height.className = "image-height";
 			height.min = String(minImageHeight);
@@ -405,20 +407,34 @@ export const Qr = Node.create({
 	group: "block",
 	atom: true,
 	addAttributes() {
-		return { url: { default: "" } };
+		return { url: { default: "" }, size: { default: "medium" } };
 	},
 	parseHTML() {
-		return [{ tag: "div.qr", getAttrs: element => ({ url: element.dataset.url }) }];
+		return [{ tag: "div.qr", getAttrs: element => ({ url: element.dataset.url, size: element.dataset.size ?? "medium" }) }];
 	},
 	renderHTML({ node }) {
-		return ["div", { class: "qr", "data-url": node.attrs.url }];
+		return ["div", { class: "qr", "data-url": node.attrs.url, "data-size": node.attrs.size }];
 	},
 	addNodeView() {
 		return ({ node, getPos, editor }) => {
 			const dom = document.createElement("div");
 			dom.className = "qr";
+			dom.dataset.size = node.attrs.size;
 			const code = dom.appendChild(document.createElement("span"));
 			renderQr(code, node.attrs.url);
+			const tools = dom.appendChild(document.createElement("div"));
+			tools.className = "qr-tools";
+			tools.contentEditable = "false";
+			const sizeButtons = qrSizes.map(size => {
+				const button = tools.appendChild(document.createElement("button"));
+				button.type = "button";
+				button.dataset.size = size;
+				button.textContent = t({ small: "Small", medium: "Medium", large: "Large" }[size]);
+				button.setAttribute("aria-pressed", String(size === node.attrs.size));
+				button.addEventListener("mousedown", event => event.preventDefault());
+				button.addEventListener("click", () => setAttrs(editor, getPos, { size }));
+				return button;
+			});
 			code.addEventListener("click", async () => {
 				const url = await editValue(editor, code.getBoundingClientRect(), { ...qrOptions, value: node.attrs.url });
 				if (url) {
@@ -434,9 +450,15 @@ export const Qr = Node.create({
 					if (updated.attrs.url !== node.attrs.url) {
 						renderQr(code, updated.attrs.url);
 					}
+					dom.dataset.size = updated.attrs.size;
+					for (const button of sizeButtons) {
+						button.setAttribute("aria-pressed", String(button.dataset.size === updated.attrs.size));
+					}
 					node = updated;
 					return true;
 				},
+				stopEvent: event => tools.contains(event.target as globalThis.Node),
+				ignoreMutation: mutation => tools.contains(mutation.target),
 			};
 		};
 	},
@@ -692,13 +714,22 @@ export const Score = Node.create({
 	content: "scoreLine+",
 	defining: true,
 	addAttributes() {
-		return { pass: { default: defaultPassMark }, background: { default: null } };
+		return { pass: { default: defaultPassMark }, background: { default: null }, align: { default: null }, size: { default: null } };
 	},
 	parseHTML() {
-		return [{ tag: "div.score", getAttrs: element => ({ pass: element.dataset.pass ?? defaultPassMark, background: element.dataset.background ?? null }) }];
+		return [{
+			tag: "div.score",
+			getAttrs: element => ({
+				pass: element.dataset.pass ?? defaultPassMark,
+				background: element.dataset.background ?? null,
+				align: element.dataset.align ?? null,
+				size: element.dataset.size ?? null,
+			}),
+		}];
 	},
 	renderHTML({ node }) {
-		return ["div", { class: "score", "data-pass": node.attrs.pass, ...node.attrs.background ? { "data-background": node.attrs.background } : {} }, 0];
+		const optional = Object.fromEntries(["background", "align", "size"].filter(key => node.attrs[key]).map(key => [`data-${key}`, node.attrs[key]]));
+		return ["div", { class: "score", "data-pass": node.attrs.pass, ...optional }, 0];
 	},
 	addNodeView() {
 		return ({ node, getPos, editor }) => {
@@ -750,7 +781,17 @@ export const Score = Node.create({
 				}
 			});
 			passLabel.append(t("Pass at"), pass);
+			const small = document.createElement("button");
+			small.type = "button";
+			small.className = "icon-button score-size";
+			small.title = t("Small text");
+			const icon = small.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+			icon.classList.add("icon");
+			icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", "#i-size");
+			small.addEventListener("mousedown", event => event.preventDefault());
+			small.addEventListener("click", () => setAttrs(editor, getPos, { size: node.attrs.size ? null : "small" }));
 			tools.prepend(chips, passLabel);
+			tools.append(small);
 			const contentDOM = document.createElement("div");
 			contentDOM.className = "score-body";
 			dom.append(tools, contentDOM);
@@ -758,10 +799,13 @@ export const Score = Node.create({
 				node = current;
 				pass.value = current.attrs.pass;
 				colors.show(current.attrs.background ?? "header");
-				if (current.attrs.background) {
-					dom.dataset.background = current.attrs.background;
-				} else {
-					delete dom.dataset.background;
+				small.setAttribute("aria-pressed", String(!!current.attrs.size));
+				for (const key of ["background", "align", "size"]) {
+					if (current.attrs[key]) {
+						dom.dataset[key] = current.attrs[key];
+					} else {
+						delete dom.dataset[key];
+					}
 				}
 			};
 			render(node);
@@ -1329,6 +1373,36 @@ export const RawInline = Node.create({
 	},
 });
 
+/** Where the line on screen that the cursor is on starts or ends, found by its coordinates, because Chrome stops Home and End at inline atoms such as gaps and formulas. */
+export function lineEdge(view: EditorView, side: "start" | "end"): number | undefined {
+	const { $head } = view.state.selection;
+	const block = $head.parent.inlineContent && $head.depth > 0 ? view.nodeDOM($head.before()) : null;
+	if (!(block instanceof HTMLElement)) {
+		return undefined;
+	}
+	const caret = view.coordsAtPos($head.pos);
+	const rect = block.getBoundingClientRect();
+	const found = view.posAtCoords({ left: side === "start" ? rect.left + 1 : rect.right - 1, top: (caret.top + caret.bottom) / 2 });
+	return found ? Math.min($head.end(), Math.max($head.start(), found.pos)) : undefined;
+}
+
+export const LineEdges = Extension.create({
+	name: "lineEdges",
+	addKeyboardShortcuts() {
+		const move = (side: "start" | "end", extend: boolean) => () => {
+			const { view } = this.editor;
+			const pos = lineEdge(view, side);
+			if (pos === undefined) {
+				return false;
+			}
+			const { state } = view;
+			view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, extend ? state.selection.anchor : pos, pos)).scrollIntoView());
+			return true;
+		};
+		return { Home: move("start", false), End: move("end", false), "Shift-Home": move("start", true), "Shift-End": move("end", true) };
+	},
+});
+
 export const extensions = [
 	StarterKit.configure({
 		blockquote: false,
@@ -1376,4 +1450,5 @@ export const extensions = [
 	AnswerLine,
 	Raw,
 	RawInline,
+	LineEdges,
 ];

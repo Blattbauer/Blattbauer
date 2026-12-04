@@ -475,7 +475,7 @@ Striped.
 		const score = parseWorksheet(source).content.content![0];
 
 		expect(score.type).toBe("score");
-		expect(score.attrs).toEqual({ pass: "9", background: "none" });
+		expect(score.attrs).toEqual({ pass: "9", background: "none", align: null, size: null });
 		expect(score.content![0].content!.map(node => node.type === "scoreElement" ? node.attrs!.kind : node.text))
 			.toEqual(["Du hast ", "field", " von ", "total", " Punkten (bestanden bei ", "pass", ")."]);
 		expect(score.content![0].content![3].marks).toEqual([{ type: "bold" }]);
@@ -489,8 +489,17 @@ Striped.
 		expect(parseWorksheet(":::score\n:total{}P\n:::\n").content.content![0].content![0].content!.map(node => node.attrs?.kind ?? node.text)).toEqual(["total", "P"]);
 	});
 
+	it("reads and writes the alignment and the small text size of a point summary", () => {
+		const source = ":::score{pass=60% align=center size=small}\n:total\n:::\n\n:::score{align=right}\n:pass\n:::\n";
+		const [centered, right] = parseWorksheet(source).content.content!;
+
+		expect(centered.attrs).toEqual({ pass: "60%", background: null, align: "center", size: "small" });
+		expect(right.attrs).toEqual({ pass: "50%", background: null, align: "right", size: null });
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("keeps the text :total as text in a summary and the places as text outside of it", () => {
-		const content = { type: "doc", content: [{ type: "score", attrs: { pass: "50%", background: null }, content: [{ type: "scoreLine", content: [{ type: "text", text: "Gesamt:total" }] }] }] };
+		const content = { type: "doc", content: [{ type: "score", attrs: { pass: "50%", background: null, align: null, size: null }, content: [{ type: "scoreLine", content: [{ type: "text", text: "Gesamt:total" }] }] }] };
 
 		expect(serializeWorksheet({ meta: {}, content })).toBe(":::score\nGesamt\\:total\n:::\n");
 		expect(parseWorksheet(":::score\nGesamt\\:total\n:::\n").content).toEqual(content);
@@ -501,7 +510,9 @@ Striped.
 		["a pass mark over 100%", ":::score{pass=120%}\n:total\n:::\n"],
 		["an unknown pass mark", ":::score{pass=half}\n:total\n:::\n"],
 		["an unknown background", ":::score{background=black}\n:total\n:::\n"],
-		["other attributes", ":::score{size=large}\n:total\n:::\n"],
+		["other attributes", ":::score{color=red}\n:total\n:::\n"],
+		["a large text size", ":::score{size=large}\n:total\n:::\n"],
+		["an unknown alignment", ":::score{align=left}\n:total\n:::\n"],
 		["a list", ":::score\n- :total\n:::\n"],
 	])("keeps a point summary with %s as it is", (_, source) => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
@@ -571,16 +582,24 @@ Striped.
 		const source = "::qr{url=\"https://example.org/video\"}\n\n:::task\nWatch the video.\n\n::qr{url=\"https://example.org/a\"}\n:::\n";
 
 		expect(roundTrip(source)).toBe(source);
-		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "qr", attrs: { url: "https://example.org/video" } });
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "qr", attrs: { url: "https://example.org/video", size: "medium" } });
+	});
+
+	it("reads and writes the size of QR codes and leaves out the default size", () => {
+		const source = "::qr{url=\"https://example.org/a\" size=small}\n\n::qr{url=\"https://example.org/b\" size=large}\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content!.map(qr => qr.attrs!.size)).toEqual(["small", "large"]);
+		expect(roundTrip("::qr{url=\"https://example.org/c\" size=medium}\n")).toBe("::qr{url=\"https://example.org/c\"}\n");
 	});
 
 	it.each(["https://example.org/?a=1&b=2", "https://example.org/?q=\"quoted\"&amp;", "https://example.org/{x} y"])("keeps the link %j of a QR code", url => {
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "qr", attrs: { url } }] } });
 
-		expect(parseWorksheet(markdown).content.content).toEqual([{ type: "qr", attrs: { url } }]);
+		expect(parseWorksheet(markdown).content.content).toEqual([{ type: "qr", attrs: { url, size: "medium" } }]);
 	});
 
-	it.each(["::qr", "::qr{url=\"\"}", "::qr{url=\"https://a.org\" size=2}", "::qr[label]{url=\"https://a.org\"}"])("keeps %j as it is", source => {
+	it.each(["::qr", "::qr{url=\"\"}", "::qr{url=\"https://a.org\" size=2}", "::qr{url=\"https://a.org\" color=red}", "::qr[label]{url=\"https://a.org\"}"])("keeps %j as it is", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 	});
 

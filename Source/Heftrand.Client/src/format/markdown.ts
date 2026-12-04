@@ -138,7 +138,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (node.name === "score" && context !== "task" && isScore(node)) {
 				return {
 					type: "score",
-					attrs: { pass: node.attributes?.pass ?? defaultPassMark, background: node.attributes?.background ?? null },
+					attrs: {
+						pass: node.attributes?.pass ?? defaultPassMark,
+						background: node.attributes?.background ?? null,
+						align: node.attributes?.align ?? null,
+						size: node.attributes?.size ?? null,
+					},
 					content: node.children?.length
 						? node.children.map(child => withContent({ type: "scoreLine" }, parseInline(child.children ?? [], source, [], true)))
 						: [{ type: "scoreLine" }],
@@ -173,9 +178,9 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if ((lineKinds as readonly (string | undefined)[]).includes(node.name) && onlyRows && Number.isInteger(rows) && rows >= 1 && rows <= maxRows) {
 				return { type: "lines", attrs: { kind: node.name, rows } };
 			}
-			const onlyUrl = Object.keys(node.attributes ?? {}).every(key => key === "url") && !node.children?.length;
-			if (node.name === "qr" && onlyUrl && node.attributes?.url) {
-				return { type: "qr", attrs: { url: node.attributes.url } };
+			const { url, size = "medium", ...otherQr } = node.attributes ?? {};
+			if (node.name === "qr" && url && Object.keys(otherQr).length === 0 && (qrSizes as readonly (string | null)[]).includes(size) && !node.children?.length) {
+				return { type: "qr", attrs: { url, size } };
 			}
 			if (node.name === "pagebreak" && context === "top" && !Object.keys(node.attributes ?? {}).length && !node.children?.length) {
 				return { type: "pageBreak" };
@@ -256,12 +261,17 @@ export function isPassMark(value: string): boolean {
 const scoreElements: Record<string, string> = { ":total": "total", ":pass": "pass", ":field": "field", ":field{fill}": "fill" };
 
 function isScore(node: MdNode): boolean {
-	const { pass, background, ...other } = node.attributes ?? {};
+	const { pass, background, align, size, ...other } = node.attributes ?? {};
 	return Object.keys(other).length === 0
 		&& (pass == null || isPassMark(pass))
 		&& (background == null || (scoreBackgrounds as readonly string[]).includes(background))
+		&& (align == null || align === "center" || align === "right")
+		&& (size == null || size === "small")
 		&& (node.children ?? []).every(child => child.type === "paragraph" && !imageOf(child));
 }
+
+/** Codes 2, 3 and 4.5 cm wide; medium is the default. */
+export const qrSizes = ["small", "medium", "large"] as const;
 
 export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 
@@ -482,6 +492,8 @@ function serializeBlock(node: JSONContent): string {
 			return container("score", [
 				node.attrs?.pass && node.attrs.pass !== defaultPassMark ? `pass=${node.attrs.pass}` : "",
 				node.attrs?.background ? `background=${node.attrs.background}` : "",
+				node.attrs?.align ? `align=${node.attrs.align}` : "",
+				node.attrs?.size ? `size=${node.attrs.size}` : "",
 			], serializeBlocks(node.content ?? []));
 		case "task": {
 			const points = Number(node.attrs?.points ?? 0);
@@ -514,7 +526,9 @@ function serializeBlock(node: JSONContent): string {
 			return `![${escapeText(String(node.attrs?.alt ?? ""))}](${node.attrs?.src})${options ? `{${options}}` : ""}`;
 		}
 		case "qr":
-			return node.attrs?.url ? `::qr{url="${String(node.attrs.url).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"}` : "";
+			return node.attrs?.url
+				? `::qr{url="${String(node.attrs.url).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"${node.attrs.size && node.attrs.size !== "medium" ? ` size=${node.attrs.size}` : ""}}`
+				: "";
 		case "table": {
 			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;

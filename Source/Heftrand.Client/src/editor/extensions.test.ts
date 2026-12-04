@@ -165,6 +165,7 @@ describe("editor schema", () => {
 		image.querySelector<HTMLButtonElement>("[data-align=center]")!.click();
 		const height = image.querySelector<HTMLInputElement>(".image-height")!;
 		expect(height.value).toBe("4.5");
+		expect([height.getAttribute("aria-label"), height.parentElement!.title, height.parentElement!.textContent]).toEqual(["Height (cm)", "Height (cm)", "Height  cm"]);
 		height.value = "40";
 		height.dispatchEvent(new Event("change"));
 		expect(markdown()).toMatch(/^!\[Lever\]\(\/images\/a\.png\)\{height=25 align=center\}\n/);
@@ -458,5 +459,92 @@ describe("point summary", () => {
 		tool("[data-value=header]").click();
 		expect(pass.value).toBe("60%");
 		expect(markdown()).toBe(":::score{pass=60%}\n:pass\n:::\n");
+	});
+
+	it("keeps its alignment and turns its small text on and off with its tools", () => {
+		expect(throughEditor(":::score{align=right}\n:total\n:::\n")).toBe(":::score{align=right}\n:total\n:::\n");
+		const score = editor!.view.dom.querySelector<HTMLElement>(".score")!;
+		const small = tool(".score-size");
+		expect(score.dataset.align).toBe("right");
+		expect(small.getAttribute("aria-pressed")).toBe("false");
+
+		small.click();
+		expect(markdown()).toBe(":::score{align=right size=small}\n:total\n:::\n");
+		expect(score.dataset.size).toBe("small");
+		expect(small.getAttribute("aria-pressed")).toBe("true");
+
+		small.click();
+		expect(markdown()).toBe(":::score{align=right}\n:total\n:::\n");
+		expect(score.dataset.size).toBeUndefined();
+	});
+});
+
+describe("QR code", () => {
+	it("changes its size with its tools and shows it for the style sheet", () => {
+		load("::qr{url=\"https://example.org\"}\n");
+		const qr = editor!.view.dom.querySelector<HTMLElement>(".qr")!;
+		const size = (value: string) => qr.querySelector<HTMLButtonElement>(`.qr-tools [data-size=${value}]`)!;
+		expect(qr.dataset.size).toBe("medium");
+		expect(size("medium").getAttribute("aria-pressed")).toBe("true");
+
+		size("large").click();
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe("::qr{url=\"https://example.org\" size=large}\n");
+		expect(qr.dataset.size).toBe("large");
+		expect(size("large").getAttribute("aria-pressed")).toBe("true");
+		expect(size("medium").getAttribute("aria-pressed")).toBe("false");
+
+		size("medium").click();
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe("::qr{url=\"https://example.org\"}\n");
+	});
+});
+
+describe("Home and End", () => {
+	const press = (key: string, shiftKey = false) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+
+	/** jsdom has no layout, so the line on screen is given by where the caret is drawn and which position a point hits. */
+	function layOut(hit: (left: number, top: number) => number) {
+		const view = editor!.view;
+		const calls: { left: number; top: number }[] = [];
+		view.coordsAtPos = () => ({ left: 50, right: 50, top: 20, bottom: 40 });
+		view.dom.querySelector("p")!.getBoundingClientRect = () => new DOMRect(10, 0, 300, 100);
+		view.posAtCoords = coords => {
+			calls.push(coords);
+			return { pos: hit(coords.left, coords.top), inside: -1, affinity: 0 };
+		};
+		return calls;
+	}
+
+	it("moves to the start and end of the line on screen across gaps and formulas", () => {
+		load("[[a]] One $x$ two [[b]]\n");
+		const calls = layOut(left => left < 100 ? 1 : 14);
+		editor!.commands.setTextSelection(6);
+
+		press("Home");
+		expect(editor!.state.selection.from).toBe(1);
+		press("End");
+		expect(editor!.state.selection.from).toBe(14);
+		expect(calls).toEqual([{ left: 11, top: 30 }, { left: 309, top: 30 }]);
+	});
+
+	it("extends the selection to the start or end of the line with Shift", () => {
+		load("[[a]] One $x$ two [[b]]\n");
+		layOut(left => left < 100 ? 1 : 14);
+		editor!.commands.setTextSelection(6);
+
+		press("End", true);
+		expect([editor!.state.selection.anchor, editor!.state.selection.head]).toEqual([6, 14]);
+		press("Home", true);
+		expect([editor!.state.selection.anchor, editor!.state.selection.head]).toEqual([6, 1]);
+	});
+
+	it("stays in the paragraph the cursor is in", () => {
+		load("First\n\nSecond\n");
+		layOut(left => left < 100 ? 0 : 100);
+		editor!.commands.setTextSelection(3);
+
+		press("Home");
+		expect(editor!.state.selection.from).toBe(1);
+		press("End");
+		expect(editor!.state.selection.from).toBe(6);
 	});
 });

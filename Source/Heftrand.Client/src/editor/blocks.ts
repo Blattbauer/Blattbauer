@@ -100,9 +100,23 @@ export function blockAtCursor(editor: Editor): Block | undefined {
 	return dom instanceof HTMLElement ? { pos, node: $from.node(depth), dom } : undefined;
 }
 
+/** Point summaries are aligned like text, but take no border or pattern, so their alignment is an attribute of their own. */
+const alignedTypes = ["score"];
+
+export const isAlignable = (block: Block) => isStyleable(block) || alignedTypes.includes(block.node.type.name);
+
+export const alignOf = (block: Block): string => (alignedTypes.includes(block.node.type.name) ? block.node.attrs.align : styleOf(block).align) ?? "left";
+
 /** Left is the default, so it is stored as no alignment. */
 export function alignBlock(editor: Editor, block: Block, align: "left" | "center" | "right") {
-	setBlockStyle(editor, block, { ...styleOf(block), align: align === "left" ? null : align });
+	const value = align === "left" ? null : align;
+	if (!alignedTypes.includes(block.node.type.name)) {
+		setBlockStyle(editor, block, { ...styleOf(block), align: value });
+		return;
+	}
+	const { selection } = editor.state;
+	const tr = editor.state.tr.setNodeAttribute(block.pos, "align", value);
+	editor.view.dispatch(selection instanceof NodeSelection ? tr.setSelection(NodeSelection.create(tr.doc, block.pos)) : tr);
 }
 
 export const hasPoints = (block: Block) => block.node.type.name === "task" && Number(block.node.attrs.points) > 0;
