@@ -3,6 +3,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
+import { renderSVG } from "uqr";
 import { maxRows } from "../format/markdown";
 import { ColumnsCleanup } from "./blocks";
 import { editValue, type EditOptions } from "./popover";
@@ -26,7 +27,7 @@ const styleAttributes = () => Object.fromEntries(["border", "background"].map(ke
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|lines|table)+",
+	content: "(paragraph|choice|lines|table|qr)+",
 	defining: true,
 	addAttributes() {
 		return { points: { default: 0 }, ...styleAttributes() };
@@ -145,6 +146,64 @@ export const Lines = Node.create({
 				update: updated => updated.type === node.type && (render(updated), true),
 				stopEvent: event => event.target === rows,
 				ignoreMutation: () => true,
+			};
+		};
+	},
+});
+
+export const qrOptions = {
+	label: "Link for the QR code",
+	placeholder: "https://",
+	hint: "Students scan the code to open the link.",
+};
+
+/** Shows the code, or why there is none, because a link can be too long for a QR code. */
+export function renderQr(element: HTMLElement, url: string) {
+	try {
+		element.innerHTML = renderSVG(url, { border: 0 });
+		element.title = url;
+	} catch {
+		element.textContent = "This link is too long for a QR code.";
+	}
+}
+
+export const Qr = Node.create({
+	name: "qr",
+	group: "block",
+	atom: true,
+	addAttributes() {
+		return { url: { default: "" } };
+	},
+	parseHTML() {
+		return [{ tag: "div.qr", getAttrs: element => ({ url: element.dataset.url }) }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "qr", "data-url": node.attrs.url }];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "qr";
+			const code = dom.appendChild(document.createElement("span"));
+			renderQr(code, node.attrs.url);
+			code.addEventListener("click", async () => {
+				const url = await editValue(editor, code.getBoundingClientRect(), { ...qrOptions, value: node.attrs.url });
+				if (url) {
+					setAttrs(editor, getPos, { url });
+				}
+			});
+			return {
+				dom,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					if (updated.attrs.url !== node.attrs.url) {
+						renderQr(code, updated.attrs.url);
+					}
+					node = updated;
+					return true;
+				},
 			};
 		};
 	},
@@ -377,6 +436,7 @@ export const extensions = [
 	TableRow,
 	TableHeader.extend({ content: "paragraph" }),
 	TableCell.extend({ content: "paragraph" }),
+	Qr,
 	Choice,
 	ChoiceItem,
 	MathInline,

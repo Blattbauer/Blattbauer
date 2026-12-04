@@ -161,6 +161,23 @@ Plain task.
 		expect(roundTrip(source + "\n")).toBe(source + "\n");
 	});
 
+	it("reads and writes QR codes, also inside tasks", () => {
+		const source = "::qr{url=\"https://example.org/video\"}\n\n:::task\nWatch the video.\n\n::qr{url=\"https://example.org/a\"}\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "qr", attrs: { url: "https://example.org/video" } });
+	});
+
+	it.each(["https://example.org/?a=1&b=2", "https://example.org/?q=\"quoted\"&amp;", "https://example.org/{x} y"])("keeps the link %j of a QR code", url => {
+		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "qr", attrs: { url } }] } });
+
+		expect(parseWorksheet(markdown).content.content).toEqual([{ type: "qr", attrs: { url } }]);
+	});
+
+	it.each(["::qr", "::qr{url=\"\"}", "::qr{url=\"https://a.org\" size=2}", "::qr[label]{url=\"https://a.org\"}"])("keeps %j as it is", source => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+	});
+
 	it("reads and writes tables with a header row, also inside tasks", () => {
 		const source = "| Fraction | Decimal |\n| --- | --- |\n| $\\frac{1}{2}$ | **0.5** |\n\n:::task{points=2}\nComplete the table.\n\n| x | 2x |\n| --- | --- |\n| 3 | [[6]] |\n:::\n";
 

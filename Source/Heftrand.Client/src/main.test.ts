@@ -311,6 +311,17 @@ describe("blocks menu", () => {
 		expect(grid).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
 	});
 
+	it("asks for the link of a QR code and adds it after the current block", async () => {
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=qr]");
+		const input = [...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-1)!;
+		input.value = "https://example.org/video";
+		press(input, "Enter");
+		await until(() => editor.getJSON().content!.length > 1, "the QR code");
+
+		expect(editor.getJSON().content![1]).toEqual({ type: "qr", attrs: { url: "https://example.org/video" } });
+	});
+
 	it("adds a table and changes its rows and columns where the cursor is", () => {
 		const tools = element("table-tools");
 		editor.commands.setContent("<p>Before.</p>");

@@ -1,7 +1,7 @@
 import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
-import { extensions, formulaOptions, gapOptions } from "./editor/extensions";
+import { extensions, formulaOptions, gapOptions, qrOptions } from "./editor/extensions";
 import { type Block, deleteBlock, duplicateBlock, isStyleable, setBlockStyle, showBlockTools, styleOf } from "./editor/blocks";
 import { enableDrag } from "./editor/drag";
 import { editValue } from "./editor/popover";
@@ -145,8 +145,10 @@ async function sync(): Promise<boolean> {
 		setStatus("Synced");
 		await showFiles();
 		if (currentFile && saveTimer === undefined) {
+			// Typing during the read must not be replaced by the older file.
+			const shown = currentMarkdown();
 			const markdown = await repository.read(currentFile).catch(() => undefined);
-			if (markdown !== undefined && markdown !== currentMarkdown()) {
+			if (markdown !== undefined && markdown !== shown && currentMarkdown() === shown) {
 				load(markdown);
 			}
 		}
@@ -381,6 +383,12 @@ const commands: Record<string, () => void> = {
 	},
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	grid: () => insertInTaskOrAfter(blockTemplates.grid),
+	qr: async () => {
+		const url = await editValue(editor, caret(editor.state.selection.from), { ...qrOptions, value: "" });
+		if (url) {
+			insertInTaskOrAfter({ type: "qr", attrs: { url } });
+		}
+	},
 	table: () => {
 		insertInTaskOrAfter(blockTemplates.table);
 		const { $from } = editor.state.selection;

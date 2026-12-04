@@ -116,6 +116,10 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if ((node.name === "lines" || node.name === "grid") && onlyRows && Number.isInteger(rows) && rows >= 1 && rows <= maxRows) {
 				return { type: "lines", attrs: { kind: node.name, rows } };
 			}
+			const onlyUrl = Object.keys(node.attributes ?? {}).every(key => key === "url") && !node.children?.length;
+			if (node.name === "qr" && onlyUrl && node.attributes?.url) {
+				return { type: "qr", attrs: { url: node.attributes.url } };
+			}
 			break;
 		}
 		case "table":
@@ -275,6 +279,8 @@ function serializeBlock(node: JSONContent): string {
 				.join("\n");
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
+		case "qr":
+			return node.attrs?.url ? `::qr{url="${String(node.attrs.url).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"}` : "";
 		case "table": {
 			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;

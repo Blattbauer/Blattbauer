@@ -57,11 +57,12 @@ Worksheets can be kept in folders of the repository, for example `Mathematics/Gr
 |---|---|---|
 | Heading | `## Text` | Structures the worksheet into sections. |
 | Information text | A paragraph | Text for the students that is not a task. |
-| Task | `:::task{points=2}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0. Contains paragraphs, multiple choice lists, writing space and tables. |
+| Task | `:::task{points=2}` ... `:::` | Numbered automatically. `points` is optional and defaults to 0. Contains paragraphs, multiple choice lists, writing space, tables and QR codes. |
 | Multiple choice | `- [x] Right` / `- [ ] Wrong` | A task list inside a task. `[x]` marks a correct answer. |
 | Writing lines | `::lines{rows=3}` | Ruled lines 9 mm apart for the students to write on. `rows` is 1 to 40 and defaults to 3. |
 | Grid | `::grid{rows=8}` | Squared paper with 5 mm squares, `rows` squares high. |
 | Table | `\| a \| b \|` / `\| --- \| --- \|` / `\| 1 \| 2 \|` | A GFM table. The first row is the header. Cells hold text, formulas and gaps; a `\|` in a cell is written as `\\|`. Tables with column alignment are kept as they are. |
+| QR code | `::qr{url="https://example.org"}` | A 3 cm QR code that opens the link, for example to a video. `"` and `&` in the link are written as `&quot;` and `&amp;`. |
 | Styled text | `:::block{border=line background=yellow}` ... `:::` | Headings and paragraphs with a border or background, for example an info box. |
 | Columns | `::::columns` ... `::::` | Places the blocks inside side by side, one column each. Columns cannot be nested. |
 
@@ -98,4 +99,4 @@ There is no separate solution file. The solution sheet is the same worksheet ren
 
 ## Planned
 
-Selection tables, images, QR codes, matching pairs, lines and arrows. They will be added to this format before Heftrand supports them.
+Selection tables, images, matching pairs, lines and arrows. They will be added to this format before Heftrand supports them.

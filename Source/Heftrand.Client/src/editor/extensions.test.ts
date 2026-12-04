@@ -71,6 +71,16 @@ describe("editor schema", () => {
 		expect(lines.style.getPropertyValue("--rows")).toBe("40");
 	});
 
+	it("keeps QR codes unchanged and draws them, or says why it cannot", () => {
+		const source = "::qr{url=\"https://example.org/video\"}\n\n:::task\nWatch.\n\n::qr{url=\"https://example.org/" + "x".repeat(3000) + "\"}\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		const [short, long] = editor!.view.dom.querySelectorAll(".qr > span");
+		expect(short.querySelector("svg")).not.toBeNull();
+		expect(short.getAttribute("title")).toBe("https://example.org/video");
+		expect(long.textContent).toBe("This link is too long for a QR code.");
+	});
+
 	it("lays out the blocks of columns side by side", () => {
 		const dom = load("::::columns\n:::task\nLeft\n:::\n\n:::task\nRight\n:::\n::::\n").view.dom;
 

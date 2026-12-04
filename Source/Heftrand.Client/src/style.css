@@ -1027,6 +1027,22 @@ body.dragging {
 	opacity: 1;
 }
 
+.qr {
+	margin: 0.5rem 0 1rem;
+}
+
+.qr > span {
+	display: inline-block;
+	width: 3cm;
+	cursor: pointer;
+}
+
+.qr svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
 .ProseMirror table {
 	width: 100%;
 	margin: 0.5rem 0 1rem;
