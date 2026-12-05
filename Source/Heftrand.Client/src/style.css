@@ -406,6 +406,98 @@ button:hover {
 	width: 20rem;
 }
 
+#history ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.history-named {
+	font-weight: 500;
+}
+
+.history-named .icon {
+	flex: none;
+	color: var(--accent);
+}
+
+.list .history-auto {
+	padding-left: 2.75rem;
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+
+.list .history-toggle {
+	justify-content: flex-start;
+	gap: 0.3rem;
+	padding-left: 1.75rem;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+
+.history-toggle::before {
+	content: "▸";
+	transition: rotate 0.15s;
+}
+
+.history-toggle[aria-expanded="true"]::before {
+	rotate: 90deg;
+}
+
+.save-version {
+	width: 20rem;
+}
+
+.save-version label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	padding: 0 0.4rem;
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+
+.save-version input {
+	font: inherit;
+	font-size: 0.95rem;
+	color: var(--ink);
+	padding: 0.4rem 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+
+.save-since {
+	display: flex;
+	margin: 0.5rem 0.4rem 0;
+	padding: 0.4rem 0.6rem;
+	border-radius: 6px;
+	background: var(--hover);
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+
+.save-hint {
+	margin: 0.4rem 0.4rem 0;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+
+.save-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	padding: 0.6rem 0.4rem 0.2rem;
+}
+
+.save-version kbd {
+	font: 0.75rem system-ui, sans-serif;
+}
+
+.history-preview strong + small {
+	display: block;
+	margin: -0.25rem 0 0.45rem;
+}
+
 .history-count {
 	display: flex;
 	gap: 0.3rem;

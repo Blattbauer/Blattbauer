@@ -114,7 +114,8 @@ function save(): Promise<void> {
 	});
 }
 
-async function commitAndSync(): Promise<void> {
+/** A name makes the commit a named version of the current worksheet. */
+async function commitAndSync(name = ""): Promise<void> {
 	clearTimeout(commitTimer);
 	commitTimer = undefined;
 	if (saveTimer !== undefined) {
@@ -125,7 +126,7 @@ async function commitAndSync(): Promise<void> {
 	}
 	const file = currentFile;
 	try {
-		const committed = await queue(() => repository!.commit(file ? `Update ${file}` : "Update worksheets"));
+		const committed = await queue(() => file && name ? repository!.commit(name, file) : repository!.commit(file ? `Update ${file}` : "Update worksheets"));
 		if (committed) {
 			setStatus(t("Saved as a new version"), "local");
 			await showHistory();
@@ -260,22 +261,32 @@ async function showHistory() {
 	const file = currentFile;
 	const versions = await repository.history(file);
 	const counts: [HTMLElement, () => Promise<Comparison>][] = [];
-	for (const [index, version] of versions.entries()) {
+	/** A named version shows everything since the named version before it; an automatic save only its own step. */
+	const entry = (index: number) => {
+		const version = versions[index];
+		const previous = version.named ? versions.slice(index + 1).find(older => older.named) : versions[index + 1];
 		const button = document.createElement("button");
-		const message = document.createElement("span");
-		message.textContent = version.message.replace(file, file.slice(file.lastIndexOf("/") + 1));
+		button.className = version.named ? "history-named" : "history-auto";
+		const label = document.createElement("span");
 		const count = document.createElement("small");
 		count.className = "history-count";
-		const date = document.createElement("small");
-		date.textContent = shortDate(version.date);
-		button.append(message, count, date);
-		const changes = () => compareWithPrevious(file, version.oid, versions[index + 1]?.oid);
+		if (version.named) {
+			label.textContent = version.message;
+			const date = document.createElement("small");
+			date.textContent = shortDate(version.date);
+			button.innerHTML = `<svg class="icon"><use href="#i-mark"/></svg>`;
+			button.append(label, count, date);
+		} else {
+			label.textContent = `${dayOf(version.date)}, ${version.date.toLocaleTimeString(undefined, { timeStyle: "short" })}`;
+			button.append(label, count);
+		}
+		const changes = () => compareWithPrevious(file, version.oid, previous?.oid);
 		counts.push([count, changes]);
 		const preview = async () => {
 			previewed = button;
 			const comparison = await changes();
 			if (previewed === button) {
-				showPreview(button, version.date, comparison);
+				showPreview(button, version.named ? version.message : label.textContent!, version.named ? previous ? t("Since “{name}”", { name: previous.message }) : t("Since the start") : undefined, comparison);
 			}
 		};
 		button.addEventListener("mouseenter", preview);
@@ -290,12 +301,69 @@ async function showHistory() {
 		});
 		const item = document.createElement("li");
 		item.append(button);
-		list.append(item);
+		return item;
+	};
+	const group = (key: string, label: string, members: number[]) => {
+		const toggle = document.createElement("button");
+		toggle.className = "history-toggle";
+		toggle.textContent = label;
+		const inner = document.createElement("ul");
+		inner.append(...members.map(entry));
+		const open = (shown: boolean) => {
+			inner.hidden = !shown;
+			toggle.setAttribute("aria-expanded", String(shown));
+			if (shown) {
+				expandedGroups.add(key);
+			} else {
+				expandedGroups.delete(key);
+			}
+		};
+		open(expandedGroups.has(key));
+		toggle.addEventListener("click", () => open(toggle.getAttribute("aria-expanded") !== "true"));
+		const item = document.createElement("li");
+		item.append(toggle, inner);
+		return item;
+	};
+	const saves = (count: number) => count === 1 ? t("1 automatic save") : t("{count} automatic saves", { count });
+	let index = 0;
+	// Saves since the newest named version, or all of them when nothing was named yet, are grouped by day.
+	while (index < versions.length && !versions[index].named) {
+		const day = dayOf(versions[index].date);
+		const members: number[] = [];
+		while (index < versions.length && !versions[index].named && dayOf(versions[index].date) === day) {
+			members.push(index++);
+		}
+		list.append(group(day, `${day} · ${saves(members.length)}`, members));
+	}
+	while (index < versions.length) {
+		const named = index++;
+		const members: number[] = [];
+		while (index < versions.length && !versions[index].named) {
+			members.push(index++);
+		}
+		list.append(entry(named));
+		if (members.length) {
+			list.append(group(versions[named].oid, saves(members.length), members));
+		}
 	}
 	for (const [count, changes] of counts) {
 		const { added, removed } = await changes();
-		count.replaceChildren(...(added ? [Object.assign(document.createElement("ins"), { textContent: `+${added}` })] : []), ...(removed ? [Object.assign(document.createElement("del"), { textContent: `−${removed}` })] : []));
+		count.replaceChildren(...countOf(added, removed));
 	}
+}
+
+/** Keeps the groups the teacher opened open when the history is shown again after the next save. */
+const expandedGroups = new Set<string>();
+
+function dayOf(date: Date): string {
+	return date.toDateString() === new Date().toDateString() ? t("Today") : shortDate(date);
+}
+
+function countOf(added: number, removed: number): HTMLElement[] {
+	return [
+		...(added ? [Object.assign(document.createElement("ins"), { textContent: `+${added}` })] : []),
+		...(removed ? [Object.assign(document.createElement("del"), { textContent: `−${removed}` })] : []),
+	];
 }
 
 /** Versions never change, so each comparison is read and worked out only once. */
@@ -311,10 +379,11 @@ function compareWithPrevious(file: string, oid: string, previous: string | undef
 
 const previewLength = 4;
 
-function showPreview(button: HTMLElement, date: Date, comparison: Comparison) {
+function showPreview(button: HTMLElement, title: string, since: string | undefined, comparison: Comparison) {
 	const card = element("history-preview");
 	const heading = document.createElement("strong");
-	heading.textContent = date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	heading.textContent = title;
+	const caption = since ? [Object.assign(document.createElement("small"), { textContent: since })] : [];
 	const lines = comparison.changes.slice(0, previewLength).map(change => {
 		const line = document.createElement("p");
 		if ("figure" in change) {
@@ -331,7 +400,7 @@ function showPreview(button: HTMLElement, date: Date, comparison: Comparison) {
 		lines.push(Object.assign(document.createElement("p"), { className: "history-note", textContent: t("+{count} more", { count: String(comparison.changes.length - previewLength) }) }));
 	}
 	const hint = Object.assign(document.createElement("small"), { textContent: t("Click to restore this version") });
-	card.replaceChildren(heading, ...lines, hint);
+	card.replaceChildren(heading, ...caption, ...lines, hint);
 	card.hidden = false;
 	card.style.left = `${Math.max(8, element("history-menu").getBoundingClientRect().left - card.offsetWidth - 8)}px`;
 	card.style.top = `${Math.max(8, Math.min(button.getBoundingClientRect().top, innerHeight - card.offsetHeight - 8))}px`;
@@ -824,7 +893,7 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 			return;
 		}
 		// In a narrow window the menu's own button may sit in the closed "More" menu, so the menu opens under the button that is visible.
-		const anchor = [...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
+		const anchor = [...document.querySelectorAll(`[popovertarget="${menu.id}"]`), ...(menu.dataset.anchor ? [element(menu.dataset.anchor)] : []), element("more-button")]
 			.find(button => button.getClientRects().length > 0)!.getBoundingClientRect();
 		menu.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8))}px`;
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
@@ -908,10 +977,55 @@ settingsForm.addEventListener("submit", async event => {
 	void connect(settings);
 });
 window.addEventListener("online", () => void commitAndSync());
+const saveForm = element<HTMLFormElement>("save-version");
+const saveName = saveForm.elements.namedItem("name") as HTMLInputElement;
+/** Tracked here, because pressing Ctrl+S again in the open form saves it. */
+let saveOpen = false;
+
+async function openSaveVersion(file: string) {
+	saveName.value = "";
+	const since = element("save-since");
+	since.hidden = true;
+	saveOpen = true;
+	saveForm.showPopover();
+	saveName.focus();
+	const last = (await queue(() => repository!.history(file))).find(version => version.named);
+	if (last && saveOpen) {
+		const { added, removed } = compareVersions(await queue(() => repository!.readVersion(last.oid, file)), currentMarkdown());
+		const counts = document.createElement("span");
+		counts.className = "history-count";
+		counts.append(...countOf(added, removed));
+		since.replaceChildren(t("Since “{name}”", { name: last.message }), counts);
+		since.hidden = false;
+	}
+}
+
+function closeSaveVersion() {
+	saveOpen = false;
+	saveForm.hidePopover();
+}
+
+function saveVersion() {
+	closeSaveVersion();
+	void commitAndSync(saveName.value.trim());
+}
+
+saveForm.addEventListener("submit", event => {
+	event.preventDefault();
+	saveVersion();
+});
+saveForm.addEventListener("toggle", event => saveOpen = (event as ToggleEvent).newState === "open");
+element("save-cancel").addEventListener("click", closeSaveVersion);
 window.addEventListener("keydown", event => {
 	if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
 		event.preventDefault();
-		void commitAndSync();
+		if (saveOpen) {
+			saveVersion();
+		} else if (repository && currentFile) {
+			void openSaveVersion(currentFile);
+		} else {
+			void commitAndSync();
+		}
 	}
 });
 window.addEventListener("beforeunload", event => {

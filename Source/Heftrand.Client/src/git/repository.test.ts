@@ -157,6 +157,24 @@ it("keeps every saved version of a worksheet", async () => {
 	expect(await repository.readVersion(versions[1].oid, "fractions.md")).toBe("# First\n");
 });
 
+it("names a version of a worksheet, also when autosave already committed all of it", async () => {
+	const repository = await Repository.open(newRepository().settings);
+	await repository.write("fractions.md", "# First\n");
+	await repository.commit("Update fractions.md");
+	await repository.write("forces.md", "# Forces\n");
+	await repository.commit("Update forces.md");
+
+	expect(await repository.commit("Ready for class 6b", "fractions.md")).toBe(true);
+
+	const versions = await repository.history("fractions.md");
+	expect(versions.map(({ message, named }) => ({ message, named }))).toEqual([
+		{ message: "Ready for class 6b", named: true },
+		{ message: "Update fractions.md", named: false },
+	]);
+	expect(await repository.readVersion(versions[0].oid, "fractions.md")).toBe("# First\n");
+	expect((await repository.history("forces.md")).map(version => version.message)).toEqual(["Update forces.md"]);
+});
+
 it("knows when each worksheet was last committed, also after later commits", async () => {
 	const repository = await Repository.open(newRepository().settings);
 	let version = 0;

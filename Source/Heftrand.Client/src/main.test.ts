@@ -51,9 +51,16 @@ async function until(condition: () => boolean | undefined, what: string) {
 	}
 }
 
-async function saveAndSync() {
+/** Once there is a worksheet, Ctrl+S asks for a name, and pressing it again saves. */
+async function saveAndSync(name = "") {
 	const shortcut = press(document.body, "s", { ctrlKey: true });
 	expect(shortcut.defaultPrevented).toBe(true);
+	const form = element("save-version");
+	if ("popoverOpen" in form.dataset) {
+		const nameInput = form.querySelector("input")!;
+		type(nameInput, name);
+		press(nameInput, "s", { ctrlKey: true });
+	}
 	await until(() => status() === "Synced", "the sync");
 }
 
@@ -115,15 +122,39 @@ describe("first worksheet", () => {
 		await until(() => counts().join() === "+5,+1", "the counts");
 		const preview = element("history-preview");
 
-		document.querySelector("#history button")!.dispatchEvent(new MouseEvent("mouseenter"));
+		document.querySelector("#history .history-auto")!.dispatchEvent(new MouseEvent("mouseenter"));
 		await until(() => !preview.hidden, "the preview");
 
 		expect([...preview.querySelectorAll("p")].map(line => line.textContent)).toEqual(["grade: 6", "difficulty: 2", "topics:", "Fractions", "+1 more"]);
 		expect(preview.querySelectorAll("ins")).toHaveLength(4);
 
-		document.querySelector("#history button")!.dispatchEvent(new MouseEvent("mouseleave"));
+		document.querySelector("#history .history-auto")!.dispatchEvent(new MouseEvent("mouseleave"));
 
 		expect(preview.hidden).toBe(true);
+	});
+
+	it("names the version with Ctrl+S and folds the automatic saves before it under it", async () => {
+		await saveAndSync("Ready for the test");
+		await until(() => document.querySelector("#history .history-named") !== null, "the named version");
+		const named = document.querySelector<HTMLElement>("#history .history-named")!;
+		const toggle = document.querySelector<HTMLElement>("#history .history-toggle")!;
+
+		expect(named.querySelector("span")!.textContent).toBe("Ready for the test");
+		expect(toggle.textContent).toBe("2 automatic saves");
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+		toggle.click();
+
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+		await until(() => named.querySelector(".history-count")!.textContent === "+6", "the count since the start");
+
+		named.dispatchEvent(new MouseEvent("mouseenter"));
+		const preview = element("history-preview");
+		await until(() => !preview.hidden, "the preview");
+
+		expect(preview.querySelector("strong")!.textContent).toBe("Ready for the test");
+		expect(preview.querySelector("small")!.textContent).toBe("Since the start");
+		named.dispatchEvent(new MouseEvent("mouseleave"));
 	});
 
 	it("moves the worksheet into the folder typed in the details", async () => {

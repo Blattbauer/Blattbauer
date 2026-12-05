@@ -16,7 +16,14 @@ export interface Version {
 	oid: string;
 	message: string;
 	date: Date;
+	/** Whether the teacher saved this version with a name, which is then its message. */
+	named: boolean;
 }
+
+/** Marks a named version of a worksheet, so it is known as one even when autosave had already committed all of its changes. */
+const namedTrailer = "Heftrand-Version";
+
+const namedFile = (message: string) => new RegExp(`^${namedTrailer}: (.+)$`, "m").exec(message)?.[1];
 
 const dir = "/repo";
 const corsProxy = `${location.origin}/git-proxy`;
@@ -138,11 +145,11 @@ export class Repository {
 		await this.pfs.unlink(`${dir}/${file}`);
 	}
 
-	/** Returns whether there was anything to commit. */
-	async commit(message: string): Promise<boolean> {
+	/** Returns whether there was anything to commit. A version named for a worksheet is committed even without changes. */
+	async commit(message: string, namedFor?: string): Promise<boolean> {
 		const changed = (await git.statusMatrix({ fs: this.fs, dir }))
 			.filter(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
-		if (changed.length === 0) {
+		if (changed.length === 0 && !namedFor) {
 			return false;
 		}
 		for (const [file, , workdir] of changed) {
@@ -152,14 +159,21 @@ export class Repository {
 				await git.add({ fs: this.fs, dir, filepath: file });
 			}
 		}
-		await git.commit({ fs: this.fs, dir, message, author: this.author });
+		await git.commit({ fs: this.fs, dir, message: namedFor ? `${message}\n\n${namedTrailer}: ${namedFor}\n` : message, author: this.author });
 		return true;
 	}
 
 	async history(file: string): Promise<Version[]> {
 		try {
-			const commits = await git.log({ fs: this.fs, dir, filepath: file, force: true });
-			return commits.map(({ oid, commit }) => ({ oid, message: commit.message.trim(), date: new Date(commit.author.timestamp * 1000) }));
+			const changes = new Set((await git.log({ fs: this.fs, dir, filepath: file, force: true })).map(({ oid }) => oid));
+			return (await git.log({ fs: this.fs, dir }))
+				.filter(({ oid, commit }) => changes.has(oid) || namedFile(commit.message) === file)
+				.map(({ oid, commit }) => ({
+					oid,
+					message: commit.message.trim().split("\n")[0],
+					date: new Date(commit.author.timestamp * 1000),
+					named: namedFile(commit.message) === file,
+				}));
 		} catch (error) {
 			if (error instanceof Errors.NotFoundError) {
 				return [];
