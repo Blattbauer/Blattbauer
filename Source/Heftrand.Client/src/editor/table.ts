@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { columnWidthAtCursor, type ColumnAlign } from "./extensions";
 import { editValue } from "./popover";
 
-type TableCommand = "addRowBefore" | "addRowAfter" | "addColumnBefore" | "addColumnAfter" | "deleteRow" | "deleteColumn" | "deleteTable" | "toggleHeaderRow" | "toggleStripes" | "toggleBorderless" | "toggleVerticalCenter" | "toggleAnswerCell" | "equalColumnWidths";
+type TableCommand = "addRowBefore" | "addRowAfter" | "addColumnBefore" | "addColumnAfter" | "deleteRow" | "deleteColumn" | "deleteTable" | "toggleHeaderRow" | "toggleStripes" | "toggleBorderless" | "toggleVerticalCenter" | "toggleAnswerCell" | "mergeCells" | "splitCell" | "equalColumnWidths";
 
 /** Finds the table around the cursor, because rows and columns are changed where the cursor is. */
 export function tableAtCursor(editor: Editor): HTMLElement | undefined {
@@ -77,6 +77,8 @@ export function showTableTools(editor: Editor, sheet: HTMLElement, tools: HTMLEl
 			items("[data-table=toggleVerticalCenter]")[0].setAttribute("aria-pressed", String(element.hasAttribute("data-valign")));
 			const cell = cellAtCursor(editor);
 			items("[data-table=toggleAnswerCell]")[0].setAttribute("aria-pressed", String(!!cell?.attrs.answer));
+			items("[data-table=mergeCells]")[0].disabled = !editor.can().mergeCells();
+			items("[data-table=splitCell]")[0].disabled = !editor.can().splitCell();
 			const align: ColumnAlign = cell?.attrs.align ?? "left";
 			for (const button of items("[data-table-align]")) {
 				button.setAttribute("aria-pressed", String(button.dataset.tableAlign === align));

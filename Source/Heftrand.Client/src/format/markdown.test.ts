@@ -204,6 +204,25 @@ describe("worksheet markdown", () => {
 		expect(table.content!.map(row => row.content!.map(cell => cell.attrs?.answer ?? false))).toEqual([[false, false], [false, true], [true, false]]);
 	});
 
+	it.each([
+		":::table{spans=1:1:2x1}\n| Woche |  | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n",
+		":::table{widths=20,30,50 answers=2:1 spans=1:2:2x1,2:3:1x2}\n| A | B |  |\n| :---: | --- | --- |\n| 1 | 2 | 3 |\n| 4 | 5 |  |\n:::\n",
+		":::table{header=none spans=1:1:2x2}\n| A |  |\n| --- | --- |\n|  |  |\n:::\n",
+	])("reads and writes the merged cells of %j", source => {
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("gives a merged cell its spans and the widths of its columns and leaves out the cells it covers", () => {
+		const [table] = parseWorksheet(":::table{widths=20,30,50 spans=1:2:2x1,2:3:1x2}\n| A | B |  |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n| 4 | 5 |  |\n:::\n").content.content!;
+
+		expect(table.content!.map(row => row.content!.map(cell => [cell.attrs?.colspan ?? 1, cell.attrs?.rowspan ?? 1, cell.attrs?.colwidth]))).toEqual([
+			[[1, 1, [136]], [2, 1, [204, 340]]],
+			[[1, 1, [136]], [1, 1, [204]], [1, 2, [340]]],
+			[[1, 1, [136]], [1, 1, [204]]],
+		]);
+		expect(columnWidths(table)).toEqual([20, 30, 50]);
+	});
+
 	it("gives the cells of a table their width in pixels of the sheet and the columns their widths in percent", () => {
 		const [table, columns] = parseWorksheet(":::table{widths=25,75}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n\n:::columns{widths=30,70}\nA\n\nB\n:::\n").content.content!;
 
@@ -232,6 +251,11 @@ describe("worksheet markdown", () => {
 		":::table{answers=3:1}\n| A |\n| --- |\n| 1 |\n:::\n",
 		":::table{answers=1:2}\n| A |\n| --- |\n| 1 |\n:::\n",
 		":::table{answers=x}\n| A |\n| --- |\n| 1 |\n:::\n",
+		":::table{spans=1:1:2x1}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n",
+		":::table{spans=1:1:3x1}\n| A |  |\n| --- | --- |\n| 1 | 2 |\n:::\n",
+		":::table{spans=1:1:1x1}\n| A |  |\n| --- | --- |\n| 1 | 2 |\n:::\n",
+		":::table{spans=1:1:2x1,1:2:1x2}\n| A |  |\n| --- | --- |\n| 1 |  |\n:::\n",
+		":::table{answers=1:2 spans=1:1:2x1}\n| A |  |\n| --- | --- |\n| 1 | 2 |\n:::\n",
 	])("keeps a table with unknown options as it is in %j", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 		expect(roundTrip(source)).toBe(source);

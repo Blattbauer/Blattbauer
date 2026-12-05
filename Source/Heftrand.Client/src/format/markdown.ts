@@ -190,12 +190,14 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			const tableOptions = Object.entries(node.attributes ?? {});
 			const tableWidths = widthsOf(node.attributes?.widths, table?.children?.[0]?.children?.length ?? 0);
 			const answers = answersOf(node.attributes?.answers, table?.children?.length ?? 0, table?.children?.[0]?.children?.length ?? 0);
+			const spans = table?.type === "table" ? spansOf(node.attributes?.spans, table) : undefined;
 			const knownOptions = tableOptions.length > 0 && tableOptions.every(([key, value]) =>
 				(key === "header" && value === "none") || ((key === "striped" || key === "borderless") && value === "") ||
-				(key === "valign" && value === "middle") || (key === "widths" && tableWidths) || (key === "answers" && answers));
+				(key === "valign" && value === "middle") || (key === "widths" && tableWidths) || (key === "answers" && answers) || (key === "spans" && spans))
+				&& ![...answers ?? []].some(answer => spans?.covered.has(answer));
 			if (node.name === "table" && knownOptions && table?.type === "table" && rest.length === 0) {
 				return {
-					...tableOf(table, source, node.attributes?.header !== "none", tableWidths, answers),
+					...tableOf(table, source, node.attributes?.header !== "none", tableWidths, answers, spans),
 					attrs: { striped: "striped" in node.attributes!, borderless: "borderless" in node.attributes!, valign: node.attributes?.valign ?? null },
 				};
 			}
@@ -804,13 +806,19 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		case "gradingScale":
 			return `::grades{scale=${node.attrs?.scale}${node.attrs?.thresholds ? ` thresholds=${node.attrs.thresholds.join(",")}` : ""}}`;
 		case "table": {
-			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
+			const grid = cellGrid(node);
+			const starts = grid.flatMap((row, top) => row.flatMap((entry, left) => entry?.top === top && entry.left === left ? [{ ...entry, position: `${top + 1}:${left + 1}` }] : []));
+			const [header = [], ...body] = grid.map((row, top) => row.map((entry, left) => entry?.top === top && entry.left === left ? serializeCell(entry.cell) : ""));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
-			const delimiters = (node.content?.[0]?.content ?? []).map(cell => alignDelimiters[cell.attrs?.align] ?? "---");
+			const delimiters = (grid[0] ?? []).map(entry => alignDelimiters[entry?.cell.attrs?.align] ?? "---");
 			const table = [line(header), line(delimiters), ...body.map(line)].join("\n");
-			const highlighted = node.content?.[0]?.content?.every(cell => cell.type === "tableHeader") ?? true;
+			const highlighted = (grid[0] ?? []).every(entry => entry?.cell.type === "tableHeader");
 			const widths = columnWidths(node);
-			const answers = (node.content ?? []).flatMap((row, index) => (row.content ?? []).flatMap((cell, column) => cell.attrs?.answer ? [`${index + 1}:${column + 1}`] : []));
+			const answers = starts.flatMap(({ cell, position }) => cell.attrs?.answer ? [position] : []);
+			const spans = starts.flatMap(({ cell, position }) => {
+				const { colspan = 1, rowspan = 1 } = cell.attrs ?? {};
+				return colspan > 1 || rowspan > 1 ? [`${position}:${colspan}x${rowspan}`] : [];
+			});
 			const options = [
 				highlighted ? "" : "header=none",
 				node.attrs?.striped ? "striped" : "",
@@ -818,6 +826,7 @@ function serializeBlock(node: JSONContent, marker: string): string {
 				node.attrs?.valign === "middle" ? "valign=middle" : "",
 				widths ? `widths=${widths.join(",")}` : "",
 				answers.length > 0 ? `answers=${answers.join(",")}` : "",
+				spans.length > 0 ? `spans=${spans.join(",")}` : "",
 			].filter(Boolean);
 			return options.length > 0 ? container("table", options, table) : table;
 		}
@@ -840,18 +849,21 @@ const alignDelimiters: Record<string, string> = { left: ":---", center: ":---:",
 
 /**
  * GFM always has a header row, so a table whose first row is not highlighted, or with other options such as striped rows,
- * no borders, vertically centered cells or answer cells, comes in a `:::table{header=none striped borderless valign=middle answers=2:1}` container.
+ * no borders, vertically centered cells, answer cells or merged cells, comes in a `:::table{header=none striped borderless valign=middle answers=2:1 spans=1:1:2x1}` container.
  * Columns are aligned in the GFM delimiter row, which every cell of the column keeps.
  */
-function tableOf(node: MdNode, source: string, header: boolean, widths?: number[], answers?: Set<string>): JSONContent {
+function tableOf(node: MdNode, source: string, header: boolean, widths?: number[], answers?: Set<string>, spans?: Spans): JSONContent {
 	const width = node.children?.[0]?.children?.length ?? 0;
 	return {
 		type: "table",
 		content: (node.children ?? []).map((row, index) => ({
 			type: "tableRow",
-			content: Array.from({ length: width }, (_, column) => {
+			content: Array.from({ length: width }, (_, column) => column).filter(column => !spans?.covered.has(`${index + 1}:${column + 1}`)).map(column => {
+				const [colspan, rowspan] = spans?.starts.get(`${index + 1}:${column + 1}`) ?? [1, 1];
 				const attrs = {
-					...widths ? { colwidth: [Math.round(widths[column] / 100 * sheetWidth)] } : {},
+					...colspan > 1 ? { colspan } : {},
+					...rowspan > 1 ? { rowspan } : {},
+					...widths ? { colwidth: widths.slice(column, column + colspan).map(share => Math.round(share / 100 * sheetWidth)) } : {},
 					...node.align?.[column] ? { align: node.align[column] } : {},
 					...answers?.has(`${index + 1}:${column + 1}`) ? { answer: true } : {},
 				};
@@ -886,6 +898,65 @@ function answersOf(value: string | null | undefined, rows: number, columns: numb
 	}) ? new Set(cells) : undefined;
 }
 
+/** Merged cells by the `row:column` they start at, with the columns and rows they span, and the positions they cover besides. */
+interface Spans {
+	starts: Map<string, [number, number]>;
+	covered: Set<string>;
+}
+
+/**
+ * Merged cells as `row:column:columnsxrows`, such as `1:1:2x1`. They must not overlap, and the cells they cover must be empty,
+ * because that text would not be on the sheet.
+ */
+function spansOf(value: string | null | undefined, table: MdNode): Spans | undefined {
+	const rows = table.children ?? [];
+	const columns = rows[0]?.children?.length ?? 0;
+	const spans: Spans = { starts: new Map(), covered: new Set() };
+	const taken = new Set<string>();
+	for (const span of (value ?? "").split(",")) {
+		const [, top, left, width, height] = /^(\d+):(\d+):(\d+)x(\d+)$/.exec(span)?.map(Number) ?? [];
+		if (!(top >= 1 && left >= 1 && width >= 1 && height >= 1 && width * height > 1 && top + height - 1 <= rows.length && left + width - 1 <= columns)) {
+			return undefined;
+		}
+		spans.starts.set(`${top}:${left}`, [width, height]);
+		for (let row = top; row < top + height; row++) {
+			for (let column = left; column < left + width; column++) {
+				const position = `${row}:${column}`;
+				if (taken.has(position) || (position !== `${top}:${left}` && rows[row - 1].children?.[column - 1]?.children?.length)) {
+					return undefined;
+				}
+				taken.add(position);
+				if (position !== `${top}:${left}`) {
+					spans.covered.add(position);
+				}
+			}
+		}
+	}
+	return spans;
+}
+
+/** The cells of a table by row and column, a merged cell at every position it covers, with the row and column it starts at. */
+function cellGrid(table: JSONContent): ({ cell: JSONContent; top: number; left: number } | undefined)[][] {
+	const rows = table.content ?? [];
+	const grid = rows.map(() => [] as ({ cell: JSONContent; top: number; left: number } | undefined)[]);
+	rows.forEach((row, top) => {
+		let left = 0;
+		for (const cell of row.content ?? []) {
+			while (grid[top][left]) {
+				left++;
+			}
+			const { colspan = 1, rowspan = 1 } = cell.attrs ?? {};
+			for (let index = top; index < Math.min(top + rowspan, rows.length); index++) {
+				for (let column = left; column < left + colspan; column++) {
+					grid[index][column] = { cell, top, left };
+				}
+			}
+			left += colspan;
+		}
+	});
+	return grid;
+}
+
 function validWidths(widths: unknown, columns: number): widths is number[] {
 	return Array.isArray(widths) && widths.length === columns && columns > 1 &&
 		widths.every(width => Number.isInteger(width) && width >= minColumnWidth && width <= 100);
@@ -896,7 +967,7 @@ function validWidths(widths: unknown, columns: number): widths is number[] {
  * Columns without a width share what is left of the sheet, so the result does not depend on how wide the screen is.
  */
 export function columnWidths(table: JSONContent): number[] | undefined {
-	const pixels = (table.content?.[0]?.content ?? []).map(cell => Number((cell.attrs?.colwidth as number[] | null)?.[0]) || 0);
+	const pixels = (cellGrid(table)[0] ?? []).map((entry, column) => Number((entry?.cell.attrs?.colwidth as number[] | null)?.[column - entry!.left]) || 0);
 	const unset = pixels.filter(width => !width).length;
 	if (pixels.length < 2 || unset === pixels.length) {
 		return undefined;

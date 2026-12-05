@@ -97,6 +97,8 @@
 		<symbol id="i-table-borderless" viewBox="0 0 24 24"><path d="M4 5h16M4 19h16M4 10h16M4 14.5h16M10 5v14" stroke-dasharray="2 2"/></symbol>
 		<symbol id="i-table-middle" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 12h8"/></symbol>
 		<symbol id="i-table-answer" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+		<symbol id="i-cells-merge" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 5v3M12 16v3M7 12h3M8.5 10.5 10 12l-1.5 1.5M17 12h-3M15.5 10.5 14 12l1.5 1.5"/></symbol>
+		<symbol id="i-cell-split" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 5v14M7 12h3M8.5 10.5 7 12l1.5 1.5M17 12h-3M15.5 10.5 17 12l-1.5 1.5"/></symbol>
 		<symbol id="i-columns-equal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M9.3 5v14M14.7 5v14"/></symbol>
 		<symbol id="i-column-width" viewBox="0 0 24 24"><path d="M5 5v14M19 5v14M8 12h8M10 9.5L7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/></symbol>
 		<symbol id="i-row-add" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1"/><path d="M12 14v6M9 17h6"/></symbol>
@@ -460,6 +462,8 @@
 					<button data-table="toggleBorderless" aria-pressed="false"><svg class="icon"><use href="#i-table-borderless"/></svg>Hide the cell borders</button>
 					<button data-table="toggleVerticalCenter" aria-pressed="false"><svg class="icon"><use href="#i-table-middle"/></svg>Center the cells vertically</button>
 					<button data-table="toggleAnswerCell" aria-pressed="false"><svg class="icon"><use href="#i-table-answer"/></svg>Mark the cell as answer</button>
+					<button data-table="mergeCells" title="Select several cells by dragging across them"><svg class="icon"><use href="#i-cells-merge"/></svg>Merge cells</button>
+					<button data-table="splitCell"><svg class="icon"><use href="#i-cell-split"/></svg>Split merged cell</button>
 					<button data-table="deleteTable"><svg class="icon"><use href="#i-trash"/></svg>Delete table</button>
 				</div>
 				<button id="table-add-row" class="table-add" title="Add row at the end" hidden><svg class="icon small"><use href="#i-plus"/></svg></button>

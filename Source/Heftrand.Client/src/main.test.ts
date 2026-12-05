@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import type { Editor } from "@tiptap/core";
+import { CellSelection } from "@tiptap/pm/tables";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "./format/markdown";
 import { gettingStarted } from "./getting-started";
@@ -2098,6 +2099,47 @@ describe("blocks menu", () => {
 		click("[data-table=toggleVerticalCenter]");
 		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
 		expect([borderless.getAttribute("aria-pressed"), middle.getAttribute("aria-pressed")]).toEqual(["false", "false"]);
+	});
+
+	it("merges the selected cells into one and splits it again", () => {
+		const merge = document.querySelector<HTMLButtonElement>("[data-table=mergeCells]")!;
+		const split = document.querySelector<HTMLButtonElement>("[data-table=splitCell]")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		editor.commands.setContent(parseWorksheet(":::table{widths=20,30,50}\n| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n").content);
+		const cells: number[] = [];
+		editor.state.doc.descendants((node, pos) => {
+			if (node.type.name === "tableHeader" || node.type.name === "tableCell") {
+				cells.push(pos);
+			}
+		});
+		editor.commands.setTextSelection(cells[0] + 2);
+		expect([merge.disabled, split.disabled]).toEqual([true, true]);
+
+		editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, cells[0], cells[1])));
+		expect(merge.disabled).toBe(false);
+		click("[data-table=mergeCells]");
+		expect(markdown()).toBe(":::table{widths=20,30,50 spans=1:1:2x1}\n| A B |  | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n");
+		expect(document.querySelector(".ProseMirror th")!.getAttribute("colspan")).toBe("2");
+		expect(split.disabled).toBe(false);
+
+		click("[data-table=splitCell]");
+		expect(markdown()).toBe(":::table{widths=20,30,50}\n| A B |  | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n");
+	});
+
+	it("merges cells down and across columns of different alignment, keeping the alignment of the first column", () => {
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		editor.commands.setContent(parseWorksheet("| A | B |\n| :---: | ---: |\n| 1 | 2 |\n| 3 | 4 |\n").content);
+		const cells: number[] = [];
+		editor.state.doc.descendants((node, pos) => {
+			if (node.type.name === "tableCell") {
+				cells.push(pos);
+			}
+		});
+
+		editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, cells[0], cells[3])));
+		click("[data-table=mergeCells]");
+
+		expect(markdown()).toBe(":::table{spans=2:1:2x2}\n| A | B |\n| :---: | ---: |\n| 1 2 3 4 |  |\n|  |  |\n:::\n");
 	});
 
 	it("marks the cell the cursor is in as an answer, which only the solution shows", () => {

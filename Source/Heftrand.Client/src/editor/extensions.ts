@@ -2,7 +2,7 @@ import { Extension, Mark, Node, mergeAttributes, type Command, type Editor } fro
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { isInTable, selectedRect, TableMap } from "@tiptap/pm/tables";
+import { CellSelection, isInTable, mergeCells, selectedRect, TableMap } from "@tiptap/pm/tables";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
@@ -1995,6 +1995,15 @@ export const StripedTable = Table.extend({
 				dispatch?.(tr);
 				return true;
 			},
+			mergeCells: () => ({ state, tr, dispatch }) => {
+				if (!(state.selection instanceof CellSelection) || !mergeCells(state)) {
+					return false;
+				}
+				if (dispatch) {
+					mergeSelectedCells(state, tr);
+				}
+				return true;
+			},
 			equalColumnWidths:() => ({ state, tr, dispatch }) => setColumnWidths(state, tr, dispatch, shares => shares.map(() => sheetWidth / shares.length)),
 			setColumnWidth: cm => ({ state, tr, dispatch }) => setColumnWidths(state, tr, dispatch, (shares, column) => {
 				const narrowest = sheetWidth * minColumnWidth / 100;
@@ -2027,6 +2036,29 @@ export const StripedTable = Table.extend({
 		return [...this.parent?.() ?? [], new Plugin({ appendTransaction: (transactions, _, state) => alignColumns(transactions, state, this.name) })];
 	},
 });
+
+/**
+ * Merges the selected cells into the first one, which keeps the widths of the columns it now spans.
+ * A cell holds a single paragraph, so their texts are joined in it, separated by a space.
+ */
+function mergeSelectedCells(state: EditorState, tr: Transaction) {
+	const { map, table, tableStart, top, bottom, left, right } = selectedRect(state);
+	const offsets = [...new Set(map.cellsInRect({ top, bottom, left, right }))];
+	const first = table.nodeAt(offsets[0])!;
+	const schema = state.schema;
+	const texts = offsets.map(offset => table.nodeAt(offset)!.firstChild!.content).filter(text => text.size > 0);
+	const joined = texts.flatMap((text, index) => index > 0 ? [schema.text(" "), ...text.content] : text.content);
+	const widths = Array.from({ length: right - left }, (_, index) => {
+		const offset = map.map[top * map.width + left + index];
+		return table.nodeAt(offset)!.attrs.colwidth?.[left + index - map.findCell(offset).left] as number | undefined;
+	});
+	for (const offset of offsets.slice(1).reverse()) {
+		tr.delete(tableStart + offset, tableStart + offset + table.nodeAt(offset)!.nodeSize);
+	}
+	tr.setNodeMarkup(tableStart + offsets[0], undefined, { ...first.attrs, colspan: right - left, rowspan: bottom - top, colwidth: widths.every(Boolean) ? widths : null });
+	tr.replaceWith(tableStart + offsets[0] + 1, tableStart + offsets[0] + first.nodeSize - 1, schema.nodes.paragraph.create(null, joined));
+	tr.setSelection(new CellSelection(tr.doc.resolve(tableStart + offsets[0])));
+}
 
 /** The shares of the columns in percent as they are saved, or equal shares while no width is set. */
 function columnShares(table: PmNode, columns: number): number[] {
@@ -2064,7 +2096,7 @@ function setColumnWidths(state: EditorState, tr: Transaction, dispatch: ((tr: Tr
 
 /**
  * Markdown aligns whole columns, so cells of added rows take the alignment of the first row,
- * as they are shown after the worksheet is opened again.
+ * as they are shown after the worksheet is opened again. A merged cell takes the alignment of the column it starts in.
  */
 function alignColumns(transactions: readonly Transaction[], state: EditorState, name: string): Transaction | null {
 	if (!transactions.some(transaction => transaction.docChanged)) {
@@ -2081,7 +2113,8 @@ function alignColumns(transactions: readonly Transaction[], state: EditorState, 
 			for (let row = 1; row < map.height; row++) {
 				const offset = map.map[row * map.width + column];
 				const cell = node.nodeAt(offset)!;
-				if (cell.attrs.align !== align) {
+				const continued = offset === map.map[(row - 1) * map.width + column] || (column > 0 && offset === map.map[row * map.width + column - 1]);
+				if (!continued && cell.attrs.align !== align) {
 					tr.setNodeMarkup(pos + 1 + offset, undefined, { ...cell.attrs, align });
 				}
 			}

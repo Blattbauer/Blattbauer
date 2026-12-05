@@ -660,7 +660,8 @@ body[data-opening] :is(.sheet, .file-title) {
 }
 
 .palette button:disabled,
-.text-tools button:disabled {
+.text-tools button:disabled,
+.table-menu button:disabled {
 	opacity: 0.4;
 	background: transparent;
 	cursor: default;
