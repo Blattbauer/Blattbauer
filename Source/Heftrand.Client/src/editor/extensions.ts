@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl } from "./images";
@@ -1315,6 +1315,8 @@ declare module "@tiptap/core" {
 			toggleBorderless: () => ReturnType;
 			toggleVerticalCenter: () => ReturnType;
 			setColumnAlign: (align: ColumnAlign | null) => ReturnType;
+			equalColumnWidths: () => ReturnType;
+			setColumnWidth: (cm: number) => ReturnType;
 		};
 	}
 }
@@ -1375,12 +1377,53 @@ export const StripedTable = Table.extend({
 				dispatch?.(tr);
 				return true;
 			},
+			equalColumnWidths: () => ({ state, tr, dispatch }) => setColumnWidths(state, tr, dispatch, shares => shares.map(() => sheetWidth / shares.length)),
+			setColumnWidth: cm => ({ state, tr, dispatch }) => setColumnWidths(state, tr, dispatch, (shares, column) => {
+				const narrowest = sheetWidth * minColumnWidth / 100;
+				const width = Math.min(sheetWidth - narrowest * (shares.length - 1), Math.max(narrowest, cm * pixelsPerCm));
+				const others = shares.reduce((sum, share, index) => index === column ? sum : sum + share, 0);
+				return shares.map((share, index) => index === column ? width : share / others * (sheetWidth - width));
+			}),
 		};
 	},
 	addProseMirrorPlugins() {
 		return [...this.parent?.() ?? [], new Plugin({ appendTransaction: (transactions, _, state) => alignColumns(transactions, state, this.name) })];
 	},
 });
+
+/** The shares of the columns in percent as they are saved, or equal shares while no width is set. */
+function columnShares(table: PmNode, columns: number): number[] {
+	const widths = columnWidths(table.toJSON());
+	return widths?.length === columns ? widths : Array<number>(columns).fill(100 / columns);
+}
+
+/** The width of the column the cursor is in, in cm of the printed sheet that the table fills. */
+export function columnWidthAtCursor(state: EditorState): number {
+	const { table, map, left } = selectedRect(state);
+	return columnShares(table, map.width)[left] / 100 * sheetWidth / pixelsPerCm;
+}
+
+/**
+ * Gives every cell the widths in pixels of the sheet of the columns it spans, as dragging a border does,
+ * so they are saved like dragged widths. A single column always fills the table.
+ */
+function setColumnWidths(state: EditorState, tr: Transaction, dispatch: ((tr: Transaction) => void) | undefined, widths: (shares: number[], column: number) => number[]): boolean {
+	if (!isInTable(state)) {
+		return false;
+	}
+	const { map, table, tableStart, left } = selectedRect(state);
+	if (map.width < 2) {
+		return false;
+	}
+	const pixels = widths(columnShares(table, map.width), left).map(width => Math.round(width));
+	for (const offset of new Set(map.map)) {
+		const cell = map.findCell(offset);
+		const pos = tableStart + offset;
+		tr.setNodeMarkup(pos, undefined, { ...tr.doc.nodeAt(pos)!.attrs, colwidth: pixels.slice(cell.left, cell.right) });
+	}
+	dispatch?.(tr);
+	return true;
+}
 
 /**
  * Markdown aligns whole columns, so cells of added rows take the alignment of the first row,

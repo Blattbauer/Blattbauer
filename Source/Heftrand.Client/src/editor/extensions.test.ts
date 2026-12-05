@@ -241,6 +241,24 @@ describe("editor schema", () => {
 		expect([...dom.querySelectorAll<HTMLElement>("col")].map(col => col.style.width)).toEqual(["25%", "75%"]);
 	});
 
+	it("sets the widths of all columns a cell spans", () => {
+		const cell = (text: string, colspan = 1) => ({ type: "tableCell", attrs: { colspan }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+		load("");
+		editor!.commands.setContent({ type: "doc", content: [{ type: "table", content: [
+			{ type: "tableRow", content: [cell("AB", 2), cell("C")] },
+			{ type: "tableRow", content: [cell("1"), cell("2"), cell("3")] },
+		] }] });
+		const widths = () => editor!.state.doc.child(0).children.map(row => row.children.map(cell => cell.attrs.colwidth));
+
+		editor!.commands.setTextSelection(4);
+
+		editor!.commands.equalColumnWidths();
+		expect(widths()).toEqual([[[227, 227], [227]], [[227], [227], [227]]]);
+
+		editor!.commands.setColumnWidth(9);
+		expect(widths()).toEqual([[[340, 170], [170]], [[340], [170], [170]]]);
+	});
+
 	it("changes the widths of columns by dragging the handle between them, in whole percent", () => {
 		const dom = load(":::columns\nLeft\n\nRight\n:::\n").view.dom;
 		const columns = dom.querySelector<HTMLElement>(".columns")!;

@@ -1,7 +1,9 @@
 import type { Editor } from "@tiptap/core";
-import type { ColumnAlign } from "./extensions";
+import { t } from "../i18n";
+import { columnWidthAtCursor, type ColumnAlign } from "./extensions";
+import { editValue } from "./popover";
 
-type TableCommand = "addRowAfter" | "addColumnAfter" | "deleteRow" | "deleteColumn" | "toggleHeaderRow" | "toggleStripes" | "toggleBorderless" | "toggleVerticalCenter";
+type TableCommand = "addRowAfter" | "addColumnAfter" | "deleteRow" | "deleteColumn" | "toggleHeaderRow" | "toggleStripes" | "toggleBorderless" | "toggleVerticalCenter" | "equalColumnWidths";
 
 /** Finds the table around the cursor, because rows and columns are changed where the cursor is. */
 export function tableAtCursor(editor: Editor): HTMLElement | undefined {
@@ -39,6 +41,19 @@ export function showTableTools(editor: Editor, sheet: HTMLElement, tools: HTMLEl
 			editor.chain().focus().setColumnAlign(align === "left" ? null : align).run();
 		});
 	}
+	const width = tools.querySelector<HTMLButtonElement>("[data-table-width]")!;
+	width.addEventListener("mousedown", event => event.preventDefault());
+	width.addEventListener("click", async () => {
+		const value = await editValue(editor, width.getBoundingClientRect(), {
+			label: t("Column width in cm"),
+			value: String(Math.round(columnWidthAtCursor(editor.state) * 10) / 10),
+			hint: t("The other columns share the rest of the width."),
+		});
+		const cm = Number(value?.replace(",", "."));
+		if (cm > 0) {
+			editor.chain().focus().setColumnWidth(cm).run();
+		}
+	});
 	const update = () => {
 		const table = tableAtCursor(editor);
 		tools.hidden = !table;

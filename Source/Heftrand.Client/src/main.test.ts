@@ -883,6 +883,24 @@ describe("blocks menu", () => {
 		expect(pressed()).toEqual(["true", "false", "false"]);
 	});
 
+	it("gives the columns of a table equal widths and the column the cursor is in a width in cm", async () => {
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=table]");
+		editor.commands.goToNextCell();
+
+		click("[data-table=equalColumnWidths]");
+		expect(markdown()).toBe("Before.\n\n:::table{widths=33,33,33}\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n:::\n");
+
+		click("[data-table-width]");
+		const input = [...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-1)!;
+		expect(input.value).toBe("5.9");
+		input.value = "9,0";
+		press(input, "Enter");
+		await until(() => markdown().includes("widths=25,50,25"), "the width of the column");
+		expect([...document.querySelectorAll<HTMLElement>(".ProseMirror col")].map(col => col.style.width)).toEqual(["25%", "50%", "25%"]);
+	});
+
 	it("turns the highlighted first row of a table off and on again", () => {
 		const toggle = document.querySelector("[data-table=toggleHeaderRow]")!;
 		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
