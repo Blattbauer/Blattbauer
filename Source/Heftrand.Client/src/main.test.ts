@@ -649,6 +649,35 @@ describe("blocks menu", () => {
 		expect(details.querySelector(".figure-inspector input[name=figure-fill]")).toBeNull();
 	});
 
+	it("keeps asking for a free text in a figure after the button is released, until Done", async () => {
+		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)" } }, { type: "paragraph" }]);
+		editor.commands.setNodeSelection(0);
+		const figure = document.querySelector<HTMLElement>(".ProseMirror .figure")!;
+		figure.querySelector<HTMLButtonElement>(".figure-tool[title='Free text']")!.click();
+		const identity = { inverse: () => identity, a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+		Object.defineProperty(SVGElement.prototype, "getScreenCTM", { value: () => identity, configurable: true });
+		vi.stubGlobal("DOMPoint", class { constructor(public x: number, public y: number) {} matrixTransform() { return this; } });
+		const popovers = () => document.querySelectorAll(".value-popover").length;
+		const before = popovers();
+		try {
+			figure.querySelector(".figure-canvas svg")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 1, clientY: -2 }));
+			expect(popovers()).toBe(before);
+			window.dispatchEvent(new MouseEvent("pointerup"));
+			expect(popovers()).toBe(before);
+			window.dispatchEvent(new MouseEvent("click"));
+		} finally {
+			delete (SVGElement.prototype as Partial<{ getScreenCTM: unknown }>).getScreenCTM;
+			vi.unstubAllGlobals();
+		}
+		const popover = [...document.querySelectorAll<HTMLFormElement>(".value-popover")].at(-1)!;
+		expect(popovers()).toBe(before + 1);
+		popover.querySelector("input")!.value = "Park";
+		popover.querySelector("button")!.click();
+		await until(() => editor.getJSON().content![0].attrs!.source !== "A = (0, 0)", "the text");
+
+		expect(editor.getJSON().content![0].attrs!.source).toBe("A = (0, 0)\ntext (1, 2) \"Park\"");
+	});
+
 	it("adds a multiple choice after a selected image and starts typing at its question", () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
 		editor.commands.setNodeSelection(0);

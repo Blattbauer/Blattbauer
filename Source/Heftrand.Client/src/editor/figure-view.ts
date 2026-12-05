@@ -509,7 +509,14 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}
 		if (tool !== "select") {
 			down.preventDefault();
-			void draw(toCm(down), new DOMRect(down.clientX, down.clientY, 0, 0));
+			const at = toCm(down);
+			const anchor = new DOMRect(down.clientX, down.clientY, 0, 0);
+			if (tool === "text") {
+				/** Asks for the text only at the click after the release, since the release would otherwise light-dismiss the popover at once. */
+				window.addEventListener("click", () => void draw(at, anchor), { once: true });
+			} else {
+				void draw(at, anchor);
+			}
 			return;
 		}
 		const handle = target.closest<SVGElement>(".figure-handle");
