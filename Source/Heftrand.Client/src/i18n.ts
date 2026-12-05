@@ -258,6 +258,8 @@ const german: Record<string, string> = {
 	"Figure as text": "Figur als Text",
 	"One element per line, in cm.": "Ein Element pro Zeile, in cm.",
 	"Empty figure": "Leere Figur",
+	"Edit figure": "Figur bearbeiten",
+	"Edit larger": "Groß bearbeiten",
 	"Select and move": "Auswählen und verschieben",
 	"Parts": "Teile",
 	"As text": "Als Text",

@@ -4216,7 +4216,8 @@ body.dragging {
 }
 
 .figure:hover .figure-handle,
-.figure.ProseMirror-selectednode .figure-handle {
+.figure.ProseMirror-selectednode .figure-handle,
+.figure-dialog .figure-handle {
 	opacity: 1;
 }
 
@@ -4302,11 +4303,25 @@ body.dragging {
 	font: 0.72rem system-ui, sans-serif;
 }
 
-.figure:not([data-tool="select"]) .figure-canvas {
+.figure-enlarge {
+	position: relative;
+	margin-left: 5px;
+}
+
+.figure-enlarge::before {
+	content: "";
+	position: absolute;
+	left: -4px;
+	top: 0.4rem;
+	bottom: 0.4rem;
+	border-left: 1px solid var(--line);
+}
+
+:is(.figure, .figure-dialog):not([data-tool="select"]) .figure-canvas {
 	cursor: crosshair;
 }
 
-.figure:not([data-tool="select"]) .figure-drawing {
+:is(.figure, .figure-dialog):not([data-tool="select"]) .figure-drawing {
 	outline: 1px dashed var(--line);
 }
 
@@ -4327,12 +4342,92 @@ body.dragging {
 	stroke-dasharray: 0.05 0.03;
 }
 
-.details[data-figure] > form {
+.figure-dialog {
+	width: min(72rem, 94vw);
+	max-width: none;
+	height: min(48rem, 90vh);
+	max-height: none;
+	padding: 0;
+	overflow: hidden;
+}
+
+.figure-dialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.figure-dialog-head {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.6rem 1rem;
+	border-bottom: 1px solid var(--line);
+}
+
+.figure-dialog-head h2 {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.figure-dialog .figure-tools {
+	display: flex;
+	margin: 0;
+	box-shadow: none;
+}
+
+.figure-dialog .figure-enlarge {
 	display: none;
+}
+
+.figure-done {
+	margin-left: auto;
+	padding: 0.4rem 1rem;
+	border: none;
+	border-radius: 6px;
+	background: var(--accent);
+	color: white;
+	font: inherit;
+	cursor: pointer;
+}
+
+.figure-dialog-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 19rem;
+	flex: 1;
+	min-height: 0;
+}
+
+.figure-stage {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 1.5rem;
+	overflow: auto;
+	background: var(--hover);
+}
+
+.figure-stage .figure-canvas {
+	margin: auto;
+	padding: 0.5rem;
+	background: white;
+}
+
+.figure-stage .figure-drawing {
+	max-width: none;
+}
+
+.figure-stage .figure-hint {
+	display: flex;
 }
 
 .figure-pane {
 	padding: 0 1rem 1rem;
+}
+
+.figure-dialog .figure-pane {
+	position: static;
+	height: auto;
 }
 
 .figure-pane-head {

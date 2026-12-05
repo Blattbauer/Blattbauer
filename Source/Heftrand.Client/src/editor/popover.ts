@@ -85,7 +85,8 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 	const done = document.createElement("button");
 	done.textContent = t("Done");
 	popover.append(done);
-	document.body.append(popover);
+	/** Inside an open modal dialog, since everything outside it cannot be used. */
+	(document.querySelector("dialog[open]") ?? document.body).append(popover);
 
 	let settle!: (result: { value: string; width: number | null } | null) => void;
 	const result = new Promise<{ value: string; width: number | null } | null>(resolve => settle = resolve);

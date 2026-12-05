@@ -225,8 +225,8 @@ export const Figure = Node.create({
 });
 
 /**
- * Draws a figure in the document and, while it is selected, a toolbar above it and its parts in the
- * side pane, which opens for the figure and closes again as it was.
+ * Draws a figure in the document and, while it is selected, a toolbar above it. Its parts are changed in a
+ * large dialog, which takes the toolbar and the drawing along while it is open.
  */
 function figureView(initial: string, getPos: () => number | undefined, editor: Editor) {
 	const dom = element("div", "figure");
@@ -238,14 +238,20 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 	hint.contentEditable = "false";
 	const errors = dom.appendChild(element("ul", "figure-errors"));
 	errors.contentEditable = "false";
-	const pane = element("section", "figure-pane");
+	const dialog = element("dialog", "figure-dialog");
+	dialog.setAttribute("aria-label", t("Edit figure"));
+	const dialogHead = dialog.appendChild(element("div", "figure-dialog-head"));
+	const stage = element("div", "figure-stage");
+	const pane = element("section", "figure-pane details");
 	pane.setAttribute("aria-label", t("Figure"));
+	dialog.appendChild(element("div", "figure-dialog-body")).append(stage, pane);
 
 	let source = initial;
 	let tool: Tool = "select";
 	let selected: number | undefined;
 	let pending: string[] = [];
 	let view: "parts" | "text" = "parts";
+	let zoom = 1;
 
 	const toolButtons = tools.map(({ tool: name, label, icon: symbol }) => {
 		const created = bar.appendChild(button("figure-tool", t(label), () => {
@@ -256,6 +262,10 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		created.append(icon(symbol));
 		return created;
 	});
+	bar.appendChild(button("figure-tool figure-enlarge", t("Edit larger"), () => openDialog())).append(icon("enlarge"));
+	const done = button("figure-done", t("Done"), () => closeDialog());
+	done.textContent = t("Done");
+	dialogHead.append(element("h2", "", t("Edit figure")));
 
 	/** Stores the source and keeps the figure selected, so its toolbar and pane stay open. */
 	const commit = (next: string) => {
@@ -274,7 +284,12 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			selected = undefined;
 		}
 		showFigure(drawing, errors, figure, { handles: true, selected, margin: tool === "select" ? 0 : 1 });
+		const svg = drawing.querySelector("svg");
+		if (svg && zoom !== 1) {
+			svg.style.width = `calc(${svg.getAttribute("width")} * ${zoom})`;
+		}
 		dom.dataset.tool = tool;
+		dialog.dataset.tool = tool;
 		toolButtons.forEach((created, index) => created.setAttribute("aria-pressed", String(tools[index].tool === tool)));
 		const steps = hints[tool];
 		hint.replaceChildren(t(steps[Math.min(pending.length, steps.length - 1)]));
@@ -600,7 +615,11 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			const part = target.closest<SVGElement>("[data-line]");
 			if (part) {
 				selected = Number(part.dataset.line);
-				render();
+				if (dialog.open) {
+					render();
+				} else {
+					openDialog();
+				}
 			}
 			return;
 		}
@@ -648,34 +667,57 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}
 	};
 
-	const openPane = () => {
-		const details = document.getElementById("details-panel");
-		if (pane.isConnected) {
+	/** Opens the dialog at the largest size up to four times that fits the figure, kept while it is open so dragging stays under the pointer. */
+	const openDialog = () => {
+		if (dialog.open) {
 			return;
 		}
-		if (details) {
-			details.dataset.figure ??= details.hidden ? "hidden" : "shown";
-			details.hidden = false;
-			details.append(pane);
-		} else {
-			dom.append(pane);
-		}
-		window.addEventListener("keydown", escape, true);
+		document.body.append(dialog);
+		dialogHead.append(bar, done);
+		stage.append(drawing, hint, errors);
+		dialog.showModal();
+		zoom = 1;
+		render();
+		const shown = drawing.querySelector("svg")?.getBoundingClientRect();
+		const room = stage.getBoundingClientRect();
+		const fit = shown ? Math.min(4, (room.width - 96) / shown.width, (room.height - 140) / shown.height) : 1;
+		zoom = fit > 1 ? fit : 1;
 		render();
 	};
 
-	const closePane = () => {
-		const details = pane.parentElement;
-		pane.remove();
-		if (details?.id === "details-panel" && !details.querySelector(".figure-pane")) {
-			details.hidden = details.dataset.figure === "hidden";
-			delete details.dataset.figure;
+	const closeDialog = () => {
+		if (!dialog.open) {
+			return;
 		}
+		dialog.close();
+		dialog.remove();
+		dom.append(bar, drawing, hint, errors);
+		zoom = 1;
+		view = "parts";
+		render();
+	};
+
+	dialog.addEventListener("cancel", event => {
+		event.preventDefault();
+		closeDialog();
+	});
+	dialog.addEventListener("keydown", event => {
+		const target = event.target as Element;
+		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !target.closest("input, textarea")) {
+			event.preventDefault();
+			if (event.shiftKey) {
+				editor.commands.redo();
+			} else {
+				editor.commands.undo();
+			}
+		}
+	});
+
+	const reset = () => {
 		window.removeEventListener("keydown", escape, true);
 		tool = "select";
 		pending = [];
 		selected = undefined;
-		view = "parts";
 		render();
 	};
 
@@ -694,26 +736,24 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		},
 		selectNode: () => {
 			dom.classList.add("ProseMirror-selectednode");
-			openPane();
+			window.addEventListener("keydown", escape, true);
 		},
-		/** Closes the pane only once the figure stays deselected, because storing a change selects it anew. */
+		/** Puts the tool away only once the figure stays deselected, because storing a change selects it anew. */
 		deselectNode: () => {
 			dom.classList.remove("ProseMirror-selectednode");
 			setTimeout(() => {
-				const focused = document.activeElement;
-				if (!dom.classList.contains("ProseMirror-selectednode") && !dom.contains(focused) && !pane.contains(focused)) {
-					closePane();
+				if (!dom.classList.contains("ProseMirror-selectednode") && !dialog.open && !dom.contains(document.activeElement)) {
+					reset();
 				}
 			});
 		},
 		destroy: () => {
-			if (pane.isConnected) {
-				closePane();
-			}
+			closeDialog();
+			window.removeEventListener("keydown", escape, true);
 		},
 		stopEvent: (event: Event) => {
 			const target = event.target as Element;
-			return bar.contains(target) || pane.contains(target) || !!target.closest?.(".figure-handle") || (tool !== "select" && drawing.contains(target));
+			return bar.contains(target) || !!target.closest?.(".figure-handle") || (tool !== "select" && drawing.contains(target));
 		},
 		ignoreMutation: () => true,
 	};

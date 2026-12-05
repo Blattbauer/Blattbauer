@@ -1149,34 +1149,39 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "columns", "figure"]);
 	});
 
-	it("lists the parts of a selected figure in the side pane, changes them there and closes the pane again", async () => {
+	const enlargeFigure = () => {
+		document.querySelector<HTMLButtonElement>(".ProseMirror .figure .figure-enlarge")!.click();
+		return document.querySelector<HTMLDialogElement>("dialog.figure-dialog[open]")!;
+	};
+
+	it("lists the parts of a selected figure in a large dialog, changes them there and puts the figure back on the sheet when done", () => {
 		const details = document.getElementById("details-panel")!;
 		editor.commands.setContent([{ type: "figure", attrs: { source: "S = (0, 0) hidden\nray S 0°\nray S 65°\nangle S 0° 65° \"?\"" } }, { type: "paragraph" }]);
-		details.hidden = true;
 		editor.commands.setNodeSelection(0);
-		const parts = () => [...details.querySelectorAll(".figure-part")].map(part => part.textContent);
 
-		expect(details.hidden).toBe(false);
-		expect(details.dataset.figure).toBe("hidden");
-		expect(parts()).toEqual(["Point S(0 | 0)", "Ray from S0°", "Ray from S65°", "Angle at S? → 65°"]);
+		expect(details.querySelector(".figure-pane")).toBeNull();
+		const dialog = enlargeFigure();
+		expect(dialog.querySelector(".figure-tools .figure-tool")).not.toBeNull();
+		expect([...dialog.querySelectorAll(".figure-part")].map(part => part.textContent)).toEqual(["Point S(0 | 0)", "Ray from S0°", "Ray from S65°", "Angle at S? → 65°"]);
 
-		details.querySelectorAll<HTMLButtonElement>(".figure-part")[3].click();
-		const size = [...details.querySelectorAll<HTMLLabelElement>(".figure-inspector .segmented label")].find(label => label.textContent === "Size")!;
+		dialog.querySelectorAll<HTMLButtonElement>(".figure-part")[3].click();
+		const size = [...dialog.querySelectorAll<HTMLLabelElement>(".figure-inspector .segmented label")].find(label => label.textContent === "Size")!;
 		size.querySelector("input")!.click();
 
 		expect(editor.getJSON().content![0]).toMatchObject({ attrs: { source: "S = (0, 0) hidden\nray S 0°\nray S 65°\nangle S 0° 65°" } });
 
-		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-		await until(() => !details.querySelector(".figure-pane"), "the pane to close");
+		dialog.querySelector<HTMLButtonElement>(".figure-done")!.click();
 
-		expect(details.hidden).toBe(true);
-		expect(details.dataset.figure).toBeUndefined();
+		expect(dialog.isConnected).toBe(false);
+		const figure = document.querySelector(".ProseMirror .figure")!;
+		expect(figure.querySelector(".figure-tools")).not.toBeNull();
+		expect(figure.querySelector(".figure-canvas svg")).not.toBeNull();
 	});
 
-	it("colours and fills a selected shape of a figure from the side pane", () => {
-		const details = document.getElementById("details-panel")!;
+	it("colours and fills a selected shape of a figure in the large dialog", () => {
 		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C\nsegment A B" } }, { type: "paragraph" }]);
 		editor.commands.setNodeSelection(0);
+		const details = enlargeFigure();
 		const source = () => editor.getJSON().content![0].attrs!.source;
 		const pick = (name: string, title: string) => [...details.querySelectorAll<HTMLLabelElement>(`.figure-inspector input[name=${name}]`)]
 			.map(input => input.closest("label")!).find(label => label.title === title || label.textContent === title)!.querySelector("input")!.click();
@@ -1191,6 +1196,7 @@ describe("blocks menu", () => {
 		details.querySelectorAll<HTMLButtonElement>(".figure-part")[4].click();
 		expect(details.querySelector(".figure-inspector input[name=figure-color]")).not.toBeNull();
 		expect(details.querySelector(".figure-inspector input[name=figure-fill]")).toBeNull();
+		details.querySelector<HTMLButtonElement>(".figure-done")!.click();
 	});
 
 	it("keeps asking for a free text in a figure after the button is released, until Done", async () => {
