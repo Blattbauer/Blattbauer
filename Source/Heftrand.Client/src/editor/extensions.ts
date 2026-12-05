@@ -14,6 +14,7 @@ import { renderArithmetic } from "./arithmetic";
 import { imageUrl, pickImageFor } from "./images";
 import { Exercises } from "./exercises";
 import { Figure } from "./figure-view";
+import { visualFormula } from "./math-field";
 import { Maths } from "./maths";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
 
@@ -1661,6 +1662,7 @@ export const formulaOptions = {
 	label: t("Formula (LaTeX)"),
 	placeholder: "\\frac{1}{2}",
 	preview: renderLatex,
+	field: visualFormula,
 };
 
 export const linkOptions = {

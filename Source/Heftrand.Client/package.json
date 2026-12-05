@@ -16,6 +16,7 @@
     "buffer": "^6.0.3",
     "isomorphic-git": "^1.45.1",
     "katex": "^0.19.1",
+    "mathlive": "^0.111.4",
     "remark-directive": "^4.0.0",
     "remark-frontmatter": "^5.0.0",
     "remark-gfm": "^4.0.1",

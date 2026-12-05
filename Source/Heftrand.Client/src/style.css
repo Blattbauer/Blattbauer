@@ -5065,6 +5065,48 @@ dialog {
 	margin-top: 0.6rem;
 }
 
+.value-popover:has(math-field) {
+	width: 26rem;
+}
+
+.value-popover math-field {
+	display: block;
+	min-height: 3.5rem;
+	padding: 0.5rem 0.6rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	font-size: 1.6rem;
+	color: var(--ink);
+	--caret-color: var(--accent);
+}
+
+.value-popover math-field:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
+
+/* MathLive places its keyboard like this only as a child of the body. */
+.value-popover > .ML__keyboard {
+	position: fixed;
+}
+
+.latex-source {
+	margin-top: 0.5rem;
+	color: var(--muted);
+}
+
+.latex-source summary {
+	width: fit-content;
+	cursor: pointer;
+}
+
+.latex-source input {
+	width: 100%;
+	margin-top: 0.3rem;
+	font-family: ui-monospace, monospace;
+	font-size: 0.9rem;
+}
+
 @page {
 	size: A4;
 	margin: 15mm;

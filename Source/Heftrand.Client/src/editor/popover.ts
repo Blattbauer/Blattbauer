@@ -12,6 +12,17 @@ export interface EditOptions {
 	width?: number | null;
 	/** Resolves with an empty value instead of null, so emptying the field can remove a setting. */
 	optional?: boolean;
+	/** Loads a richer field that replaces the text input and the preview, or returns null to keep them. */
+	field?: () => Promise<RichField> | null;
+}
+
+export type Field = HTMLElement & { value: string; select(): void };
+
+/** A field that edits the value as it looks, like the visual formula editor. */
+export interface RichField {
+	label: string;
+	/** Creates the field and what is shown below it. */
+	create: (value: string) => { field: Field; below?: HTMLElement };
 }
 
 /** Shows a small editing popover for a value alone, see {@link editValueAndWidth}. */
@@ -19,25 +30,30 @@ export async function editValue(editor: Editor, anchor: DOMRect, options: EditOp
 	return (await editValueAndWidth(editor, anchor, options))?.value ?? null;
 }
 
+/** Shows the popover once the richer field has loaded, or with the text input when it does not load. */
+export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<{ value: string; width: number | null } | null> {
+	const rich = options.field?.();
+	return rich ? rich.then(field => showEditor(editor, anchor, options, field), () => showEditor(editor, anchor, options)) : showEditor(editor, anchor, options);
+}
+
 /**
  * Shows a small editing popover next to the anchor. Resolves with the trimmed value and the width when the
  * teacher presses Enter or clicks elsewhere, so typing is never lost, and with null on Escape
  * or when the field is left empty and not optional.
  */
-export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<{ value: string; width: number | null } | null> {
+function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?: RichField): Promise<{ value: string; width: number | null } | null> {
 	const popover = document.createElement("form");
 	popover.className = "value-popover";
 	popover.popover = "auto";
 	const label = document.createElement("label");
-	label.textContent = options.label;
-	const input = document.createElement("input");
-	input.value = options.value;
-	input.placeholder = options.placeholder ?? "";
-	input.autocomplete = "off";
-	input.spellcheck = false;
+	label.textContent = rich?.label ?? options.label;
+	const { field: input, below: extra } = rich?.create(options.value) ?? { field: textInput(options) };
 	label.append(input);
 	popover.append(label);
-	if (options.preview) {
+	if (extra) {
+		popover.append(extra);
+	}
+	if (options.preview && !rich) {
 		const preview = document.createElement("div");
 		preview.className = "value-preview";
 		preview.dataset.empty = t("Preview");
@@ -87,22 +103,21 @@ export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: Edit
 		editor.view.focus();
 		popover.hidePopover();
 	};
-	for (const field of [input, width]) {
-		field.addEventListener("keydown", event => {
-			if (event.key === "Enter" || event.key === "Escape") {
-				event.preventDefault();
-				close(event.key === "Escape");
-			}
-		});
-	}
+	/** Listens while capturing, so a richer field cannot use Enter and Escape for itself. Buttons and disclosures keep Enter. */
+	popover.addEventListener("keydown", event => {
+		if (event.key === "Escape" || event.key === "Enter" && !(event.target as Element).closest("button, summary")) {
+			event.preventDefault();
+			close(event.key === "Escape");
+		}
+	}, true);
 	popover.addEventListener("submit", event => {
 		event.preventDefault();
 		close(false);
 	});
 	popover.addEventListener("toggle", event => {
 		if ((event as ToggleEvent).newState === "closed") {
-			popover.remove();
 			settle(edited());
+			popover.remove();
 		}
 	});
 	popover.showPopover();
@@ -112,4 +127,13 @@ export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: Edit
 	input.focus();
 	input.select();
 	return result;
+}
+
+function textInput(options: EditOptions): Field {
+	const input = document.createElement("input");
+	input.value = options.value;
+	input.placeholder = options.placeholder ?? "";
+	input.autocomplete = "off";
+	input.spellcheck = false;
+	return input;
 }
