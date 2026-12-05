@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { addMissingBrowserApis } from "../test/page";
-import { imagePath, imageUrl, setImageSource } from "./images";
+import { imageName, imagePath, imageUrl, setImageSource } from "./images";
 
 addMissingBrowserApis();
 
@@ -17,6 +17,12 @@ describe("images", () => {
 		expect((await imagePath(file("My Photo (1).PNG", "other picture"))).path).not.toBe(path);
 		expect((await imagePath(file("scan", "x"))).path).toMatch(/^\/images\/scan-[0-9a-f]{8}$/);
 		expect((await imagePath(file("Ä!.jpg", "x"))).path).toMatch(/^\/images\/image-[0-9a-f]{8}\.jpg$/);
+	});
+
+	it("shows an image by the name of its file, without the content hash", async () => {
+		expect(imageName((await imagePath(file("My Photo (1).PNG", "picture"))).path)).toBe("my-photo-1");
+		expect(imageName((await imagePath(file("scan", "x"))).path)).toBe("scan");
+		expect(imageName("/images/cell.jpg")).toBe("cell");
 	});
 
 	it("reads each image once and tries again after it was missing", async () => {

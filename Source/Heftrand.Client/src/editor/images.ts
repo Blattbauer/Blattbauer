@@ -11,14 +11,19 @@ export function setImageSource(read: ImageSource) {
 	urls.clear();
 }
 
-let picker: (image: PmNode) => void = () => {};
+type ImagePicker = (image: PmNode, anchor: DOMRect) => void;
+
+let picker: ImagePicker = () => {};
 
 /** A placeholder offers to choose its image, which the page stores in the repository. */
-export function setImagePicker(pick: (image: PmNode) => void) {
+export function setImagePicker(pick: ImagePicker) {
 	picker = pick;
 }
 
-export const pickImageFor = (image: PmNode) => picker(image);
+export const pickImageFor: ImagePicker = (image, anchor) => picker(image, anchor);
+
+/** The name the teacher gave the file, without the content hash that {@link imagePath} adds. */
+export const imageName = (path: string) => path.split("/").pop()!.replace(/(-[0-9a-f]{8})?(\.[a-z0-9]+)?$/, "");
 
 export function imageUrl(path: string): Promise<string | undefined> {
 	if (!urls.has(path)) {

@@ -1145,6 +1145,34 @@ describe("blocks menu", () => {
 		expect(images().map(block => block.attrs!.src)).toEqual(["/images/a.png", expect.stringMatching(/^\/images\/pulley-/)]);
 	});
 
+	it("reuses an image from the gallery, found by its name, instead of storing it again", async () => {
+		editor.commands.setContent("<p>Look.</p>");
+		const input = element<HTMLInputElement>("image-input");
+		Object.defineProperty(input, "files", { configurable: true, value: [new File(["lever bytes"], "Lever.png", { type: "image/png" })] });
+		fire(input, "change");
+		const images = () => editor.getJSON().content!.filter(block => block.type === "image").map(block => block.attrs!.src);
+		await until(() => images().length > 0, "the image");
+		const [lever] = images();
+
+		click("[data-command=image]");
+		const menu = element("image-menu");
+		const tiles = () => [...menu.querySelectorAll<HTMLButtonElement>("#image-gallery button")];
+		await until(() => tiles().length > 1, "the gallery");
+		expect(menu.matches("[data-popover-open]")).toBe(true);
+		expect(tiles()[0].textContent).toBe("Upload image…");
+		expect(tiles().map(tile => tile.textContent)).toContain("lever");
+
+		const search = element<HTMLInputElement>("image-search");
+		search.value = "LEV";
+		fire(search, "input");
+		expect(tiles().map(tile => tile.textContent)).toEqual(["Upload image…", "lever"]);
+		await until(() => tiles()[1].querySelector("img")!.src.startsWith("blob:"), "the thumbnail");
+		tiles()[1].click();
+
+		expect(menu.matches("[data-popover-open]")).toBe(false);
+		expect(images()).toEqual([lever, lever]);
+	});
+
 	/** Drags or drops the files at the given document position, as jsdom lays nothing out to find it from the pointer nor to place the drop cursor in. */
 	function drag(type: "dragover" | "drop", files: File[], pos: number, inside = -1) {
 		Object.defineProperty(editor.view.dom, "offsetParent", { configurable: true, value: document.body });

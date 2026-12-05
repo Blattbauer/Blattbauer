@@ -8,7 +8,7 @@ import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions, totalPo
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
-import { imagePath, setImagePicker, setImageSource } from "./editor/images";
+import { imageName, imagePath, imageUrl, setImagePicker, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { enableSlashMenu } from "./editor/slash-menu";
 import { showTableTools } from "./editor/table";
@@ -837,7 +837,18 @@ const commands: Record<string, () => void> = {
 			insertInTaskOrAfter({ type: "qr", attrs: { url } });
 		}
 	},
-	image: () => insertInTaskOrAfter({ type: "image", attrs: { src: "", alt: "", width: 50 } }),
+	image: () => {
+		const existing = new Set<PmNode>();
+		editor.state.doc.descendants(node => {
+			existing.add(node);
+		});
+		insertInTaskOrAfter({ type: "image", attrs: { src: "", alt: "", width: 50 } });
+		editor.state.doc.descendants((node, pos) => {
+			if (node.type.name === "image" && !existing.has(node)) {
+				void pickImage(node, (editor.view.nodeDOM(pos) as HTMLElement).getBoundingClientRect());
+			}
+		});
+	},
 	note: () => {
 		insertInTaskOrAfter(blockTemplates.note);
 		const { $from } = editor.state.selection;
@@ -1058,7 +1069,7 @@ for (const id of ["block-style", "block-points", "block-restart", "block-image",
 }
 element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
 element("block-restart").addEventListener("click", () => selected && toggleTaskRestart(editor, selected));
-element("block-image").addEventListener("click", () => selected && pickImage(selected.node));
+element("block-image").addEventListener("click", () => selected && pickImage(selected.node, element("block-image").getBoundingClientRect()));
 element("block-beside").addEventListener("click", () => selected && putBesidePrevious(editor, selected));
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
@@ -1066,10 +1077,55 @@ showTableTools(editor, document.querySelector(".sheet")!, element("table-tools")
 
 setImageSource(async path => repository && await queue(() => repository!.readBinary(path.slice(1))));
 let replacing: PmNode | undefined;
-/** Opens the file picker, whose chosen image replaces the given one. */
-function pickImage(image: PmNode) {
-	replacing = image;
+const imageMenu = element("image-menu");
+const imageSearch = element<HTMLInputElement>("image-search");
+const imageGallery = element("image-gallery");
+const imageUpload = element("image-upload");
+let imageAnchor = new DOMRect();
+let galleryImages: string[] = [];
+/** Reads an image only once its tile scrolls into view, as the repository may hold many large images. */
+const thumbnails = new IntersectionObserver(entries => {
+	for (const { target, isIntersecting } of entries) {
+		if (isIntersecting) {
+			thumbnails.unobserve(target);
+			const img = target as HTMLImageElement;
+			void imageUrl(img.dataset.src!).then(url => url && (img.src = url));
+		}
+	}
+}, { root: imageGallery });
+function showGallery() {
+	const query = imageSearch.value.trim().toLowerCase();
+	thumbnails.disconnect();
+	imageGallery.replaceChildren(imageUpload, ...galleryImages.filter(file => imageName(file).toLowerCase().includes(query)).map(file => {
+		const button = document.createElement("button");
+		button.type = "button";
+		const img = button.appendChild(document.createElement("img"));
+		img.alt = "";
+		img.dataset.src = `/${file}`;
+		thumbnails.observe(img);
+		button.append(imageName(file));
+		button.addEventListener("click", () => {
+			imageMenu.hidePopover();
+			useImage(replacing, `/${file}`);
+		});
+		return button;
+	}));
+}
+imageSearch.addEventListener("input", showGallery);
+imageUpload.addEventListener("click", () => {
+	imageMenu.hidePopover();
 	element("image-input").click();
+});
+/** Opens the gallery under the anchor, whose chosen or uploaded image replaces the given one. */
+async function pickImage(image: PmNode, anchor: DOMRect) {
+	replacing = image;
+	imageAnchor = anchor;
+	imageSearch.value = "";
+	showGallery();
+	imageMenu.showPopover();
+	imageSearch.focus();
+	galleryImages = repository ? await queue(() => repository!.listImages()) : [];
+	showGallery();
 }
 setImagePicker(pickImage);
 /** Writes the image file into the repository and returns its path, or tells that images need a repository. */
@@ -1091,10 +1147,13 @@ element<HTMLInputElement>("image-input").addEventListener("change", async event 
 		return;
 	}
 	const path = await storeImage(file);
-	if (!path) {
-		return;
+	if (path) {
+		useImage(image, path);
 	}
-	// The document may have changed during the upload, so the image is found again by its unchanged node.
+});
+
+/** Puts the image into the one it replaces, found again by its unchanged node as the document may have changed meanwhile, or adds it when that is gone. */
+function useImage(image: PmNode | undefined, path: string) {
 	let pos: number | undefined;
 	editor.state.doc.descendants((node, at) => {
 		pos ??= node === image ? at : undefined;
@@ -1105,7 +1164,7 @@ element<HTMLInputElement>("image-input").addEventListener("change", async event 
 	} else {
 		insertInTaskOrAfter({ type: "image", attrs: { src: path, alt: "", width: 50 } });
 	}
-});
+}
 
 /** Images go to the nearest place between blocks that can hold them, not to the text position that the drop cursor shows. */
 function imageDropPoint(event: DragEvent): number | null {
@@ -1220,7 +1279,7 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 		}
 		// In a narrow window the menu's own button may sit in the closed "More" menu, so the menu opens under the button that is visible.
 		// A visible anchor comes first, so the folder menu opens under the library row whose worksheet it moves.
-		const anchor = menu === figureMenu && figureAnchor ? figureAnchor : [...(menu.dataset.anchor && element(menu.dataset.anchor) ? [element(menu.dataset.anchor)] : []), ...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
+		const anchor = menu === figureMenu && figureAnchor ? figureAnchor : menu === imageMenu ? imageAnchor : [...(menu.dataset.anchor && element(menu.dataset.anchor) ? [element(menu.dataset.anchor)] : []), ...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
 			.find(button => button.getClientRects().length > 0)!.getBoundingClientRect();
 		menu.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8))}px`;
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;

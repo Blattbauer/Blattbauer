@@ -929,7 +929,8 @@ main {
 .details textarea,
 .print-menu input:not([type="radio"]),
 .print-menu select,
-.folder-menu input {
+.folder-menu input,
+.image-menu input {
 	font: inherit;
 	color: var(--ink);
 	padding: 0.35rem 0.5rem;
@@ -3206,6 +3207,41 @@ body.dragging {
 	padding: 0.5rem 0.3rem;
 	font-size: 0.8rem;
 	text-align: center;
+}
+
+.image-menu {
+	width: 27rem;
+}
+
+.image-menu input {
+	width: 100%;
+}
+
+.image-gallery {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-auto-rows: 6.5rem;
+	gap: 0.35rem;
+	height: 20rem;
+	margin-top: 0.35rem;
+	overflow-y: auto;
+}
+
+.image-gallery button {
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: 0.3rem;
+	padding: 0.4rem 0.3rem;
+	font-size: 0.8rem;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.image-gallery img {
+	flex: 1;
+	min-height: 0;
+	max-width: 100%;
+	object-fit: contain;
 }
 
 .figure-preview svg {

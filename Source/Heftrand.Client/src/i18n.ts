@@ -262,6 +262,8 @@ const german: Record<string, string> = {
 	"Start the numbering again at 1": "Nummerierung wieder bei 1 beginnen",
 	"Replace image": "Bild ersetzen",
 	"Choose image": "Bild wählen",
+	"Search images": "Bilder suchen",
+	"Upload image…": "Bild hochladen…",
 	"Text printed after the points, for example P or Pts.": "Text, der nach den Punkten gedruckt wird, zum Beispiel P oder Pkt.",
 	"Pts.": "Pkt.",
 	"Points for this task": "Punkte für diese Aufgabe",

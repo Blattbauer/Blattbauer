@@ -195,6 +195,24 @@ describe("images", () => {
 		expect(server.show(name, "images/shared.png")).toBeUndefined();
 	});
 
+	it("lists the images for the gallery, those not committed yet first, without those that no worksheet uses any more", async () => {
+		const { settings } = newRepository();
+		const repository = await Repository.open(settings);
+		expect(await repository.listImages()).toEqual([]);
+		await repository.write("images/z.png", bytes("z"));
+		await repository.write("images/a.png", bytes("a"));
+		await repository.write("fractions.md", "![](/images/z.png)\n\n![](/images/a.png)\n");
+		await repository.commit("Update fractions.md");
+		await repository.write("images/new.png", bytes("new"));
+
+		expect(await repository.listImages()).toEqual(["images/new.png", "images/a.png", "images/z.png"]);
+
+		await repository.write("fractions.md", "![](/images/z.png)\n\n![](/images/new.png)\n");
+		await repository.commit("Update fractions.md");
+
+		expect(await repository.listImages()).toEqual(["images/new.png", "images/z.png"]);
+	});
+
 	it("brings a removed image back from the history once a worksheet uses it again", async () => {
 		const { name, settings } = newRepository();
 		const repository = await Repository.open(settings);

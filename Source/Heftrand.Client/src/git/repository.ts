@@ -197,6 +197,14 @@ export class Repository {
 		}
 	}
 
+	/** Lists the images newest first, those not committed yet before all others. */
+	async listImages(): Promise<string[]> {
+		const dates = await this.lastChanges();
+		const time = (image: string) => dates.get(image)?.getTime() ?? Infinity;
+		const images = await this.pfs.readdir(`${dir}/images`).then(names => names.map(name => `images/${name}`), () => []);
+		return images.sort((a, b) => time(b) - time(a) || a.localeCompare(b));
+	}
+
 	async write(file: string, content: string | Uint8Array): Promise<void> {
 		let folder = dir;
 		for (const name of file.split("/").slice(0, -1)) {
