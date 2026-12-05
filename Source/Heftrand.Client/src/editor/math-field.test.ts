@@ -12,8 +12,15 @@ vi.mock("mathlive", () => {
 		static locale = "en";
 		static decimalSeparator = ".";
 		latex = "";
+		inserted = "";
+		selection = {};
+		menuItems: unknown[] = [{ id: "accent", submenu: [{ id: "accent-underline", class: "ML__center-menu", onMenuSelect: () => {} }] }];
 		connectedCallback() {
 			this.tabIndex = 0;
+			this.dispatchEvent(new Event("mount"));
+		}
+		insert(latex: string) {
+			this.inserted = latex;
 		}
 		get value() {
 			return this.latex;
@@ -34,7 +41,7 @@ vi.mock("mathlive", () => {
 	}
 	customElements.define("math-field", MathfieldElement);
 	Object.assign(window, { mathVirtualKeyboard: { container: null } });
-	return { MathfieldElement };
+	return { MathfieldElement, convertLatexToMarkup: (latex: string) => latex };
 });
 
 addMissingBrowserApis();
@@ -128,6 +135,20 @@ describe("formula popover with MathLive", () => {
 
 		expect(keys).toContainEqual(expect.objectContaining({ latex: "\\sum_{#?}^{#?}", shift: "\\prod_{#?}^{#?}" }));
 		press(popover().querySelector("math-field")!, "Escape");
+	});
+
+	it("double underlines from the accent menu, after the underline", async () => {
+		const { result, field } = await open("x");
+		const [accent] = (field as unknown as { menuItems: { submenu: { id: string; class: string; label: () => string; onMenuSelect: () => void }[] }[] }).menuItems;
+		const [, double] = accent.submenu;
+
+		expect(accent.submenu.map(item => item.id)).toEqual(["accent-underline", "accent-double-underline"]);
+		expect(double.class).toBe("ML__center-menu");
+		expect(double.label()).toBe("\\underline{\\underline{x}}");
+		double.onMenuSelect();
+		expect((field as unknown as { inserted: string }).inserted).toBe("\\underline{\\underline{#@}}");
+		press(field, "Escape");
+		await result;
 	});
 
 	it("confirms with the return key of the virtual keyboard, but not when the field only loses focus", async () => {

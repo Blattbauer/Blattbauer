@@ -27,13 +27,13 @@ export function visualFormula(): Promise<RichField> | null {
 	if (!("fonts" in document)) {
 		return null;
 	}
-	loading ??= import("mathlive").then(({ MathfieldElement }) => {
+	loading ??= import("mathlive").then(({ MathfieldElement, convertLatexToMarkup }) => {
 		MathfieldElement.fontsDirectory = null;
 		MathfieldElement.soundsDirectory = null;
 		MathfieldElement.locale = language;
 		MathfieldElement.decimalSeparator = language === "de" ? "," : ".";
 		window.mathVirtualKeyboard.layouts = [numbersLayout, "symbols", "alphabetic", "greek"];
-		return { label: t("Formula"), create: value => mathField(new MathfieldElement(), value) };
+		return { label: t("Formula"), create: value => mathField(new MathfieldElement(), value, convertLatexToMarkup) };
 	}, (error: unknown) => {
 		loading = undefined;
 		throw error;
@@ -47,7 +47,8 @@ export function visualFormula(): Promise<RichField> | null {
  * Shows the virtual keyboard inside the popover, so pressing its keys does not count as a click elsewhere that closes it.
  * The LaTeX below opens as the teacher left it last, so those who write LaTeX directly need not open it each time.
  */
-function mathField(field: MathfieldElement, value: string) {
+function mathField(field: MathfieldElement, value: string, toMarkup: (latex: string) => string) {
+	field.addEventListener("mount", () => field.menuItems = withDoubleUnderline(field, field.menuItems, toMarkup), { once: true });
 	field.value = value;
 	Object.defineProperty(field, "value", {
 		get: () => field.getValue("latex-without-placeholders"),
@@ -70,4 +71,24 @@ function mathField(field: MathfieldElement, value: string) {
 	field.addEventListener("change", () => field.hasFocus() && field.closest("form")?.requestSubmit());
 	source.addEventListener("input", () => field.setValue(source.value, { silenceNotifications: true }));
 	return { field, below };
+}
+
+type MenuItem = MathfieldElement["menuItems"][number];
+
+/** Adds a double underline after the underline of the accent menu, as results are marked that way in school. */
+function withDoubleUnderline(field: MathfieldElement, items: readonly MenuItem[], toMarkup: (latex: string) => string): MenuItem[] {
+	return items.flatMap<MenuItem>(item => {
+		if ("submenu" in item) {
+			return [{ ...item, submenu: withDoubleUnderline(field, item.submenu, toMarkup) }];
+		}
+		if (!("onMenuSelect" in item) || item.id !== "accent-underline") {
+			return [item];
+		}
+		return [item, {
+			...item,
+			id: "accent-double-underline",
+			label: () => toMarkup(`\\underline{\\underline{${field.getValue(field.selection)}}}`),
+			onMenuSelect: () => field.insert("\\underline{\\underline{#@}}", { selectionMode: "item" }),
+		}];
+	});
 }
