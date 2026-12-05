@@ -39,7 +39,7 @@ type ShapeData =
 export type Shape = ShapeData & { line: number; color?: string };
 
 /** The colours the text can have, so a figure prints like the text around it. */
-const colors = ["red", "blue", "green", "orange", "purple", "gray"];
+export const colors = ["red", "blue", "green", "orange", "purple", "gray"];
 const defaultLength = 3;
 const tokenPattern = /([\w-]+)=(?:"([^"]*)"|([^\s"]+))|"([^"]*)"|\(([^)]*)\)|(\S+)/g;
 const degreesPattern = /^(-?\d+(?:\.\d+)?)°?$/;

@@ -580,6 +580,26 @@ describe("blocks menu", () => {
 		expect(details.dataset.figure).toBeUndefined();
 	});
 
+	it("colours and fills a selected shape of a figure from the side pane", () => {
+		const details = document.getElementById("details-panel")!;
+		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C\nsegment A B" } }, { type: "paragraph" }]);
+		editor.commands.setNodeSelection(0);
+		const source = () => editor.getJSON().content![0].attrs!.source;
+		const pick = (name: string, title: string) => [...details.querySelectorAll<HTMLLabelElement>(`.figure-inspector input[name=${name}]`)]
+			.map(input => input.closest("label")!).find(label => label.title === title || label.textContent === title)!.querySelector("input")!.click();
+
+		details.querySelectorAll<HTMLButtonElement>(".figure-part")[3].click();
+		pick("figure-fill", "Green");
+		pick("figure-color", "Red");
+		expect(source()).toBe("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C fill=green color=red\nsegment A B");
+		pick("figure-fill", "None");
+		expect(source()).toBe("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C color=red\nsegment A B");
+
+		details.querySelectorAll<HTMLButtonElement>(".figure-part")[4].click();
+		expect(details.querySelector(".figure-inspector input[name=figure-color]")).not.toBeNull();
+		expect(details.querySelector(".figure-inspector input[name=figure-fill]")).toBeNull();
+	});
+
 	it("adds a multiple choice after a selected image and starts typing at its question", () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
 		editor.commands.setNodeSelection(0);

@@ -79,6 +79,7 @@ const german: Record<string, string> = {
 	"Large": "Groß",
 	"Text color": "Textfarbe",
 	"Color": "Farbe",
+	"Fill": "Füllung",
 	"Default": "Standard",
 	"Formula": "Formel",
 	"Address of the link": "Adresse des Links",

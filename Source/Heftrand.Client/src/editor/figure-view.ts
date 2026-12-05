@@ -1,7 +1,7 @@
 import { Node, type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
-import { addLines, angleAt, angleSpan, directionOf, editLine, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
+import { addLines, angleAt, angleSpan, colors, directionOf, editLine, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import { editValue } from "./popover";
 
 type Tool = "select" | "point" | "segment" | "ray" | "line" | "polygon" | "circle" | "angle" | "text";
@@ -99,6 +99,21 @@ function choice<T extends string>(legend: string, name: string, options: [T, str
 		input.addEventListener("change", () => change(option));
 		wrapper.prepend(input);
 	}
+	return fieldset;
+}
+
+/** The colours of the text as swatches, like the colour of the header, with none first. */
+function colorChoice(legend: string, name: string, value: string | undefined, change: (value: string | undefined) => void) {
+	const fieldset = choice(legend, name, [["", t("None")], ...colors.map(color => [color, ""] as [string, string])], value ?? "", chosen => change(chosen || undefined));
+	const segmented = fieldset.querySelector(".segmented")!;
+	segmented.classList.add("header-colors");
+	segmented.querySelectorAll("label").forEach((label, index) => {
+		const color = index > 0 ? colors[index - 1] : undefined;
+		if (color) {
+			label.title = t(color[0].toUpperCase() + color.slice(1));
+			label.appendChild(element("span", "swatch")).dataset.color = color;
+		}
+	});
 	return fieldset;
 }
 
@@ -380,6 +395,12 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 					change(tokens => [on ? "right-angle" : "angle", ...tokens.slice(1)]);
 				}
 			}));
+		}
+		if (shape) {
+			box.append(colorChoice(t("Color"), "figure-color", shape.color, color => change(tokens => withOption(tokens, "color", color))));
+		}
+		if (shape?.kind === "polygon" || shape?.kind === "circle") {
+			box.append(colorChoice(t("Fill"), "figure-fill", shape.fill, fill => change(tokens => withOption(tokens, "fill", fill))));
 		}
 		return box;
 	};
