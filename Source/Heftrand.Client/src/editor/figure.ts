@@ -599,7 +599,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const start = shape.kind === "line" ? { x: from.x - direction.x * reach, y: from.y - direction.y * reach } : from;
 				line(start, end);
 				if (options.handles && "degrees" in shape.toward) {
-					ends.push(`<circle class="figure-handle figure-end" data-line="${shape.line}" cx="${n(end.x)}" cy="${n(-end.y)}" r="0.14"/>`);
+					ends.push(...handle(" figure-end", `data-line="${shape.line}"`, end));
 				}
 				push(shape.from, degrees);
 				if (shape.kind === "line") {
@@ -846,13 +846,21 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		grid.push(...layers.flat());
 	}
 	const handles = options.handles
-		? [...ends, ...[...figure.points].map(([name, point]) => `<circle class="figure-handle" data-point="${escape(name)}" cx="${n(point.x)}" cy="${n(-point.y)}" r="0.14"/>`)]
+		? [...ends, ...[...figure.points].flatMap(([name, point]) => handle("", `data-point="${escape(name)}"`, point))]
 		: [];
+	/** In the editor every part is also drawn as a wide invisible stroke, so it can be clicked without hitting its thin line exactly. */
+	const hits = options.handles ? `<g class="figure-hits" aria-hidden="true">${parts.join("")}</g>` : "";
 	const width = right - left;
 	const height = top - bottom;
 	return `<svg xmlns="http://www.w3.org/2000/svg" class="figure-drawing" viewBox="${n(left)} ${n(-top)} ${n(width)} ${n(height)}" width="${n(width)}cm" height="${n(height)}cm" role="img">`
 		+ (grid.length ? `<g class="figure-grid" data-kind="${figure.grid}">${grid.join("")}</g>` : "")
-		+ `<g class="figure-shapes">${parts.join("")}</g>${labels.join("")}${handles.join("")}</svg>`;
+		+ `<g class="figure-shapes">${parts.join("")}</g>${hits}${labels.join("")}${handles.join("")}</svg>`;
+}
+
+/** A handle to drag, with an invisible larger grip around it that is easier to hit. */
+function handle(classes: string, data: string, at: { x: number; y: number }) {
+	const circle = (more: string, r: number) => `<circle class="figure-handle${more}${classes}" ${data} cx="${n(at.x)}" cy="${n(-at.y)}" r="${r}"/>`;
+	return [circle(" figure-grip", 0.3), circle("", 0.14)];
 }
 
 /** A label's centre and half its width and height. */

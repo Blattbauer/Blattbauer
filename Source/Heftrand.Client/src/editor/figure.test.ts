@@ -84,11 +84,15 @@ describe("figures", () => {
 		expect(parseFigure("A = (0, 0)\nright-angle A").errors[0].message).toBe("A is no corner of a triangle or polygon");
 	});
 
-	it("adds a handle to drag every point only when asked", () => {
+	it("adds a handle with a larger grip to drag every point, and wide strokes to click parts, only when asked", () => {
 		const figure = parseFigure("A = (0, 0)\nB = (2, 1) hidden\nsegment A B");
+		const svg = renderFigure(figure, { handles: true });
 
 		expect(renderFigure(figure)).not.toContain("figure-handle");
-		expect([...renderFigure(figure, { handles: true }).matchAll(/data-point="(\w)"/g)].map(match => match[1])).toEqual(["A", "B"]);
+		expect(renderFigure(figure)).not.toContain("figure-hits");
+		expect([...svg.matchAll(/class="figure-handle" data-point="(\w)"/g)].map(match => match[1])).toEqual(["A", "B"]);
+		expect([...svg.matchAll(/class="figure-handle figure-grip" data-point="(\w)"/g)].map(match => match[1])).toEqual(["A", "B"]);
+		expect(svg).toContain('<g class="figure-hits" aria-hidden="true"><g data-line="2"><line x1="0" y1="0" x2="2" y2="-1"/>');
 	});
 
 	it("moves a point in its own line and keeps the rest as written", () => {
@@ -110,7 +114,7 @@ describe("figures", () => {
 		const source = "S = (0, 0)\nray S 0°\nray S 65°\nangle S 0° 65° \"?\"\nline S 30°\nangle S 210° 0°";
 		const figure = parseFigure(source);
 
-		expect(renderFigure(figure, { handles: true })).toContain('class="figure-handle figure-end" data-line="2"');
+		expect(renderFigure(figure, { handles: true })).toContain('class="figure-handle figure-grip figure-end" data-line="2"');
 		expect(turnRay(source, figure, 2, 70, 4)).toBe("S = (0, 0)\nray S 0°\nray S 70° length=4\nangle S 0° 70° \"?\"\nline S 30°\nangle S 210° 0°");
 		expect(turnRay(source, figure, 4, 40, 3).split("\n").slice(4)).toEqual(["line S 40°", "angle S 220° 0°"]);
 		expect(parseFigure("S = (0, 0)\nray S 0° length=4").shapes[0]).toMatchObject({ length: 4 });

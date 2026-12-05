@@ -3285,6 +3285,23 @@ body.dragging {
 	opacity: 1;
 }
 
+.figure-handle.figure-grip {
+	fill: transparent;
+	stroke: none;
+}
+
+/** Invisible by opacity, which also hides the selection colour, while it still takes clicks. */
+.figure-hits {
+	opacity: 0;
+}
+
+.figure-hits * {
+	fill: none;
+	stroke-width: 0.4;
+	pointer-events: stroke;
+	cursor: pointer;
+}
+
 .figure-tools,
 .figure-hint {
 	display: none;
