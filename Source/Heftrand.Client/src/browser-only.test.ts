@@ -61,7 +61,7 @@ describe("first start", () => {
 		await until(() => document.querySelectorAll("#library-list .entry").length === 1, "the library");
 
 		expect(document.querySelector("#library-list strong")!.textContent).toBe("Fractions");
-		expect(document.querySelectorAll("#history li").length).toBeGreaterThan(0);
+		await until(() => document.querySelectorAll("#history li").length > 0, "the history");
 		expect(fetched).not.toHaveBeenCalled();
 	});
 

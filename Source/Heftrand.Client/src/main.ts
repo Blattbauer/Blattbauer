@@ -373,15 +373,17 @@ async function moveWorksheet(file: string, folder: string) {
 	await commitAndSync();
 }
 
+/** Replaces the list only once the versions are read, so it never stands empty meanwhile and two overlapping calls do not both add their entries. */
 async function showHistory() {
 	const list = element("history");
-	list.replaceChildren();
 	element("save-named").hidden = !repository || !currentFile;
 	if (!repository || !currentFile) {
+		list.replaceChildren();
 		return;
 	}
 	const file = currentFile;
 	const versions = await repository.history(file);
+	list.replaceChildren();
 	const counts: [HTMLElement, () => Promise<Comparison>][] = [];
 	/** A named version shows everything since the named version before it; an automatic save only its own step. */
 	const entry = (index: number) => {

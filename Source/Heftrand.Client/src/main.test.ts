@@ -210,6 +210,19 @@ describe("first worksheet", () => {
 		expect(server.show(repository, "Mathematics/Grade 7/adding-fractions.md")).toContain("grade: 6\n");
 		expect(server.show(repository, "Mathematics/Grade 7/adding-fractions.md")).toContain("subject: Mathematics\n");
 	});
+
+	it("keeps the history in place while it reads it again after a save", async () => {
+		const list = element("history");
+		const sizes: number[] = [];
+		const observer = new MutationObserver(() => sizes.push(list.childElementCount));
+		observer.observe(list, { childList: true });
+		type(details.description, " Again.");
+		await saveAndSync();
+		await until(() => sizes.length > 1, "the history shown again");
+		observer.disconnect();
+
+		expect(sizes.filter(size => size === 0)).toEqual([]);
+	});
 });
 
 describe("library", () => {
