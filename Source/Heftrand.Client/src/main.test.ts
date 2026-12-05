@@ -294,22 +294,29 @@ describe("library", () => {
 		footer.value = "Blatt {worksheet} von {worksheets}";
 		fire(footer, "change");
 		element("package-print-menu").querySelector<HTMLInputElement>("[name=package-version][value=both]")!.click();
-		let during: { cover?: string; sheets?: (string | undefined)[][]; rules?: string; body?: boolean } = {};
+		const language = element<HTMLSelectElement>("package-language");
+		language.value = "de";
+		fire(language, "change");
+		element("package-print-menu").querySelector<HTMLInputElement>("[name=package-color][value=blue]")!.click();
+		let during: { cover?: string; look?: (string | undefined)[]; sheets?: (string | undefined)[][]; rules?: string; body?: boolean } = {};
 		const print = vi.spyOn(window, "print").mockImplementation(() => {
 			window.dispatchEvent(new Event("beforeprint"));
 			const sheets = [...element("package-sheets").querySelectorAll<HTMLElement>(".sheet")];
 			during = {
 				cover: element("package-sheets").querySelector(".package-cover")!.textContent!,
+				look: [element("package-sheets").querySelector<HTMLElement>(".package-cover")!.lang, element("package-sheets").querySelector<HTMLElement>(".package-cover-header")!.dataset.color],
 				sheets: sheets.map(sheet => [sheet.querySelector<HTMLElement>(".sheet-header")!.dataset.title, sheet.dataset.mode, sheet.dataset.page, sheet.querySelector(".ProseMirror")?.textContent]),
 				rules: [...document.head.querySelectorAll("style")].map(style => style.textContent).join(""),
-				body: document.body.classList.contains("printing-package"),			};
+				body: document.body.classList.contains("printing-package"),
+			};
 			window.dispatchEvent(new Event("afterprint"));
 		});
 		element("package-print-now").click();
 		await until(() => print.mock.calls.length > 0, "the printout");
 		print.mockRestore();
 
-		expect(during.cover).toBe("MechanicsContentsLeversForces");
+		expect(during.cover).toBe("MechanicsInhaltLeversForces");
+		expect(during.look).toEqual(["de", "blue"]);
 		expect(during.sheets).toEqual([
 			["Levers", "worksheet", "sheet-1", ""],
 			["Levers", "solution", "sheet-2", ""],

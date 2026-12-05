@@ -183,6 +183,23 @@
 					<label><input type="radio" name="package-version" value="both">Both</label>
 				</span>
 			</fieldset>
+			<label>Language of the cover page<select id="package-language">
+				<option value="">Like the worksheets</option>
+				<option value="de" lang="de">Deutsch</option>
+				<option value="en" lang="en">English</option>
+			</select></label>
+			<fieldset>
+				<legend>Color of the cover page</legend>
+				<span class="segmented header-colors">
+					<label title="No color"><input type="radio" name="package-color" value="" checked>None</label>
+					<label title="Blue"><input type="radio" name="package-color" value="blue"><span class="swatch" data-color="blue"></span></label>
+					<label title="Green"><input type="radio" name="package-color" value="green"><span class="swatch" data-color="green"></span></label>
+					<label title="Red"><input type="radio" name="package-color" value="red"><span class="swatch" data-color="red"></span></label>
+					<label title="Orange"><input type="radio" name="package-color" value="orange"><span class="swatch" data-color="orange"></span></label>
+					<label title="Purple"><input type="radio" name="package-color" value="purple"><span class="swatch" data-color="purple"></span></label>
+					<label title="Gray"><input type="radio" name="package-color" value="gray"><span class="swatch" data-color="gray"></span></label>
+				</span>
+			</fieldset>
 			<label>Footer<input id="package-footer" placeholder="Page {page} of {pages}"></label>
 			<p class="hint tokens"><span><code>{page}</code> page number</span><span><code>{pages}</code> number of pages</span><span><code>{worksheet}</code> number of the worksheet</span><span><code>{worksheets}</code> number of worksheets</span><span><code>{date}</code> date of printing</span></p>
 			<button id="package-print-now" class="primary"><svg class="icon"><use href="#i-print"/></svg>Print or save as PDF</button>

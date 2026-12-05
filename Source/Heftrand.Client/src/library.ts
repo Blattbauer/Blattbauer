@@ -34,6 +34,8 @@ const packageDescription = document.getElementById("package-description") as HTM
 const packageFooter = document.getElementById("package-footer") as HTMLInputElement;
 const packagePrint = document.getElementById("package-print") as HTMLButtonElement;
 const packagePrintMenu = document.getElementById("package-print-menu")!;
+const packageLanguage = document.getElementById("package-language") as HTMLSelectElement;
+const packageColors = [...packagePrintMenu.querySelectorAll<HTMLInputElement>("[name=package-color]")];
 const packageTopics = document.getElementById("package-topics")!;
 const packageTopicList = document.getElementById("package-topic-list")!;
 /** Topics whose worksheets are left out of the printout of the selected package, not saved. */
@@ -128,19 +130,22 @@ function render() {
 }
 
 function packageOf(path: string): Package {
-	return packages.get(path) ?? { title: "", description: "", footer: "", order: [] };
+	return packages.get(path) ?? { title: "", description: "", language: "", color: "", footer: "", order: [] };
 }
 
 function showPackage() {
 	packageBox.hidden = !folder;
 	packageTitle.placeholder = folder.slice(folder.lastIndexOf("/") + 1);
 	const pack = packageOf(folder);
-	for (const [field, value] of [[packageTitle, pack.title], [packageDescription, pack.description], [packageFooter, pack.footer]] as const) {
+	for (const [field, value] of [[packageTitle, pack.title], [packageDescription, pack.description], [packageFooter, pack.footer], [packageLanguage, pack.language]] as const) {
 		if (document.activeElement !== field) {
 			field.value = value;
 		}
 	}
-	const topics = unique(packageEntries().flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
+	for (const radio of packageColors) {
+		radio.checked = radio.value === pack.color;
+	}
+	const topics =unique(packageEntries().flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
 	packageTopics.hidden = topics.length === 0;
 	packageTopicList.replaceChildren(...topics.map(topic => {
 		const box = document.createElement("input");
@@ -467,6 +472,10 @@ function unique(values: string[]): string[] {
 packageTitle.addEventListener("change", () => savePackage({ title: packageTitle.value.trim() }));
 packageDescription.addEventListener("change", () => savePackage({ description: packageDescription.value.trim() }));
 packageFooter.addEventListener("change", () => savePackage({ footer: packageFooter.value.trim() }));
+packageLanguage.addEventListener("change", () => savePackage({ language: packageLanguage.value }));
+for (const radio of packageColors) {
+	radio.addEventListener("change", () => savePackage({ color: radio.value }));
+}
 document.getElementById("package-print-now")!.addEventListener("click", () => {
 	packagePrintMenu.hidePopover();
 	const version = packagePrintMenu.querySelector<HTMLInputElement>("[name=package-version]:checked")!.value;

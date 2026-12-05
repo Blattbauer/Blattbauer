@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { inPackageOrder, parsePackage, serializePackage, sheetFooter } from "./package";
 
 describe("package file", () => {
-	const empty = { title: "", description: "", footer: "", order: [] };
+	const empty = { title: "", description: "", language: "", color: "", footer: "", order: [] };
 
-	it("keeps the title, the footer and the order in the front matter and the description below", () => {
-		const pack = { title: "Bruchrechnen", description: "Für die 6. Klasse.\n\nMit Test am Ende.", footer: "Blatt {worksheet}", order: ["basics.md", "test.md"] };
+	it("keeps the title, the look of the cover, the footer and the order in the front matter and the description below", () => {
+		const pack = { title: "Bruchrechnen", description: "Für die 6. Klasse.\n\nMit Test am Ende.", language: "de", color: "blue", footer: "Blatt {worksheet}", order: ["basics.md", "test.md"] };
 
 		const source = serializePackage(pack);
 
-		expect(source).toBe("---\ntitle: Bruchrechnen\nfooter: Blatt {worksheet}\norder:\n  - basics.md\n  - test.md\n---\n\nFür die 6. Klasse.\n\nMit Test am Ende.\n");
+		expect(source).toBe("---\ntitle: Bruchrechnen\nlanguage: de\ncolor: blue\nfooter: Blatt {worksheet}\norder:\n  - basics.md\n  - test.md\n---\n\nFür die 6. Klasse.\n\nMit Test am Ende.\n");
 		expect(parsePackage(source)).toEqual(pack);
 	});
 

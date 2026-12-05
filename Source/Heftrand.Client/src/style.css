@@ -1333,8 +1333,24 @@ main {
 	display: none;
 }
 
+/* Looks like the header of a worksheet: a line in the accent color, or a box in the chosen color. */
+.package-cover-header {
+	margin: 40mm 0 1.5rem;
+	padding-bottom: 0.5rem;
+	border-bottom: 2px solid var(--accent);
+}
+
+.package-cover-header[data-color] {
+	padding: 1rem 1.5rem;
+	border-bottom: none;
+	border-radius: 8px;
+	background: var(--text-color);
+	color: white;
+	print-color-adjust: exact;
+}
+
 .package-cover h1 {
-	margin: 40mm 0 1rem;
+	margin: 0;
 	font-size: 2.2rem;
 }
 

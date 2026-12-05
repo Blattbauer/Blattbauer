@@ -284,7 +284,7 @@ describe("package of a folder", () => {
 		row(to).dispatchEvent(new Event("drop", { cancelable: true }));
 		source.dispatchEvent(new Event("dragend"));
 	};
-	const pack = { title: "Bruchrechnen", description: "Für die 6. Klasse.", footer: "", order: ["test.md", "gone.md", "adding.md"] };
+	const pack = { title: "Bruchrechnen", description: "Für die 6. Klasse.", language: "", color: "", footer: "", order: ["test.md", "gone.md", "adding.md"] };
 
 	beforeEach(() => {
 		updateLibrary([
@@ -338,10 +338,14 @@ describe("package of a folder", () => {
 		footer.value = "Blatt {worksheet}";
 		fire(footer, "change");
 		menu.querySelector<HTMLInputElement>("[name=package-version][value=both]")!.click();
+		const language = document.getElementById("package-language") as HTMLSelectElement;
+		language.value = "en";
+		fire(language, "change");
+		menu.querySelector<HTMLInputElement>("[name=package-color][value=green]")!.click();
 
 		document.getElementById("package-print-now")!.click();
 
-		expect(actions.savePackage).toHaveBeenCalledWith("Fractions", { ...pack, footer: "Blatt {worksheet}" });
+		expect(actions.savePackage).toHaveBeenLastCalledWith("Fractions", { ...pack, footer: "Blatt {worksheet}", language: "en", color: "green" });
 		expect(actions.print).toHaveBeenCalledWith("Fractions", ["Fractions/test.md", "Fractions/adding.md", "Fractions/basics.md"], "both");
 		expect("popoverOpen" in menu.dataset).toBe(false);
 	});

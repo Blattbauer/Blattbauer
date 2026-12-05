@@ -1384,15 +1384,26 @@ async function printPackage(folder: string, files: string[], version: string) {
 	}
 	const pack = parsePackage(await queue(() => repository!.read(`${folder}/${packageFile}`)).catch(() => ""));
 	const worksheets = await Promise.all(files.map(async file => parseWorksheet(await repository!.read(file))));
+	const languages = new Set(worksheets.map(worksheet => worksheet.meta.language));
+	const coverLanguage = pack.language || (languages.size === 1 ? [...languages][0] : undefined);
 	const cover = document.createElement("section");
 	cover.className = "package-cover";
+	if (typeof coverLanguage === "string" && coverLanguage) {
+		cover.lang = coverLanguage;
+	}
+	const header = document.createElement("header");
+	header.className = "package-cover-header";
+	if (pack.color) {
+		header.dataset.color = pack.color;
+	}
 	const heading = document.createElement("h1");
 	heading.textContent = pack.title || folder.slice(folder.lastIndexOf("/") + 1);
+	header.append(heading);
 	const description = document.createElement("p");
 	description.className = "package-description";
 	description.textContent = pack.description;
 	const contentsHeading = document.createElement("h2");
-	contentsHeading.textContent = t("Contents");
+	contentsHeading.textContent = t("Contents", {}, sheetLanguage(coverLanguage));
 	const contents = document.createElement("ol");
 	contents.className = "package-contents";
 	contents.append(...worksheets.map((worksheet, index) => {
@@ -1400,7 +1411,7 @@ async function printPackage(folder: string, files: string[], version: string) {
 		item.textContent = String(worksheet.meta.title ?? fileName(files[index]));
 		return item;
 	}));
-	cover.append(heading, ...pack.description ? [description] : [], contentsHeading, contents);
+	cover.append(header, ...pack.description ? [description] : [], contentsHeading, contents);
 	const printed: NonNullable<typeof printingPackage> = { sheets: [], footers: [], editors: [] };
 	worksheets.forEach((worksheet, index) => {
 		for (const mode of version === "both" ? ["worksheet", "solution"] : [version]) {

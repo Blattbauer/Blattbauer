@@ -7,6 +7,10 @@ export const packageFile = "_package.md";
 export interface Package {
 	title: string;
 	description: string;
+	/** The language of the cover page, or empty for the language of the worksheets. */
+	language: string;
+	/** The header color of the cover page, or empty for none. */
+	color: string;
 	/** The footer of every worksheet in the printed package. */
 	footer: string;
 	/** The file names of the worksheets in the folder, in the order of the package. */
@@ -19,6 +23,8 @@ export function parsePackage(source: string): Package {
 	return {
 		title: typeof meta.title === "string" ? meta.title : "",
 		description: body.trim(),
+		language: typeof meta.language === "string" ? meta.language : "",
+		color: typeof meta.color === "string" ? meta.color : "",
 		footer: typeof meta.footer === "string" ? meta.footer : "",
 		order: Array.isArray(meta.order) ? meta.order.map(String) : [],
 	};
@@ -30,7 +36,7 @@ export function sheetFooter(text: string, number: number, count: number): string
 }
 
 export function serializePackage(pack: Package): string {
-	const meta = { ...pack.title ? { title: pack.title } : {}, ...pack.footer ? { footer: pack.footer } : {}, ...pack.order.length > 0 ? { order: pack.order } : {} };
+	const meta = { ...pack.title ? { title: pack.title } : {}, ...pack.language ? { language: pack.language } : {}, ...pack.color ? { color: pack.color } : {}, ...pack.footer ? { footer: pack.footer } : {}, ...pack.order.length > 0 ? { order: pack.order } : {} };
 	const frontMatter = Object.keys(meta).length > 0 ? `---\n${YAML.stringify(meta)}---\n` : "";
 	return pack.description.trim() ? `${frontMatter}${frontMatter ? "\n" : ""}${pack.description.trim()}\n` : frontMatter;
 }
