@@ -1058,6 +1058,32 @@ main {
 	display: none;
 }
 
+/* Above the library, which stays open after deleting from it. */
+.toast {
+	position: fixed;
+	bottom: 1.5rem;
+	left: 50%;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 0.5rem 0.5rem 1rem;
+	border-radius: 8px;
+	background: var(--ink);
+	color: white;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+	transform: translateX(-50%);
+}
+
+.toast[hidden] {
+	display: none;
+}
+
+.toast .link-button {
+	color: #9cc0ff;
+	font-weight: 600;
+}
+
 .library-sort {
 	display: flex;
 	align-items: center;

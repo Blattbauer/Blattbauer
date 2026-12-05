@@ -546,13 +546,14 @@ async function copyWorksheet(file: string) {
 	await commitAndSync();
 }
 
-/** Asks first, because Heftrand cannot bring a deleted worksheet back; only the history of the repository still has it. */
 async function deleteWorksheet(file: string) {
-	const { title } = entryOf(file, readMeta(await queue(() => repository!.read(file))));
-	if (!await confirmDialog(t("Delete {title}? Heftrand cannot restore it; only the history on GitHub keeps it.", { title }), t("Delete"))) {
+	const markdown = await queue(() => repository!.read(file));
+	const { title } = entryOf(file, readMeta(markdown));
+	if (!await confirmDialog(t("Delete {title}? You can undo this right afterwards.", { title }), t("Delete"))) {
 		return;
 	}
-	if (file === currentFile) {
+	const wasOpen = file === currentFile;
+	if (wasOpen) {
 		clearTimeout(saveTimer);
 		saveTimer = undefined;
 	} else if (saveTimer !== undefined || commitTimer !== undefined) {
@@ -560,6 +561,7 @@ async function deleteWorksheet(file: string) {
 	}
 	await queue(() => repository!.remove(file));
 	await queue(() => repository!.commit(`Delete ${file}`));
+	offerUndo({ file, markdown, wasOpen }, title);
 	if (file === currentFile) {
 		currentFile = undefined;
 		const [next] = await repository!.listWorksheets();
@@ -570,6 +572,49 @@ async function deleteWorksheet(file: string) {
 			await showFiles();
 			await showHistory();
 		}
+	} else {
+		await showFiles();
+	}
+	await commitAndSync();
+}
+
+interface Deleted {
+	file: string;
+	markdown: string;
+	wasOpen: boolean;
+}
+
+/** The worksheet deleted last, kept in memory while the toast offers to bring it back. */
+let deleted: Deleted | undefined;
+let undoTimer: number | undefined;
+const undoToast = element("undo-toast");
+
+function offerUndo(worksheet: Deleted, title: string) {
+	deleted = worksheet;
+	element("undo-text").textContent = t("{title} deleted", { title });
+	undoToast.hidden = false;
+	clearTimeout(undoTimer);
+	undoTimer = window.setTimeout(hideUndo, 10000);
+}
+
+function hideUndo() {
+	clearTimeout(undoTimer);
+	deleted = undefined;
+	undoToast.hidden = true;
+}
+
+/** Writes the deleted worksheet back to its path as a new version, so it returns with its content and its folder. */
+async function undoDelete() {
+	const worksheet = deleted;
+	hideUndo();
+	if (!worksheet || !repository) {
+		return;
+	}
+	const file = await unusedFileName(folderOf(worksheet.file), fileName(worksheet.file));
+	await queue(() => repository!.write(file, worksheet.markdown));
+	await queue(() => repository!.commit(`Restore ${file}`));
+	if (worksheet.wasOpen) {
+		await open(file);
 	} else {
 		await showFiles();
 	}
@@ -1093,7 +1138,7 @@ window.addEventListener("popstate", async () => {
 	}
 });
 element("sync").addEventListener("click", () => void commitAndSync());
-element("file-button").addEventListener("click", async () => {
+element("undo-button").addEventListener("click", () => void undoDelete());element("file-button").addEventListener("click", async () => {
 	if (isLibraryOpen()) {
 		hideLibrary();
 	} else {

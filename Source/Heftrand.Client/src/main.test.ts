@@ -315,9 +315,39 @@ describe("deleting", () => {
 	it("keeps the worksheet when the deletion is not confirmed", async () => {
 		const question = await remove("Levers", false);
 
-		expect(question).toBe("Delete Levers? Heftrand cannot restore it; only the history on GitHub keeps it.");
+		expect(question).toBe("Delete Levers? You can undo this right afterwards.");
 		expect(server.show(repository, "Physics/levers.md")).toBeDefined();
 		expect(titles()).toContain("Levers");
+	});
+
+	it("brings a deleted worksheet back to its folder with its content on Undo", async () => {
+		const content = server.show(repository, "Physics/levers.md");
+		await remove("Levers", true);
+		await until(() => server.show(repository, "Physics/levers.md") === undefined, "the deletion");
+
+		expect(element("undo-toast").hidden).toBe(false);
+		expect(element("undo-text").textContent).toBe("Levers deleted");
+
+		element("undo-button").click();
+		await until(() => server.show(repository, "Physics/levers.md") !== undefined, "the restored worksheet");
+
+		expect(server.show(repository, "Physics/levers.md")).toBe(content);
+		expect(element("undo-toast").hidden).toBe(true);
+		await until(() => titles().includes("Levers"), "the restored entry");
+		expect(element("file-name").textContent).toBe("Revised copy");
+	});
+
+	it("opens the deleted worksheet again on Undo when it was open", async () => {
+		await remove("Revised copy", true);
+		await until(() => server.show(repository, "Physics/revised-copy.md") === undefined, "the deletion");
+		await until(() => element("file-name").textContent !== "Revised copy", "opening another worksheet");
+
+		element("undo-button").click();
+		await until(() => element("file-name").textContent === "Revised copy", "the restored worksheet");
+		await until(() => server.show(repository, "Physics/revised-copy.md") !== undefined, "the restored file");
+
+		expect(location.pathname).toBe("/library/Physics/revised-copy");
+		await until(() => document.querySelectorAll("#history .history-count ins, #history .history-count del").length > 0, "the counted history");
 	});
 
 	it("deletes a worksheet after asking and keeps the library and the open worksheet", async () => {
