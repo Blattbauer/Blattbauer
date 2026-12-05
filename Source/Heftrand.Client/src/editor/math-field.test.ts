@@ -121,12 +121,12 @@ describe("formula popover with MathLive", () => {
 		expect(localStorage.getItem("heftrand.latexSourceOpen")).toBe("false");
 	});
 
-	it("offers a sum, a product and an integral key on the numbers keyboard", async () => {
+	it("offers a sum key with the product on shift on the numbers keyboard", async () => {
 		await open("x");
-		const [numbers] = window.mathVirtualKeyboard.layouts as [{ rows: { latex?: string }[][] }];
-		const keys = numbers.rows.flat().map(key => typeof key === "string" ? key : key.latex);
+		const [numbers] = window.mathVirtualKeyboard.layouts as [{ rows: ({ latex?: string; shift?: string } | string)[][] }];
+		const keys = numbers.rows.flat().filter(key => typeof key !== "string");
 
-		expect(keys).toEqual(expect.arrayContaining(["\\sum_{#?}^{#?}", "\\prod_{#?}^{#?}", "\\int_{#?}^{#?}"]));
+		expect(keys).toContainEqual(expect.objectContaining({ latex: "\\sum_{#?}^{#?}", shift: "\\prod_{#?}^{#?}" }));
 		press(popover().querySelector("math-field")!, "Escape");
 	});
 

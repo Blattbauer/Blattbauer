@@ -1,8 +1,8 @@
 import type { VirtualKeyboardLayout } from "mathlive";
 
 /**
- * MathLive's numbers keyboard with a sum and a product key where it has the integral and a "for all" key, as school
- * maths needs them; the integral takes the place of the imaginary unit, which moves among the variants of e.
+ * MathLive's numbers keyboard with a sum key, and the product on shift, in place of the backspace key, as school maths
+ * needs them more than a key that the physical keyboard and the field already offer.
  */
 export const numbersLayout: VirtualKeyboardLayout = {
 	label: "123",
@@ -18,23 +18,8 @@ export const numbersLayout: VirtualKeyboardLayout = {
 			"[9]",
 			"[/]",
 			"[separator-5]",
-			{ latex: "\\exponentialE", shift: "\\ln", variants: ["\\exp", "\\times 10^{#?}", "\\ln", "\\log_{10}", "\\log", "\\lg", "\\operatorname{lb}", "\\imaginaryI", "\\Re", "\\Im", "\\imaginaryJ", "\\Vert #0 \\Vert"] },
-			{
-				latex: "\\int_{#?}^{#?}",
-				class: "small hide-shift",
-				shift: "\\int",
-				variants: [
-					{ latex: "\\int^{\\infty}_{0}\\!#?\\,\\mathrm{d}x", class: "small" },
-					{ latex: "\\int", class: "small" },
-					{ latex: "\\iint", class: "small" },
-					{ latex: "\\iiint", class: "small" },
-					{ latex: "\\oint", class: "small" },
-					"\\mathrm{d}x",
-					{ latex: "\\dfrac{\\mathrm{d}}{\\mathrm{d} x}", class: "small" },
-					{ latex: "\\frac{\\partial}{\\partial x}", class: "small" },
-					"\\partial",
-				],
-			},
+			{ latex: "\\exponentialE", shift: "\\ln", variants: ["\\exp", "\\times 10^{#?}", "\\ln", "\\log_{10}", "\\log", "\\lg", "\\operatorname{lb}"] },
+			{ latex: "\\imaginaryI", variants: ["\\Re", "\\Im", "\\imaginaryJ", "\\Vert #0 \\Vert"] },
 			{
 				latex: "\\pi",
 				shift: "\\sin",
@@ -64,26 +49,34 @@ export const numbersLayout: VirtualKeyboardLayout = {
 			"[-]",
 			"[separator-5]",
 			{
-				latex: "\\sum_{#?}^{#?}",
+				latex: "\\int^{\\infty}_{0}\\!#?\\,\\mathrm{d}x",
 				class: "small hide-shift",
-				shift: "\\sum",
+				shift: "\\int",
+				variants: [
+					{ latex: "\\int_{#?}^{#?}", class: "small" },
+					{ latex: "\\int", class: "small" },
+					{ latex: "\\iint", class: "small" },
+					{ latex: "\\iiint", class: "small" },
+					{ latex: "\\oint", class: "small" },
+					"\\mathrm{d}x",
+					{ latex: "\\dfrac{\\mathrm{d}}{\\mathrm{d} x}", class: "small" },
+					{ latex: "\\frac{\\partial}{\\partial x}", class: "small" },
+					"\\partial",
+				],
+			},
+			{ class: "hide-shift", latex: "\\forall", shift: "\\exists" },
+			{
+				latex: "\\sum_{#?}^{#?}",
+				class: "small",
+				shift: "\\prod_{#?}^{#?}",
 				variants: [
 					{ latex: "\\sum_{i=1}^{n}", class: "small" },
 					"\\sum",
-				],
-			},
-			{
-				latex: "\\prod_{#?}^{#?}",
-				class: "small hide-shift",
-				shift: "\\prod",
-				variants: [
+					{ latex: "\\prod_{#?}^{#?}", class: "small" },
 					{ latex: "\\prod_{i=1}^{n}", class: "small" },
 					"\\prod",
-					"\\forall",
-					"\\exists",
 				],
 			},
-			{ label: "[backspace]", width: 1 },
 		],
 		[
 			{ label: "[shift]", width: 2 },
