@@ -1,4 +1,5 @@
 import { chooseFolder, folderOf } from "./details";
+import { footerField, packageBlocks } from "./footer-field";
 import { shortDate, t } from "./i18n";
 import { inPackageOrder, type Package } from "./package";
 
@@ -472,6 +473,7 @@ function unique(values: string[]): string[] {
 packageTitle.addEventListener("change", () => savePackage({ title: packageTitle.value.trim() }));
 packageDescription.addEventListener("change", () => savePackage({ description: packageDescription.value.trim() }));
 packageFooter.addEventListener("change", () => savePackage({ footer: packageFooter.value.trim() }));
+footerField(packageFooter, packageBlocks());
 packageLanguage.addEventListener("change", () => savePackage({ language: packageLanguage.value }));
 for (const radio of packageColors) {
 	radio.addEventListener("change", () => savePackage({ color: radio.value }));

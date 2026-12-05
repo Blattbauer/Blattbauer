@@ -1,3 +1,4 @@
+import { footerField, pageBlocks } from "./footer-field";
 import { t } from "./i18n";
 
 export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "language" | "color" | "footer";
@@ -268,6 +269,7 @@ for (const target of [form, document.getElementById("print-menu")!]) {
 }
 field<HTMLTextAreaElement>("description").addEventListener("input", () => changed("description"));
 field<HTMLInputElement>("footer").addEventListener("input", () => changed("footer"));
+footerField(field<HTMLInputElement>("footer"), pageBlocks());
 folderMenu.addEventListener("toggle", event => {
 	if ((event as ToggleEvent).newState === "open") {
 		folderSearch.value = "";

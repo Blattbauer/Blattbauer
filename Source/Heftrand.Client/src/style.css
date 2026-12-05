@@ -893,6 +893,83 @@ main {
 	pointer-events: none;
 }
 
+.footer-field {
+	min-height: 2.1rem;
+	padding: 0.35rem 0.6rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	color: var(--ink);
+	line-height: 1.6;
+	white-space: pre-wrap;
+	outline: none;
+}
+
+.footer-field:focus {
+	border-color: var(--accent);
+}
+
+.footer-field:empty::before {
+	content: attr(data-placeholder);
+	color: var(--muted);
+}
+
+.footer-block {
+	padding: 0.05rem 0.3rem;
+	border-radius: 4px;
+	background: #e8f0fd;
+	color: var(--accent);
+	font-size: 0.85em;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.footer-block:hover {
+	text-decoration: line-through;
+}
+
+.footer-blocks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+}
+
+.footer-blocks button {
+	padding: 0.1rem 0.55rem;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: white;
+	font-size: 0.8rem;
+	color: var(--ink);
+}
+
+.footer-blocks button:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+/* The bottom of a sheet, with the footer as the printout places it. */
+.footer-preview {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	height: 3.2rem;
+	margin-top: 0.2rem;
+	padding: 0 0.75rem 0.45rem;
+	border: 1px solid var(--line);
+	border-top: none;
+	border-radius: 0 0 4px 4px;
+	background: repeating-linear-gradient(white 0 0.55rem, #eef1f4 0.55rem 0.7rem) top / 100% 1.4rem no-repeat, white;
+	font: 9pt system-ui, sans-serif;
+	color: #555;
+}
+
+.footer-preview span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .details .tokens,
 .print-menu .tokens {
 	display: flex;
