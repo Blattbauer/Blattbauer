@@ -3527,6 +3527,31 @@ dialog {
 	gap: 0.5rem;
 }
 
+.ask-dialog {
+	width: min(24rem, 90vw);
+	padding: 1rem;
+}
+
+.ask-dialog::backdrop {
+	background: rgb(0 0 0 / 0.2);
+}
+
+.ask-dialog p,
+.ask-dialog label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	margin: 0 0 1rem;
+	line-height: 1.4;
+}
+
+.ask-dialog input {
+	font: inherit;
+	padding: 0.4rem 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+
 .math:hover,
 .gap:hover {
 	background: var(--hover);

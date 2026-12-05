@@ -13,6 +13,7 @@ import { editValue, editValueAndWidth } from "./editor/popover";
 import { enableSlashMenu } from "./editor/slash-menu";
 import { showTableTools } from "./editor/table";
 import { addressOf, fileInAddress } from "./address";
+import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { showFooter } from "./print";
@@ -351,7 +352,7 @@ async function showHistory() {
 		button.addEventListener("mouseleave", hidePreview);
 		button.addEventListener("blur", hidePreview);
 		button.addEventListener("click", async () => {
-			if (confirm(t("Restore the version from {date}? Your current version stays in the history.", { date: version.date.toLocaleString() }))) {
+			if (await confirmDialog(t("Restore the version from {date}? Your current version stays in the history.", { date: version.date.toLocaleString() }), t("Restore"))) {
 				load(await repository!.readVersion(version.oid, file));
 				await save();
 			}
@@ -509,7 +510,7 @@ async function newWorksheet(folder: string) {
 		openSettings(true);
 		return;
 	}
-	const name = prompt(folder ? t("Name of the new worksheet in {folder}", { folder }) : t("Name of the new worksheet"));
+	const name = await promptDialog(folder ? t("Name of the new worksheet in {folder}", { folder }) : t("Name of the new worksheet"), t("Create"));
 	const slug = slugify(name ?? "");
 	if (!name || !slug) {
 		return;
@@ -534,7 +535,7 @@ async function copyWorksheet(file: string) {
 	}
 	const original = parseWorksheet(await queue(() => repository!.read(file)));
 	const title = String(original.meta.title ?? fileName(file));
-	const name = prompt(t("Name of the copy"), t("{title} (copy)", { title }));
+	const name = await promptDialog(t("Name of the copy"), t("Copy"), t("{title} (copy)", { title }));
 	const slug = slugify(name ?? "");
 	if (!name || !slug) {
 		return;
@@ -548,7 +549,7 @@ async function copyWorksheet(file: string) {
 /** Asks first, because Heftrand cannot bring a deleted worksheet back; only the history of the repository still has it. */
 async function deleteWorksheet(file: string) {
 	const { title } = entryOf(file, readMeta(await queue(() => repository!.read(file))));
-	if (!confirm(t("Delete {title}? Heftrand cannot restore it; only the history on GitHub keeps it.", { title }))) {
+	if (!await confirmDialog(t("Delete {title}? Heftrand cannot restore it; only the history on GitHub keeps it.", { title }), t("Delete"))) {
 		return;
 	}
 	if (file === currentFile) {

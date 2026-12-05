@@ -8,8 +8,15 @@ export function loadPage() {
 	document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[\s\S]*?<\/script>/g, "");
 }
 
-/** Adds what jsdom lacks and the editor needs: popovers, whose content jsdom only lets take focus while shown, object URLs for images, and the layout of text ranges that ProseMirror measures to scroll, and scrolling the slash menu. */
+/** Adds what jsdom lacks and the editor needs: popovers, whose content jsdom only lets take focus while shown, modal dialogs, object URLs for images, and the layout of text ranges that ProseMirror measures to scroll, and scrolling the slash menu. */
 export function addMissingBrowserApis() {
+	HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+		this.open = true;
+	};
+	HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement, value?: string) {
+		this.open = false;
+		this.returnValue = value ?? "";
+	};
 	let objects = 0;
 	URL.createObjectURL ??= () => `blob:test/${++objects}`;
 	HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {

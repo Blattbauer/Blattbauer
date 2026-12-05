@@ -13,13 +13,6 @@ await server.start();
 jsdom.reconfigure({ url: `${server.origin}/` });
 loadPage();
 addMissingBrowserApis();
-HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-	this.open = true;
-};
-HTMLDialogElement.prototype.close = function (this: HTMLDialogElement, value?: string) {
-	this.open = false;
-	this.returnValue = value ?? "";
-};
 const repository = "worksheets";
 const url = server.createRepository(repository);
 localStorage.setItem("heftrand.settings", JSON.stringify({ url, token, name: "Teacher", email: "teacher@example.com" }));
@@ -80,6 +73,19 @@ function type(input: HTMLElement, text: string) {
 	}
 	input.value = text;
 	fire(input, "input");
+}
+
+/** Answers the dialog of the page with a name, true for its action or false for Cancel, and returns its question and the suggested name. */
+async function answer(reply: string | boolean): Promise<{ question: string; suggested?: string }> {
+	await until(() => document.querySelector("dialog.ask-dialog[open]") !== null, "the dialog");
+	const dialog = document.querySelector<HTMLDialogElement>("dialog.ask-dialog")!;
+	const input = dialog.querySelector("input");
+	const asked = { question: dialog.querySelector("p, label")!.firstChild!.textContent!, suggested: input?.value };
+	if (typeof reply === "string") {
+		type(input!, reply);
+	}
+	dialog.querySelector<HTMLButtonElement>(reply === false ? "button:not(.primary)" : "button.primary")!.click();
+	return asked;
 }
 
 beforeAll(async () => {
@@ -233,12 +239,8 @@ describe("library", () => {
 	it("creates a new worksheet in the folder selected in the library", async () => {
 		await openLibrary();
 		[...document.querySelectorAll<HTMLButtonElement>("#library-folders button")].find(button => button.firstChild?.textContent === "Physics")!.click();
-		let question: string | undefined;
-		window.prompt = message => {
-			question = message;
-			return "Levers";
-		};
 		element("library-new").click();
+		const { question } = await answer("Levers");
 		await until(() => server.show(repository, "Physics/levers.md") !== undefined, "the new worksheet");
 
 		expect(question).toBe("Name of the new worksheet in Physics");
@@ -252,16 +254,12 @@ describe("library", () => {
 });
 
 describe("copying", () => {
-	async function copy(title: string | undefined, name: string | null): Promise<string | undefined> {
+	async function copy(title: string | undefined, name: string | false): Promise<string | undefined> {
 		await openLibrary();
 		const entry = [...document.querySelectorAll("#library-list li")]
 			.find(item => title === undefined ? item.querySelector(".active") : item.querySelector("strong")?.textContent === title)!;
-		let suggested: string | undefined;
-		window.prompt = (_, value) => {
-			suggested = value;
-			return name;
-		};
 		entry.querySelector<HTMLButtonElement>(".entry-copy")!.click();
+		const { suggested } = await answer(name);
 		return await new Promise(resolve => setTimeout(() => resolve(suggested), 100));
 	}
 
@@ -297,7 +295,7 @@ describe("copying", () => {
 	it("copies nothing when the name is cancelled", async () => {
 		await openLibrary();
 		const before = document.querySelectorAll("#library-list .entry").length;
-		await copy("Levers", null);
+		await copy("Levers", false);
 		await openLibrary();
 
 		expect(document.querySelectorAll("#library-list .entry")).toHaveLength(before);
@@ -308,12 +306,8 @@ describe("deleting", () => {
 	async function remove(title: string, confirmed: boolean): Promise<string | undefined> {
 		await openLibrary();
 		const entry = [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")?.textContent === title)!;
-		let question: string | undefined;
-		window.confirm = message => {
-			question = message;
-			return confirmed;
-		};
 		entry.querySelector<HTMLButtonElement>(".entry-delete")!.click();
+		const { question } = await answer(confirmed);
 		return await new Promise(resolve => setTimeout(() => resolve(question), 100));
 	}
 	const titles = () => [...document.querySelectorAll("#library-list strong")].map(title => title.textContent);
@@ -885,10 +879,8 @@ describe("blocks menu", () => {
 		await until(() => versions().length > withImage, "the version without the image");
 		expect(server.show("other", src.slice(1))).toBeUndefined();
 
-		const confirm = window.confirm;
-		window.confirm = () => true;
 		versions()[1].click();
-		window.confirm = confirm;
+		await answer(true);
 		await until(() => editor.getJSON().content!.some(block => block.type === "image"), "the restored image");
 		await saveAndSync();
 
@@ -1403,8 +1395,8 @@ describe("header and footer", () => {
 
 	it("starts a new worksheet with the header color used last", async () => {
 		await openLibrary();
-		window.prompt = () => "Number line";
 		element("library-new").click();
+		await answer("Number line");
 		await until(() => server.show("other", "number-line.md") !== undefined, "the new worksheet");
 
 		expect(server.show("other", "number-line.md")).toBe("---\ntitle: Number line\ncolor: blue\n---\n\n\n");
