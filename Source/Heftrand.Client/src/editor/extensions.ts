@@ -9,7 +9,7 @@ import katex from "katex";
 import { renderSVG } from "uqr";
 import { boxBlocks, columnWidths, defaultPassMark, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
-import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
+import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { imageUrl, pickImageFor } from "./images";
 import { Figure } from "./figure-view";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
@@ -60,18 +60,21 @@ export const Task = Node.create({
 			const header = document.createElement("div");
 			header.className = "task-header";
 			header.contentEditable = "false";
+			const caption = document.createElement("span");
+			caption.className = "task-points-caption";
+			caption.textContent = t("Points");
 			const score = document.createElement("span");
 			score.className = "task-score";
 			const points = document.createElement("input");
 			points.type = "number";
 			points.min = "0";
 			points.className = "task-points";
-			points.title = t("Points");
+			points.title = t("Points for this task");
 			points.addEventListener("change", () => setAttrs(editor, getPos, { points: Math.max(0, Number(points.value) || 0) }));
 			const label = document.createElement("input");
 			label.className = "task-points-label";
-			label.title = t("Text after the points");
-			label.placeholder = "P";
+			label.title = t("Text printed after the points, for example P or Pts.");
+			label.placeholder = t("Pts.");
 			label.addEventListener("change", () => {
 				const text = label.value.trim();
 				rememberPointsLabel(text);
@@ -79,10 +82,21 @@ export const Task = Node.create({
 			});
 			const printed = document.createElement("span");
 			printed.className = "task-points-print";
-			header.append(score, " / ", points, label, printed);
+			header.append(caption, score, " / ", points, label, printed);
+			const add = document.createElement("button");
+			add.type = "button";
+			add.className = "task-points-add";
+			add.contentEditable = "false";
+			add.textContent = t("Points");
+			add.title = t("Give this task points");
+			add.addEventListener("click", () => {
+				setAttrs(editor, getPos, { points: 1, label: lastPointsLabel() });
+				points.focus();
+				points.select();
+			});
 			const contentDOM = document.createElement("div");
 			contentDOM.className = "task-body";
-			dom.append(header, contentDOM);
+			dom.append(add, header, contentDOM);
 			const render = (current: PmNode) => {
 				points.value = String(current.attrs.points);
 				label.value = current.attrs.label;
@@ -102,8 +116,8 @@ export const Task = Node.create({
 				dom,
 				contentDOM,
 				update: updated => updated.type === node.type && (render(updated), true),
-				stopEvent: event => header.contains(event.target as HTMLElement),
-				ignoreMutation: mutation => header.contains(mutation.target),
+				stopEvent: event => header.contains(event.target as HTMLElement) || add.contains(event.target as HTMLElement),
+				ignoreMutation: mutation => header.contains(mutation.target) || add.contains(mutation.target),
 			};
 		};
 	},
@@ -838,6 +852,19 @@ export function scoreValues(doc: PmNode): Map<number, { total: number; pass: num
 		return true;
 	});
 	return values;
+}
+
+/** The points of all tasks on the sheet, counted like the total of a point summary. */
+export function totalPoints(doc: PmNode): number {
+	let total = 0;
+	doc.descendants(node => {
+		if (node.type.name === "task") {
+			total += Number(node.attrs.points) || 0;
+			return false;
+		}
+		return true;
+	});
+	return total;
 }
 
 /** A summary of the points under the tasks before it, with texts the teacher writes and places to fill in. */

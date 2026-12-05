@@ -1013,6 +1013,22 @@ describe("blocks menu", () => {
 		expect(element("block-points").hidden).toBe(true);
 	});
 
+	it("shows the total points of all tasks in the sheet header and hides it while no task has points", () => {
+		const total = element("points-total");
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Do it." }] }] }]);
+		expect(total.hidden).toBe(true);
+
+		editor.commands.setContent([
+			{ type: "task", attrs: { points: 1 }, content: [{ type: "paragraph", content: [{ type: "text", text: "First." }] }] },
+			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Second." }] }] },
+		]);
+		expect(total.hidden).toBe(false);
+		expect(total.textContent).toBe("Total: 1 point");
+
+		editor.view.dom.querySelectorAll<HTMLButtonElement>(".task-points-add")[1].click();
+		expect(total.textContent).toBe("Total: 2 points");
+	});
+
 	it("restarts the numbering at a task from the block tools", () => {
 		editor.commands.setContent("<p>Before.</p>");
 		editor.commands.setTextSelection(2);

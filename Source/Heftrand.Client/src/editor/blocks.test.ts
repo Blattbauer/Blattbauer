@@ -177,7 +177,30 @@ describe("block tools", () => {
 		expect(header.querySelector(".task-score")).not.toBeNull();
 		expect(header.querySelector<HTMLInputElement>(".task-points")!.value).toBe("4");
 		expect(header.querySelector<HTMLInputElement>(".task-points-label")!.value).toBe("Punkte");
-		expect(header.textContent).toBe(" / 4 Punkte");
+		expect(header.textContent).toBe("Points / 4 Punkte");
+	});
+
+	it("names the points on screen instead of leaving a bare P to explain them", () => {
+		load(":::task{points=4 label=P}\nDo it.\n:::\n");
+		const header = editor.view.dom.querySelector(".task-header")!;
+
+		expect(header.querySelector(".task-points-caption")!.textContent).toBe("Points");
+		expect(header.querySelector<HTMLInputElement>(".task-points")!.title).toBe("Points for this task");
+		expect(header.querySelector<HTMLInputElement>(".task-points-label")!.placeholder).toBe("Pts.");
+		expect(header.querySelector(".task-points-print")!.textContent).toBe("4 P");
+	});
+
+	it("turns the points of a task without points on from the hint where they appear and focuses them", () => {
+		localStorage.clear();
+		editor = new Editor({ element: document.body.appendChild(document.createElement("div")), extensions, content: parseWorksheet(":::task\nDo it.\n:::\n").content });
+		const add = editor.view.dom.querySelector<HTMLButtonElement>(".task-points-add")!;
+		expect(add.textContent).toBe("Points");
+
+		add.click();
+
+		expect(markdown()).toBe(":::task{points=1 label=P}\nDo it.\n:::\n");
+		expect(document.activeElement).toBe(editor.view.dom.querySelector(".task-points"));
+		editor.view.dom.parentElement!.remove();
 	});
 
 	it("prints the points and their text as text, without the width of the fields", () => {

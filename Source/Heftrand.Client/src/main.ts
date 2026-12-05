@@ -4,7 +4,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type ResolvedPos, Slice } from "@tiptap/pm/model";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { dropPoint } from "@tiptap/pm/transform";
-import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
+import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions, totalPoints } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
@@ -849,6 +849,15 @@ for (const button of alignButtons) {
 }
 editor.on("transaction", showTextStyle);
 showTextStyle();
+
+const pointsTotal = element("points-total");
+function showPointsTotal() {
+	const count = totalPoints(editor.state.doc);
+	pointsTotal.hidden = count === 0;
+	pointsTotal.textContent = count === 1 ? t("Total: 1 point") : t("Total: {count} points", { count });
+}
+editor.on("update", showPointsTotal);
+showPointsTotal();
 
 let selected: Block | undefined;
 const styleMenu = element("style-menu");

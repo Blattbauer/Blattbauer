@@ -1530,6 +1530,16 @@ button.primary:hover {
 	color: var(--muted);
 }
 
+.points-total {
+	margin: 0.25rem 0 0;
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+
+.sheet-header[data-color] .points-total {
+	color: rgb(255 255 255 / 0.85);
+}
+
 .sheet-header[data-color] {
 	padding: 0.6rem 1rem;
 	border-bottom: none;
@@ -1614,6 +1624,34 @@ button.primary:hover {
 
 .task[data-points="0"] > .task-header {
 	display: none;
+}
+
+.task-points-add {
+	display: none;
+	float: right;
+	margin-left: 1rem;
+	padding: 0 0.4rem;
+	border: 1px dashed var(--line);
+	border-radius: 4px;
+	background: none;
+	font: inherit;
+	font-size: 0.85rem;
+	color: var(--muted);
+	opacity: 0.6;
+	cursor: pointer;
+}
+
+.task-points-add:hover,
+.task-points-add:focus-visible {
+	opacity: 1;
+}
+
+.task[data-points="0"] > .task-points-add {
+	display: inline-block;
+}
+
+.task-points-caption {
+	margin-right: 0.35rem;
 }
 
 .task-points {
@@ -3670,7 +3708,10 @@ dialog {
 	}
 
 	.task-points,
-	.task-points-label {
+	.task-points-label,
+	.task-points-caption,
+	.task[data-points] > .task-points-add,
+	.points-total {
 		display: none;
 	}
 
