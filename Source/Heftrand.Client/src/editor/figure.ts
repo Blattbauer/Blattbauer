@@ -2,6 +2,7 @@ import katex from "katex";
 import { language, t } from "../i18n";
 import { chartMarks, chartTypes, readEntry, type Chart, type ChartType, type Entry, type Mark } from "./chart";
 import { parseFormula } from "./formula";
+import { katexOptions } from "./math-field";
 
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
@@ -572,7 +573,7 @@ const htmlScale = 100;
 
 /** Text with formulas between `$` signs as HTML, as in the answers of gaps. */
 function withFormulas(text: string) {
-	return text.split(/\$([^$]+)\$/).map((part, index) => index % 2 ? katex.renderToString(part, { throwOnError: false }) : escape(part)).join("");
+	return text.split(/\$([^$]+)\$/).map((part, index) => index % 2 ? katex.renderToString(part, katexOptions) : escape(part)).join("");
 }
 
 /** A label with gaps, formulas and answer lines as HTML in the classes of the sheet, so they show and print as there. */
@@ -584,7 +585,7 @@ function richHtml(content: string) {
 		html += escape(content.slice(last, match.index));
 		html += answer !== undefined
 			? `<span class="gap" style="--gap-length: ${Math.max(3, visibleLength(answer) + 1)}">${withFormulas(answer)}</span>`
-			: formula !== undefined ? katex.renderToString(formula, { throwOnError: false }) : `<span class="answer-line"></span>`;
+			: formula !== undefined ? katex.renderToString(formula, katexOptions) : `<span class="answer-line"></span>`;
 		last = match.index + whole.length;
 	}
 	return html + escape(content.slice(last));

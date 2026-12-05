@@ -6,6 +6,18 @@ import type { RichField } from "./popover";
 let loading: Promise<RichField> | undefined;
 const latexSourceOpenKey = "heftrand.latexSourceOpen";
 
+/** Teaches KaTeX the commands MathLive writes for the upright constants, which it does not know. */
+export const katexOptions = {
+	throwOnError: false,
+	macros: {
+		"\\exponentialE": "\\mathrm{e}",
+		"\\imaginaryI": "\\mathrm{i}",
+		"\\imaginaryJ": "\\mathrm{j}",
+		"\\differentialD": "\\mathrm{d}",
+		"\\capitalDifferentialD": "\\mathrm{D}",
+	},
+};
+
 /**
  * Loads MathLive when the first formula is edited, as it is large, or returns null where it cannot measure the fonts
  * to lay out formulas, like in jsdom. A failed load, for example offline before it was cached, is tried again next time.

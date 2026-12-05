@@ -146,6 +146,13 @@ describe("editor schema", () => {
 		expect([plain.textContent, plain.dataset.width]).toEqual(["x", undefined]);
 	});
 
+	it("shows the constants the visual formula editor writes, like i and e, instead of an error", () => {
+		const source = "Euler: $\\imaginaryI\\exponentialE\\pi$\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect(editor!.view.dom.querySelector(".katex-html")?.textContent).toBe("ieπ");
+	});
+
 	it("sets and removes the width of an answer line in its popover", async () => {
 		load(":::timeline\n- **1914** :line[]\n:::\n");
 		const line = editor!.view.dom.querySelector<HTMLElement>(".answer-line")!;

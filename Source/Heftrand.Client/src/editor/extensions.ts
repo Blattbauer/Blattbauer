@@ -15,7 +15,7 @@ import { renderArithmetic } from "./arithmetic";
 import { imageUrl, pickImageFor } from "./images";
 import { Exercises } from "./exercises";
 import { Figure } from "./figure-view";
-import { visualFormula } from "./math-field";
+import { katexOptions, visualFormula } from "./math-field";
 import { Maths } from "./maths";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
 import { StampCard } from "./stamp-card";
@@ -1725,7 +1725,7 @@ function atomView(className: string, attribute: string, render: (element: HTMLEl
 }
 
 export function renderLatex(element: HTMLElement, latex: string) {
-	katex.render(latex, element, { throwOnError: false });
+	katex.render(latex, element, katexOptions);
 }
 
 export const formulaOptions = {
