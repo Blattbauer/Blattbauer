@@ -712,6 +712,37 @@ Watch the video first.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes grading scales with their own thresholds and the usual ones, also in columns", () => {
+		const source = "::grades{scale=austria}\n\n::grades{scale=germany thresholds=90,80,65,50,25}\n\n:::columns\n::grades{scale=germany}\n\nNext to it.\n:::\n";
+		const [austria, germany, columns] = parseWorksheet(source).content.content!;
+
+		expect(austria).toEqual({ type: "gradingScale", attrs: { scale: "austria", thresholds: null } });
+		expect(germany.attrs).toEqual({ scale: "germany", thresholds: [90, 80, 65, 50, 25] });
+		expect(columns.content![0].type).toBe("gradingScale");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it.each([
+		["no scale", "::grades\n"],
+		["an unknown scale", "::grades{scale=france}\n"],
+		["too few thresholds", "::grades{scale=austria thresholds=88,75,63}\n"],
+		["thresholds that rise", "::grades{scale=austria thresholds=88,75,80,50}\n"],
+		["a threshold over 100%", "::grades{scale=austria thresholds=120,75,63,50}\n"],
+		["thresholds with a percent sign", "::grades{scale=austria thresholds=88%,75%,63%,50%}\n"],
+		["other attributes", "::grades{scale=austria size=small}\n"],
+		["a label", "::grades[Grades]{scale=austria}\n"],
+	])("keeps a grading scale with %s as it is", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("keeps a grading scale inside a task as it is", () => {
+		const source = ":::task\n::grades{scale=austria}\n:::\n";
+
+		expect(parseWorksheet(source).content.content![0].content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes the default number of rows of lines without any", () => {
 		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
 	});

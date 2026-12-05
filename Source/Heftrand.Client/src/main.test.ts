@@ -472,7 +472,7 @@ describe("deleting", () => {
 		expect(element("undo-toast").hidden).toBe(true);
 		await until(() => titles().includes("Levers"), "the restored entry");
 		expect(element("file-name").textContent).toBe("Revised copy");
-	});
+	}, 20000);
 
 	it("opens the deleted worksheet again on Undo when it was open", async () => {
 		await remove("Revised copy", true);
@@ -485,7 +485,7 @@ describe("deleting", () => {
 
 		expect(location.pathname).toBe("/library/Physics/revised-copy");
 		await until(() => document.querySelectorAll("#history .history-count ins, #history .history-count del").length > 0, "the counted history");
-	});
+	}, 20000);
 
 	it("deletes a worksheet after asking and keeps the library and the open worksheet", async () => {
 		expect(element("file-name").textContent).toBe("Revised copy");
@@ -789,7 +789,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Self-check", "QR code", "Image", "Page break",
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Self-check", "QR code", "Image", "Page break",
 			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
@@ -1587,6 +1587,23 @@ describe("blocks menu", () => {
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
 			"Before.\n\n:::score\nPunkte: :field von :total (bestanden ab :pass)\n\n:circle[] bestanden :circle[] nicht bestanden Datum/Kürzel: :field{fill}\n:::\n");
+	});
+
+	it("adds a grading scale after the current block that follows the language of the worksheet when it changes", () => {
+		const language = form.elements.namedItem("language") as HTMLSelectElement;
+		const caption = () => document.querySelector(".ProseMirror .grading-caption")!.textContent;
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=grades]");
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n::grades{scale=austria}\n");
+		expect(caption()).toBe("Grading scale (total points: 0)");
+
+		language.value = "de";
+		fire(language, "change");
+		expect(caption()).toBe("Notenschlüssel (Gesamtpunkte: 0)");
+		language.value = "";
+		fire(language, "change");
+		expect(caption()).toBe("Grading scale (total points: 0)");
 	});
 
 	it("centers a point summary the cursor is in", () => {

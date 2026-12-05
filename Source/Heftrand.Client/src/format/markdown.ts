@@ -215,6 +215,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (node.name === "pagebreak" && context === "top" && !Object.keys(node.attributes ?? {}).length && !node.children?.length) {
 				return { type: "pageBreak" };
 			}
+			const { scale, thresholds, ...otherGrades } = node.attributes ?? {};
+			const steps = thresholds?.split(",").map(Number);
+			if (node.name === "grades" && !inTask && isGradingScale(scale) && Object.keys(otherGrades).length === 0 && !node.children?.length
+				&& (thresholds == null || (/^\d+(,\d+)*$/.test(thresholds) && isGradeThresholds(steps!, scale)))) {
+				return { type: "gradingScale", attrs: { scale, thresholds: steps ?? null } };
+			}
 			break;
 		}
 		case "table":
@@ -352,6 +358,19 @@ export const qrSizes = ["small", "medium", "large"] as const;
 
 /** Where the caption goes; below is the default. */
 export const qrPlacements = ["below", "right"] as const;
+
+/** The usual shares of the total points in percent that each grade but the last needs, from the best grade down. */
+export const gradeThresholds = { austria: [88, 75, 63, 50], germany: [92, 81, 67, 50, 30] } as const;
+
+export type GradingScale = keyof typeof gradeThresholds;
+
+const isGradingScale = (value: unknown): value is GradingScale => Object.keys(gradeThresholds).includes(String(value));
+
+/** Whole percents that fall from grade to grade, so the grades stay in order. */
+export function isGradeThresholds(thresholds: number[], scale: GradingScale): boolean {
+	return thresholds.length === gradeThresholds[scale].length
+		&& thresholds.every((value, index) => Number.isInteger(value) && value > 0 && value <= 100 && (index === 0 || value < thresholds[index - 1]));
+}
 
 /** Line breaks become `&#10;`, because a directive and its attributes stay on one line. */
 const qrAttribute = (value: unknown) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/\r?\n/g, "&#10;");
@@ -680,6 +699,8 @@ function serializeBlock(node: JSONContent, marker: string): string {
 				: (node.attrs?.extras ?? []).map(escapeAnswer);
 			return container("selfcheck", [word ? "mode=word" : "", `seed=${node.attrs?.seed ?? 1}`], items.map(item => `- ${escapeLineStart(item)}`).join("\n"));
 		}
+		case "gradingScale":
+			return `::grades{scale=${node.attrs?.scale}${node.attrs?.thresholds ? ` thresholds=${node.attrs.thresholds.join(",")}` : ""}}`;
 		case "table": {
 			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;

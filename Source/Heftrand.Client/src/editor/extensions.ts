@@ -7,8 +7,8 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, hintModes, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
-import { t } from "../i18n";
+import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
+import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
 import { imageUrl, pickImageFor } from "./images";
@@ -1316,6 +1316,129 @@ export const ScoreElement = Node.create({
 	},
 });
 
+const gradeNames: Record<GradingScale, string[]> = {
+	austria: ["1 Very good", "2 Good", "3 Satisfactory", "4 Sufficient", "5 Insufficient"],
+	germany: ["1", "2", "3", "4", "5", "6"],
+};
+
+/**
+ * The lowest and highest points of each grade, from the best grade down. Points are whole and rounded up, like the points to pass
+ * of a point summary, so no grade asks for less than its share, but never for more than the total, and a scale whose lowest passing grade starts at the pass mark agrees with the summary.
+ */
+export function gradeRanges(total: number, thresholds: readonly number[]): [number, number][] {
+	const lowest = [...thresholds.map(percent => Math.min(total, Math.ceil(total * percent / 100))), 0];
+	return lowest.map((low, index) => [low, index === 0 ? total : lowest[index - 1] - 1]);
+}
+
+const formatPoints = (value: number, to: Language) => to === "de" ? String(value).replace(".", ",") : String(value);
+
+/** A table of the points each grade needs out of all points on the sheet, with a field to write the grade in. */
+export const GradingScaleNode = Node.create({
+	name: "gradingScale",
+	group: "block",
+	atom: true,
+	addAttributes() {
+		return { scale: { default: "austria" }, thresholds: { default: null } };
+	},
+	parseHTML() {
+		return [{
+			tag: "div.grading-scale",
+			getAttrs: element => ({ scale: element.dataset.scale ?? "austria", thresholds: element.dataset.thresholds?.split(",").map(Number) ?? null }),
+		}];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "grading-scale", "data-scale": node.attrs.scale, ...node.attrs.thresholds ? { "data-thresholds": node.attrs.thresholds.join(",") } : {} }];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor, decorations }) => {
+			const dom = document.createElement("div");
+			dom.className = "grading-scale";
+			const caption = dom.appendChild(document.createElement("div"));
+			caption.className = "grading-caption";
+			const table = dom.appendChild(document.createElement("table"));
+			const result = dom.appendChild(document.createElement("div"));
+			result.className = "grading-result";
+			const resultLabel = result.appendChild(document.createElement("span"));
+			result.appendChild(document.createElement("span")).className = "grading-field";
+			const tools = dom.appendChild(document.createElement("div"));
+			tools.className = "grading-tools";
+			const scaleButtons = (Object.keys(gradeThresholds) as GradingScale[]).map(scale => {
+				const button = tools.appendChild(document.createElement("button"));
+				button.type = "button";
+				button.dataset.scale = scale;
+				button.textContent = t({ austria: "Austria", germany: "Germany" }[scale]);
+				button.addEventListener("mousedown", event => event.preventDefault());
+				button.addEventListener("click", () => setAttrs(editor, getPos, { scale, thresholds: null }));
+				return button;
+			});
+			const render = (current: PmNode, shown: readonly Decoration[]) => {
+				node = current;
+				const spec = shown.find(decoration => decoration.spec.gradingTotal !== undefined)?.spec;
+				const total: number = spec?.gradingTotal ?? 0;
+				const to: Language = spec?.gradingLanguage ?? language;
+				const scale = current.attrs.scale as GradingScale;
+				const thresholds: readonly number[] = current.attrs.thresholds ?? gradeThresholds[scale];
+				caption.textContent = t("Grading scale (total points: {total})", { total: formatPoints(total, to) }, to);
+				resultLabel.textContent = t("Grade:", {}, to);
+				table.replaceChildren(...gradeRanges(total, thresholds).map(([low, high], index) => {
+					const row = document.createElement("tr");
+					row.appendChild(document.createElement("th")).textContent = t(gradeNames[scale][index], {}, to);
+					row.appendChild(document.createElement("td")).textContent = low > high ? "–" : low === high ? formatPoints(low, to) : `${formatPoints(low, to)}–${formatPoints(high, to)}`;
+					const percent = row.appendChild(document.createElement("td"));
+					percent.className = "grading-percent";
+					if (index < thresholds.length) {
+						const input = percent.appendChild(document.createElement("input"));
+						input.type = "number";
+						input.min = "1";
+						input.max = "100";
+						input.value = String(thresholds[index]);
+						input.title = t("Percent of the total points that this grade needs");
+						input.addEventListener("change", () => {
+							const changed = thresholds.map((value, at) => at === index ? Number(input.value) : value);
+							if (isGradeThresholds(changed, scale)) {
+								setAttrs(editor, getPos, { thresholds: changed.join(",") === gradeThresholds[scale].join(",") ? null : changed });
+							} else {
+								input.value = String(thresholds[index]);
+							}
+						});
+						percent.append("%");
+					}
+					return row;
+				}));
+				for (const button of scaleButtons) {
+					button.setAttribute("aria-pressed", String(button.dataset.scale === scale));
+				}
+			};
+			render(node, decorations);
+			return {
+				dom,
+				update: (updated, current) => updated.type === node.type && (render(updated, current), true),
+				stopEvent: event => event.target instanceof HTMLInputElement || tools.contains(event.target as globalThis.Node),
+				ignoreMutation: () => true,
+			};
+		};
+	},
+	addProseMirrorPlugins() {
+		const editor = this.editor;
+		return [new Plugin({
+			props: {
+				/** The total and the language of the sheet live outside the block, so they reach its view as a decoration that changes with them. */
+				decorations(state) {
+					const spec = { gradingTotal: totalPoints(state.doc), gradingLanguage: sheetLanguage(editor.view.dom.closest("[lang]")?.getAttribute("lang")) };
+					const decorations: Decoration[] = [];
+					state.doc.descendants((node, position) => {
+						if (node.type.name === "gradingScale") {
+							decorations.push(Decoration.node(position, position + node.nodeSize, {}, spec));
+						}
+						return node.type.name !== "task";
+					});
+					return DecorationSet.create(state.doc, decorations);
+				},
+			},
+		})];
+	},
+});
+
 /** Entries with a date or time on the left, joined by a colored line with a circle for each entry. */
 export const Timeline = Node.create({
 	name: "timeline",
@@ -2013,6 +2136,7 @@ export const extensions = [
 	Score,
 	ScoreLine,
 	ScoreElement,
+	GradingScaleNode,
 	Timeline,
 	TimelineEntry,
 	TimelineTime,

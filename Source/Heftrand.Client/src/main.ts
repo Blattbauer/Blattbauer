@@ -885,6 +885,7 @@ const commands: Record<string, () => void> = {
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
 	score: () => insertAfterCurrentBlock(blockTemplates.score),
 	selfCheck: () => insertAfterCurrentBlock(blockTemplates.selfCheck),
+	grades: () => insertAfterCurrentBlock({ type: "gradingScale" }),
 	qr: async () => {
 		const url = await editValue(editor, caret(editor.state.selection.from), { ...qrOptions, value: "" });
 		if (url) {
@@ -1445,6 +1446,10 @@ onDetailChange(key => {
 			localStorage.setItem(headerColorKey, String(meta.color ?? ""));
 		}
 		showPrintDetails();
+		if (key === "language") {
+			// The grading scale reads the sheet language from the page, so it needs a new state to show it.
+			editor.view.dispatch(editor.state.tr);
+		}
 		changed();
 	}
 });

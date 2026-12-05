@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
 import { addMissingBrowserApis } from "../test/page";
-import { extensions, shuffled } from "./extensions";
+import { extensions, gradeRanges, shuffled } from "./extensions";
 import { setImageSource } from "./images";
 
 addMissingBrowserApis();
@@ -656,6 +656,80 @@ describe("point summary", () => {
 		small.click();
 		expect(markdown()).toBe(":::score{align=right}\n:total\n:::\n");
 		expect(score.dataset.size).toBeUndefined();
+	});
+});
+
+describe("grading scale", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const scale = () => editor!.view.dom.querySelector<HTMLElement>(".grading-scale")!;
+	const rows = () => [...scale().querySelectorAll("tr")].map(row => `${row.cells[0].textContent} ${row.cells[1].textContent}`);
+
+	it.each([
+		["the usual Austrian thresholds", 24, [88, 75, 63, 50], [[22, 24], [18, 21], [16, 17], [12, 15], [0, 11]]],
+		["the usual German thresholds", 50, [92, 81, 67, 50, 30], [[46, 50], [41, 45], [34, 40], [25, 33], [15, 24], [0, 14]]],
+		["a share that is exactly a whole point", 100, [88, 75, 63, 50], [[88, 100], [75, 87], [63, 74], [50, 62], [0, 49]]],
+		["grades that share their lowest point", 2, [88, 75, 63, 50], [[2, 2], [2, 1], [2, 1], [1, 1], [0, 0]]],
+	])("rounds the lowest points of each grade up to whole points for %s", (_, total, thresholds, ranges) => {
+		expect(gradeRanges(total, thresholds)).toEqual(ranges);
+	});
+
+	it("starts the lowest passing grade at the pass mark of the point summary", () => {
+		load(":::task{points=23}\nOne\n:::\n\n:::score\n:pass\n:::\n\n::grades{scale=austria}\n");
+
+		expect(editor!.view.dom.querySelector<HTMLElement>(".score-line [data-kind=pass]")!.dataset.value).toBe("12");
+		expect(rows()[3]).toBe("4 Sufficient 12–14");
+	});
+
+	it("shows the point ranges of all tasks on the sheet and updates them when the points change", () => {
+		load("::grades{scale=austria}\n\n:::task{points=20}\nOne\n:::\n\n:::task{points=4}\nTwo\n:::\n");
+		expect(scale().querySelector(".grading-caption")!.textContent).toBe("Grading scale (total points: 24)");
+		expect(rows()).toEqual(["1 Very good 22–24", "2 Good 18–21", "3 Satisfactory 16–17", "4 Sufficient 12–15", "5 Insufficient 0–11"]);
+		expect(scale().querySelector(".grading-result")!.textContent).toBe("Grade:");
+
+		editor!.commands.command(({ tr }) => {
+			tr.setNodeMarkup(1, undefined, { ...tr.doc.nodeAt(1)!.attrs, points: 0 });
+			return true;
+		});
+		expect(rows()).toEqual(["1 Very good 4", "2 Good 3", "3 Satisfactory –", "4 Sufficient 2", "5 Insufficient 0–1"]);
+	});
+
+	it("changes a threshold and the preset with its tools and keeps thresholds that leave the grades out of order out", () => {
+		load(":::task{points=50}\nOne\n:::\n\n::grades{scale=austria}\n");
+		const threshold = (index: number) => scale().querySelectorAll<HTMLInputElement>(".grading-percent input")[index];
+		const preset = (value: string) => scale().querySelector<HTMLButtonElement>(`.grading-tools [data-scale=${value}]`)!;
+		expect(scale().querySelectorAll(".grading-percent input")).toHaveLength(4);
+		expect(preset("austria").getAttribute("aria-pressed")).toBe("true");
+
+		threshold(0).value = "90";
+		threshold(0).dispatchEvent(new Event("change"));
+		expect(markdown()).toBe(":::task{points=50}\nOne\n:::\n\n::grades{scale=austria thresholds=90,75,63,50}\n");
+		expect(rows()[0]).toBe("1 Very good 45–50");
+
+		threshold(1).value = "95";
+		threshold(1).dispatchEvent(new Event("change"));
+		expect(threshold(1).value).toBe("75");
+		threshold(0).value = "88";
+		threshold(0).dispatchEvent(new Event("change"));
+		expect(markdown()).toBe(":::task{points=50}\nOne\n:::\n\n::grades{scale=austria}\n");
+
+		preset("germany").click();
+		expect(markdown()).toBe(":::task{points=50}\nOne\n:::\n\n::grades{scale=germany}\n");
+		expect(rows()).toEqual(["1 46–50", "2 41–45", "3 34–40", "4 25–33", "5 15–24", "6 0–14"]);
+		expect(preset("germany").getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("prints its texts and half points in the language of the sheet, also after it changes", () => {
+		const sheet = document.createElement("article");
+		sheet.lang = "de";
+		const element = sheet.appendChild(document.createElement("div"));
+		editor = new Editor({ element, extensions, content: parseWorksheet(":::task{points=3.5}\nOne\n:::\n\n::grades{scale=austria}\n").content });
+		expect(scale().querySelector(".grading-caption")!.textContent).toBe("Notenschlüssel (Gesamtpunkte: 3,5)");
+		expect(rows()[0]).toBe("1 Sehr gut 3,5");
+		expect(scale().querySelector(".grading-result")!.textContent).toBe("Note:");
+
+		sheet.lang = "en";
+		editor.view.dispatch(editor.state.tr);
+		expect(scale().querySelector(".grading-caption")!.textContent).toBe("Grading scale (total points: 3.5)");
 	});
 });
 
