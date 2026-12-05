@@ -280,7 +280,7 @@ describe("figures", () => {
 		expect(place(svg, "figure-label", "a").y).toBeLessThan(place(svg, "figure-point", "A").y);
 	});
 
-	it("draws gaps, formulas and answer lines in labels as on the sheet, larger and scaled down so thin lines stay", () => {
+	it("draws gaps, formulas and lines in labels as on the sheet, larger and scaled down so thin lines stay", () => {
 		const figure = parseFigure("numberline x=0..1 xunit=10\nxtick 0.5 \"$\\frac{1}{2}$\"\nxtick 1 \"[[1]]\"\nA = (0.3, 0) value=\":line[]\"\ntext (0.8, 1) \"x = [[$\\sqrt{2}$]] & <b>\"");
 		const svg = renderFigure(figure);
 		const rich = (line: string) => new RegExp(`<g transform="translate\\(([\\d.-]+) ([\\d.-]+)\\) scale\\(0.01\\)" class="([^"]+)"${line}><foreignObject x="([\\d.-]+)" y="([\\d.-]+)" width="([\\d.]+)" height="([\\d.]+)"><div class="figure-rich"><span>([\\s\\S]*?)</span></div></foreignObject></g>`).exec(svg);
@@ -293,7 +293,7 @@ describe("figures", () => {
 		expect(Number(half[7])).toBeGreaterThan(30);
 		expect(Number(half[4])).toBe(-Number(half[6]) / 2);
 		expect(rich(' data-line="2"')![8]).toBe('<span class="gap" style="--gap-length: 3">1</span>');
-		expect(svg).toContain('<div class="figure-rich"><span><span class="answer-line"></span></span></div>');
+		expect(svg).toContain('<div class="figure-rich"><span><span class="gap blank"></span></span></div>');
 		const text = rich(' data-line="4"')![8];
 		expect(text).toMatch(/^x = <span class="gap" style="--gap-length: 3"><span class="katex">[\s\S]*<\/span><\/span> &amp; &lt;b>$/);
 		expect(texts(svg, "figure-point")).toEqual(["A"]);

@@ -129,12 +129,12 @@ describe("editor schema", () => {
 			.toEqual(["mm 6", "space 4"]);
 	});
 
-	it("keeps answer lines unchanged and shows them in text, subtasks and table cells", () => {
+	it("keeps gaps without an answer unchanged and shows them as lines in text, subtasks and table cells", () => {
 		const source = "Name: :line[]\n\n:::task\n1. Because :line[]\n:::\n\n| Word | Meaning |\n| --- | --- |\n| Hund | :line[] |\n";
 
 		expect(throughEditor(source)).toBe(source);
-		expect([...editor!.view.dom.querySelectorAll(".answer-line")].map(line => line.parentElement!.tagName)).toEqual(["P", "P", "P"]);
-		expect(editor!.view.dom.querySelector(".subtask .answer-line")).not.toBeNull();
+		expect([...editor!.view.dom.querySelectorAll(".gap.blank")].map(line => line.parentElement!.tagName)).toEqual(["P", "P", "P"]);
+		expect(editor!.view.dom.querySelector(".subtask .gap.blank")).not.toBeNull();
 	});
 
 	it("keeps the width and formulas of gaps unchanged and shows the formulas with KaTeX", () => {
@@ -154,25 +154,26 @@ describe("editor schema", () => {
 		expect(editor!.view.dom.querySelector(".katex-html")?.textContent).toBe("ieπ");
 	});
 
-	it("sets and removes the width of an answer line in its popover", async () => {
+	it("sets the width of a gap without an answer and gives it an answer in its popover", async () => {
 		load(":::timeline\n- **1914** :line[]\n:::\n");
-		const line = editor!.view.dom.querySelector<HTMLElement>(".answer-line")!;
+		const line = editor!.view.dom.querySelector<HTMLElement>(".gap.blank")!;
 		const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
-		const edit = async (width: string) => {
+		const edit = async (answer: string, width: string) => {
 			line.click();
-			const input = [...document.querySelectorAll(".value-popover")].at(-1)!.querySelector("input")!;
-			input.value = width;
-			input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+			const [input, cm] = [...document.querySelectorAll(".value-popover")].at(-1)!.querySelectorAll("input");
+			input.value = answer;
+			cm.value = width;
+			cm.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
 			await new Promise(resolve => setTimeout(resolve));
 		};
 
-		await edit("4,3");
+		await edit("", "4.3");
 		expect(markdown()).toBe(":::timeline\n- **1914** :line[]{width=4.5}\n:::\n");
-		expect([line.dataset.width, line.style.width]).toEqual(["4.5", "4.5cm"]);
+		expect([line.dataset.width, line.classList.contains("blank")]).toEqual(["4.5", true]);
 
-		await edit("");
-		expect(markdown()).toBe(":::timeline\n- **1914** :line[]\n:::\n");
-		expect(line.dataset.width).toBeUndefined();
+		await edit("War", "");
+		expect(markdown()).toBe(":::timeline\n- **1914** [[War]]\n:::\n");
+		expect([line.dataset.width, line.classList.contains("blank")]).toEqual([undefined, false]);
 	});
 
 	it("changes the answer and the width of a gap in its popover", async () => {

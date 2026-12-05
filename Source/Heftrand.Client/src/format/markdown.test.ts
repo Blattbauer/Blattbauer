@@ -496,32 +496,32 @@ Watch the video first.
 		expect(task.content?.[1]).toEqual({ type: "lines", attrs: { kind: "space", rows: 4 } });
 	});
 
-	it("reads and writes answer lines in text, subtasks and table cells", () => {
+	it("reads and writes gaps without an answer as lines in text, subtasks and table cells", () => {
 		const source = "Name: :line[] Class: :line[]\n\n:::task\nWhy?\n\n1. Because :line[]\n:::\n\n| Word | Meaning |\n| --- | --- |\n| Hund | :line[] |\n";
 
 		expect(roundTrip(source)).toBe(source);
 		expect(parseWorksheet(source).content.content![0].content).toEqual([
-			{ type: "text", text: "Name: " }, { type: "answerLine" }, { type: "text", text: " Class: " }, { type: "answerLine" },
+			{ type: "text", text: "Name: " }, { type: "gap", attrs: { answer: "" } }, { type: "text", text: " Class: " }, { type: "gap", attrs: { answer: "" } },
 		]);
 	});
 
-	it.each(["Kept as text: :line and a:line.\n", "Escaped: :line\\[\\].\n"])("keeps %j without an answer line", source => {
-		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("answerLine");
+	it.each(["Kept as text: :line and a:line.\n", "Escaped: :line\\[\\].\n"])("keeps %j without a gap", source => {
+		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("gap");
 		expect(roundTrip(source)).toBe(source);
 	});
 
-	it("reads and writes the width of an answer line in cm, also in a timeline", () => {
+	it("reads and writes the width of a gap without an answer in cm, also in a timeline", () => {
 		const source = "Name: :line[]{width=4} Class: **:line[]{width=2.5}**\n\n:::timeline\n- **1914** :line[]{width=6}\n:::\n";
 
 		expect(roundTrip(source)).toBe(source);
-		expect(parseWorksheet(source).content.content![0].content!.filter(node => node.type === "answerLine")).toEqual([
-			{ type: "answerLine", attrs: { width: 4 } },
-			{ type: "answerLine", attrs: { width: 2.5 }, marks: [{ type: "bold" }] },
+		expect(parseWorksheet(source).content.content![0].content!.filter(node => node.type === "gap")).toEqual([
+			{ type: "gap", attrs: { answer: "", width: 4 } },
+			{ type: "gap", attrs: { answer: "", width: 2.5 }, marks: [{ type: "bold" }] },
 		]);
 	});
 
-	it.each([":line[]{width=0}", ":line[]{width=19}", ":line[]{width=2.3}", ":line[]{size=2}"])("keeps %j as text without an answer line", source => {
-		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("answerLine");
+	it.each([":line[]{width=0}", ":line[]{width=19}", ":line[]{width=2.3}", ":line[]{size=2}"])("keeps %j as text without a gap", source => {
+		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("gap");
 		expect(roundTrip(source + "\n")).toBe(source + "\n");
 	});
 

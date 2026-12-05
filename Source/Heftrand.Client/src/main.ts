@@ -1039,11 +1039,10 @@ const commands: Record<string, () => void> = {
 	gap: async () => {
 		const { from, to } = editor.state.selection;
 		const gap = from === to ? await editValueAndWidth(editor, caret(from), { ...gapOptions, value: "", width: null }) : { value: editor.state.doc.textBetween(from, to), width: null };
-		if (gap?.value) {
+		if (gap) {
 			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer: gap.value, width: gap.width } }).run();
 		}
 	},
-	answerLine: () => editor.chain().focus().insertContent({ type: "answerLine" }).run(),
 	link: async () => {
 		if (editor.isActive("link")) {
 			editor.chain().focus().extendMarkRange("link").unsetLink().run();
@@ -1077,7 +1076,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command
 	}
 }
 /** Disabled where the schema does not allow the inline content, for example when a whole block is selected. */
-const insertButtons = ["link", "math", "gap", "circle", "answerLine"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
+const insertButtons = ["link", "math", "gap", "circle"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
 enableTextTools(editor, element("text-tools"));
 
 const palette = document.querySelector<HTMLElement>(".palette")!;

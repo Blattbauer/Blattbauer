@@ -599,7 +599,7 @@ function richHtml(content: string) {
 		html += escape(content.slice(last, match.index));
 		html += answer !== undefined
 			? `<span class="gap" style="--gap-length: ${Math.max(3, visibleLength(answer) + 1)}">${withFormulas(answer)}</span>`
-			: formula !== undefined ? katex.renderToString(formula, katexOptions) : `<span class="answer-line"></span>`;
+			: formula !== undefined ? katex.renderToString(formula, katexOptions) : `<span class="gap blank"></span>`;
 		last = match.index + whole.length;
 	}
 	return html + escape(content.slice(last));

@@ -747,26 +747,30 @@ describe("text format", () => {
 		expect(document.querySelector(".ProseMirror .gap .katex")).not.toBeNull();
 	});
 
-	it("adds an answer line where the cursor is, also in a table cell", () => {
+	it("adds a gap without an answer as a line where the cursor is, also in a table cell", async () => {
+		const addBlankGap = async (count: number) => {
+			click("[data-command=gap]");
+			press([...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-2)!, "Enter");
+			await until(() => document.querySelectorAll(".ProseMirror .gap.blank").length === count, "the gap");
+		};
 		editor.commands.setContent({ type: "paragraph", content: [{ type: "text", text: "Name: " }] });
 		editor.commands.setTextSelection(7);
-		click("[data-command=answerLine]");
+		await addBlankGap(1);
 		click("[data-command=table]");
-		click("[data-command=answerLine]");
+		await addBlankGap(2);
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
 			"Name: :line[]\n\n| :line[] |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
-		expect(document.querySelectorAll(".ProseMirror .answer-line")).toHaveLength(2);
 	});
 
 	it("disables inserting into the text while a whole block is selected", () => {
-		const insertButtons = ["link", "math", "gap", "circle", "answerLine"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
+		const insertButtons = ["link", "math", "gap", "circle"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
 		editor.commands.setContent("<p>Name:</p>");
 		editor.commands.setNodeSelection(0);
 
-		expect(insertButtons.map(button => button.disabled)).toEqual([true, true, true, true, true]);
+		expect(insertButtons.map(button => button.disabled)).toEqual([true, true, true, true]);
 		editor.commands.setTextSelection(3);
-		expect(insertButtons.map(button => button.disabled)).toEqual([false, false, false, false, false]);
+		expect(insertButtons.map(button => button.disabled)).toEqual([false, false, false, false]);
 	});
 
 	it("shows the text tools at a text selection and hides them when it collapses, a block is selected or the editor loses the focus", () => {
@@ -820,7 +824,7 @@ describe("side panel", () => {
 
 	it("groups the blocks with their number and opens and closes a group, remembering it", () => {
 		const toggle = group("grading").querySelector<HTMLButtonElement>(".group-toggle")!;
-		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["5", "9", "4", "2", "9"]);
+		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["4", "9", "4", "2", "9"]);
 
 		toggle.click();
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -841,7 +845,7 @@ describe("side panel", () => {
 		press(search, "Escape");
 		expect(search.value).toBe("");
 		expect(shown()).not.toContain("Point summary");
-		expect(shown()).toHaveLength(27);
+		expect(shown()).toHaveLength(26);
 		group("grading").querySelector<HTMLButtonElement>(".group-toggle")!.click();
 	});
 
@@ -987,7 +991,7 @@ describe("blocks menu", () => {
 			"Figure", "Written calculation", "Primary maths", "Exercise set",
 			"Point summary", "Grading scale",
 			"Heading", "Info text", "Bullet list", "Timeline", "Sticky note", "Table", "Image", "QR code", "Page break",
-			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
+			"Link", "Formula", "Gap", "Answer circle"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowUp");

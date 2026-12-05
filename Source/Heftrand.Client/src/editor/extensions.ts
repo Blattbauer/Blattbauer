@@ -8,7 +8,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
 import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
@@ -1795,7 +1795,8 @@ export function renderAnswer(element: HTMLElement, answer: string) {
 
 export const gapOptions = {
 	label: t("Answer for the gap"),
-	hint: t("Students see a blank line. The answer appears on the solution sheet. Formulas go between $ signs."),
+	hint: t("Students see a blank line. The answer appears on the solution sheet. Formulas go between $ signs. Without an answer and width, the line reaches to the end of the line."),
+	optional: true,
 	preview: renderAnswer,
 };
 
@@ -1847,6 +1848,7 @@ export const Gap = Node.create({
 			const show = (current: PmNode) => {
 				const { answer, width } = current.attrs;
 				renderAnswer(dom, answer);
+				dom.classList.toggle("blank", !answer);
 				dom.style.setProperty("--gap-length", String(Math.max(6, answer.length + 2)));
 				if (width) {
 					dom.dataset.width = String(width);
@@ -1861,71 +1863,6 @@ export const Gap = Node.create({
 				const edited = await editValueAndWidth(editor, dom.getBoundingClientRect(), { ...gapOptions, value: node.attrs.answer, width: node.attrs.width });
 				if (edited) {
 					setAttrs(editor, getPos, { answer: edited.value, width: edited.width });
-				}
-			});
-			return {
-				dom,
-				update: updated => {
-					if (updated.type !== node.type) {
-						return false;
-					}
-					node = updated;
-					show(updated);
-					return true;
-				},
-			};
-		};
-	},
-});
-
-/** A line to write on from where it stands to the end of the text line, so a label and its answer share a line, also in a table cell. */
-export const AnswerLine = Node.create({
-	name: "answerLine",
-	group: "inline",
-	inline: true,
-	atom: true,
-	addAttributes() {
-		return {
-			/** A width in cm for a line that should not reach the end of the text line, such as in a timeline. */
-			width: {
-				default: null,
-				parseHTML: element => Number(element.dataset.width) || null,
-				renderHTML: attributes => attributes.width ? { "data-width": attributes.width, style: `width: ${attributes.width}cm` } : {},
-			},
-		};
-	},
-	parseHTML() {
-		return [{ tag: "span.answer-line" }];
-	},
-	renderHTML({ HTMLAttributes }) {
-		return ["span", mergeAttributes(HTMLAttributes, { class: "answer-line" })];
-	},
-	addNodeView() {
-		return ({ node, getPos, editor }) => {
-			const dom = document.createElement("span");
-			dom.className = "answer-line";
-			const show = (current: PmNode) => {
-				const { width } = current.attrs;
-				if (width) {
-					dom.dataset.width = String(width);
-					dom.style.width = `${width}cm`;
-				} else {
-					delete dom.dataset.width;
-					dom.style.width = "";
-				}
-			};
-			show(node);
-			dom.addEventListener("click", async () => {
-				const value = await editValue(editor, dom.getBoundingClientRect(), {
-					label: t("Width in cm"),
-					value: node.attrs.width ? String(node.attrs.width) : "",
-					placeholder: t("To the end of the line"),
-					hint: t("Leave empty for a line to the end of the line."),
-					optional: true,
-				});
-				if (value !== null) {
-					const cm = Number(value.replace(",", "."));
-					setAttrs(editor, getPos, { width: cm > 0 ? Math.min(maxGapWidth, Math.max(minGapWidth, Math.round(cm * 2) / 2)) : null });
 				}
 			});
 			return {
@@ -2321,7 +2258,6 @@ export const extensions = [
 	TimelineText,
 	MathInline,
 	Gap,
-	AnswerLine,
 	Raw,
 	RawInline,
 	LineEdges,
