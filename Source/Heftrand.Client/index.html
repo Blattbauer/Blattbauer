@@ -82,6 +82,8 @@
 		<symbol id="i-column-width" viewBox="0 0 24 24"><path d="M5 5v14M19 5v14M8 12h8M10 9.5L7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/></symbol>
 		<symbol id="i-row-add" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1"/><path d="M12 14v6M9 17h6"/></symbol>
 		<symbol id="i-column-add" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="16" rx="1"/><path d="M14 12h6M17 9v6"/></symbol>
+		<symbol id="i-row-add-above" viewBox="0 0 24 24"><rect x="4" y="13" width="16" height="7" rx="1"/><path d="M12 4v6M9 7h6"/></symbol>
+		<symbol id="i-column-add-left" viewBox="0 0 24 24"><rect x="13" y="4" width="7" height="16" rx="1"/><path d="M4 12h6M7 9v6"/></symbol>
 		<symbol id="i-row-delete" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1"/><path d="M9 17h6"/></symbol>
 		<symbol id="i-column-delete" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="16" rx="1"/><path d="M14 12h6"/></symbol>
 		<symbol id="i-beside" viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1"/></symbol>
@@ -304,20 +306,34 @@
 					<button id="block-delete" class="icon-button" title="Delete"><svg class="icon"><use href="#i-trash"/></svg></button>
 				</div>
 				<div id="table-tools" class="block-tools" hidden>
-					<button class="icon-button" data-table="toggleHeaderRow" title="Highlight the first row" aria-pressed="true"><svg class="icon"><use href="#i-table-header"/></svg></button>
-					<button class="icon-button" data-table="toggleStripes" title="Shade every other row" aria-pressed="false"><svg class="icon"><use href="#i-table-stripes"/></svg></button>
-					<button class="icon-button" data-table="toggleBorderless" title="Hide the cell borders" aria-pressed="false"><svg class="icon"><use href="#i-table-borderless"/></svg></button>
-					<button class="icon-button" data-table="toggleVerticalCenter" title="Center the cells vertically" aria-pressed="false"><svg class="icon"><use href="#i-table-middle"/></svg></button>
-					<button class="icon-button" data-table-align="left" title="Align column left" aria-pressed="true"><svg class="icon"><use href="#i-align-left"/></svg></button>
-					<button class="icon-button" data-table-align="center" title="Center column" aria-pressed="false"><svg class="icon"><use href="#i-align-center"/></svg></button>
-					<button class="icon-button" data-table-align="right" title="Align column right" aria-pressed="false"><svg class="icon"><use href="#i-align-right"/></svg></button>
-					<button class="icon-button" data-table="equalColumnWidths" title="Equal column widths"><svg class="icon"><use href="#i-columns-equal"/></svg></button>
-					<button class="icon-button" data-table-width title="Set column width"><svg class="icon"><use href="#i-column-width"/></svg></button>
-					<button class="icon-button" data-table="addRowAfter" title="Add row below"><svg class="icon"><use href="#i-row-add"/></svg></button>
-					<button class="icon-button" data-table="addColumnAfter" title="Add column to the right"><svg class="icon"><use href="#i-column-add"/></svg></button>
-					<button class="icon-button" data-table="deleteRow" title="Delete row"><svg class="icon"><use href="#i-row-delete"/></svg></button>
-					<button class="icon-button" data-table="deleteColumn" title="Delete column"><svg class="icon"><use href="#i-column-delete"/></svg></button>
+					<button class="icon-button" popovertarget="table-rows-menu"><svg class="icon"><use href="#i-row-add"/></svg>Rows<svg class="icon small"><use href="#i-chevron"/></svg></button>
+					<button class="icon-button" popovertarget="table-columns-menu"><svg class="icon"><use href="#i-column-add"/></svg>Columns<svg class="icon small"><use href="#i-chevron"/></svg></button>
+					<button class="icon-button" popovertarget="table-menu"><svg class="icon"><use href="#i-table"/></svg>Table<svg class="icon small"><use href="#i-chevron"/></svg></button>
 				</div>
+				<div id="table-rows-menu" class="menu table-menu" popover>
+					<button data-table="addRowBefore"><svg class="icon"><use href="#i-row-add-above"/></svg>Add row above</button>
+					<button data-table="addRowAfter"><svg class="icon"><use href="#i-row-add"/></svg>Add row below</button>
+					<button data-table="deleteRow"><svg class="icon"><use href="#i-row-delete"/></svg>Delete row</button>
+					<button data-table="toggleHeaderRow" aria-pressed="true"><svg class="icon"><use href="#i-table-header"/></svg>Highlight the first row</button>
+					<button data-table="toggleStripes" aria-pressed="false"><svg class="icon"><use href="#i-table-stripes"/></svg>Shade every other row</button>
+				</div>
+				<div id="table-columns-menu" class="menu table-menu" popover>
+					<button data-table="addColumnBefore"><svg class="icon"><use href="#i-column-add-left"/></svg>Add column to the left</button>
+					<button data-table="addColumnAfter"><svg class="icon"><use href="#i-column-add"/></svg>Add column to the right</button>
+					<button data-table="deleteColumn"><svg class="icon"><use href="#i-column-delete"/></svg>Delete column</button>
+					<button data-table-align="left" aria-pressed="true"><svg class="icon"><use href="#i-align-left"/></svg>Align column left</button>
+					<button data-table-align="center" aria-pressed="false"><svg class="icon"><use href="#i-align-center"/></svg>Center column</button>
+					<button data-table-align="right" aria-pressed="false"><svg class="icon"><use href="#i-align-right"/></svg>Align column right</button>
+					<button data-table="equalColumnWidths"><svg class="icon"><use href="#i-columns-equal"/></svg>Equal column widths</button>
+					<button data-table-width><svg class="icon"><use href="#i-column-width"/></svg>Set column width</button>
+				</div>
+				<div id="table-menu" class="menu table-menu" popover>
+					<button data-table="toggleBorderless" aria-pressed="false"><svg class="icon"><use href="#i-table-borderless"/></svg>Hide the cell borders</button>
+					<button data-table="toggleVerticalCenter" aria-pressed="false"><svg class="icon"><use href="#i-table-middle"/></svg>Center the cells vertically</button>
+					<button data-table="deleteTable"><svg class="icon"><use href="#i-trash"/></svg>Delete table</button>
+				</div>
+				<button id="table-add-row" class="table-add" title="Add row at the end" hidden><svg class="icon small"><use href="#i-plus"/></svg></button>
+				<button id="table-add-column" class="table-add" title="Add column at the end" hidden><svg class="icon small"><use href="#i-plus"/></svg></button>
 			</article>
 		</main>
 		<aside id="details-panel" class="details">

@@ -966,7 +966,7 @@ for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
 /** ProseMirror cancels Escape, so the browser does not close the menus that leave the focus in the editor. */
 editor.view.dom.addEventListener("keydown", event => {
 	if (event.key === "Escape") {
-		for (const menu of ["style-menu", "size-menu", "color-menu"]) {
+		for (const menu of ["style-menu", "size-menu", "color-menu", "table-rows-menu", "table-columns-menu", "table-menu"]) {
 			element(menu).hidePopover();
 		}
 	}

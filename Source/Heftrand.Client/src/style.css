@@ -221,11 +221,13 @@ button:hover {
 	outline-offset: 2px;
 }
 
-.more-menu {
+.more-menu,
+.table-menu {
 	width: 15rem;
 }
 
-.more-menu button {
+.more-menu button,
+.table-menu button {
 	width: 100%;
 	border-color: transparent;
 }
@@ -705,7 +707,8 @@ body[data-opening] :is(.sheet, .file-title) {
 }
 
 .palette button[aria-pressed="true"],
-.format-menu button[aria-pressed="true"] {
+.format-menu button[aria-pressed="true"],
+.table-menu button[aria-pressed="true"] {
 	background: #dfe5ec;
 	color: var(--ink);
 }
@@ -2402,9 +2405,17 @@ body.dragging {
 	user-select: none;
 }
 
+.table-add {
+	position: absolute;
+	padding: 0.15rem;
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
 .block-handle[hidden],
 .block-tools[hidden],
-.block-tools button[hidden] {
+.block-tools button[hidden],
+.table-add[hidden] {
 	display: none;
 }
 
@@ -3685,6 +3696,7 @@ dialog {
 	.details,
 	.block-handle,
 	.block-tools,
+	.table-add,
 	.lines-tools,
 	.column-handles,
 	.image-tools,
