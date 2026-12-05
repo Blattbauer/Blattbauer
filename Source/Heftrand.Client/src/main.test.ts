@@ -1231,9 +1231,24 @@ describe("header and footer", () => {
 		expect(header.dataset).toMatchObject({ title: "Fractions", subtitle: "Mathematics · Grade 6" });
 	});
 
+	it("opens the print settings from the print button and prints from them", () => {
+		const menu = element("print-menu");
+		const print = vi.spyOn(window, "print").mockImplementation(() => {});
+		expect(element("print").getAttribute("popovertarget")).toBe("print-menu");
+		expect(menu.querySelector("[name=language]")).toBe(form.elements.namedItem("language"));
+		expect(element("details-panel").querySelector("[name=footer], [name=color]")).toBeNull();
+		menu.showPopover();
+
+		element("print-now").click();
+
+		expect(print).toHaveBeenCalledOnce();
+		expect("popoverOpen" in menu.dataset).toBe(false);
+		print.mockRestore();
+	});
+
 	it("writes the subheadline, the header color and the footer into the front matter and shows them", async () => {
 		type(element("subtitle"), "Mathematik · Zahlen · M 7");
-		form.querySelector<HTMLInputElement>("input[name=color][value=blue]")!.click();
+		document.querySelector<HTMLInputElement>("input[name=color][value=blue]")!.click();
 		type(form.elements.namedItem("footer") as HTMLInputElement, "Seite {page} / {pages}");
 		await until(() => status() === "Saved in this browser", "the save");
 		await saveAndSync();
@@ -1258,7 +1273,7 @@ describe("header and footer", () => {
 	});
 
 	it("removes the color of the header", () => {
-		form.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
+		document.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
 
 		expect(header.dataset.color).toBeUndefined();
 		expect(document.querySelector<HTMLElement>(".sheet")!.dataset.headerColor).toBeUndefined();

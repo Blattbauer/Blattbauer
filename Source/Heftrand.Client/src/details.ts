@@ -60,7 +60,6 @@ export function showDetails(meta: Record<string, unknown>, folder: string) {
 function showSummaries() {
 	const checked = (name: string) => form.querySelector<HTMLInputElement>(`input[name=${name}]:checked`);
 	const difficulty = checked("difficulty");
-	const color = checked("color");
 	const summaries: Record<string, (string | false | undefined)[]> = {
 		filing: [field<HTMLInputElement>("folder").value],
 		classification: [
@@ -70,7 +69,6 @@ function showSummaries() {
 			...topics,
 		],
 		library: [field<HTMLTextAreaElement>("description").value],
-		print: [language.value && language.selectedOptions[0].text, color?.value && color.parentElement!.title, field<HTMLInputElement>("footer").value],
 	};
 	for (const section of form.querySelectorAll<HTMLDetailsElement>("details[data-section]")) {
 		section.querySelector(".summary")!.textContent = summaries[section.dataset.section!].map(part => part && part.trim()).filter(Boolean).join(" · ");
@@ -228,12 +226,15 @@ topicInput.addEventListener("keydown", event => {
 	}
 });
 topicInput.addEventListener("change", addTopic);
-form.addEventListener("change", event => {
-	const name = (event.target as HTMLInputElement).name;
-	if (name === "folder" || name === "grade" || name === "difficulty" || name === "language" || name === "color") {
-		changed(name);
-	}
-});
+/** The print settings belong to the form but sit in the print menu, so their changes do not bubble through it. */
+for (const target of [form, document.getElementById("print-menu")!]) {
+	target.addEventListener("change", event => {
+		const name = (event.target as HTMLInputElement).name;
+		if (name === "folder" || name === "grade" || name === "difficulty" || name === "language" || name === "color") {
+			changed(name);
+		}
+	});
+}
 field<HTMLTextAreaElement>("description").addEventListener("input", () => changed("description"));
 field<HTMLInputElement>("footer").addEventListener("input", () => changed("footer"));
 folderMenu.addEventListener("toggle", event => {

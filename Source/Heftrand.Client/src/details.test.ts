@@ -129,7 +129,7 @@ describe("print details", () => {
 
 	it("writes a chosen header color and a typed footer and removes them when cleared", () => {
 		const meta: Record<string, unknown> = {};
-		form.querySelector<HTMLInputElement>("input[name=color][value=green]")!.click();
+		document.querySelector<HTMLInputElement>("input[name=color][value=green]")!.click();
 		field<HTMLInputElement>("footer").value = " {page} / {pages} ";
 		fire(field("footer"), "input");
 		details.applyDetail(meta, "color");
@@ -138,7 +138,7 @@ describe("print details", () => {
 		expect(changes).toEqual(["color", "footer"]);
 		expect(meta).toEqual({ color: "green", footer: "{page} / {pages}" });
 
-		form.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
+		document.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
 		field<HTMLInputElement>("footer").value = "";
 		details.applyDetail(meta, "color");
 		details.applyDetail(meta, "footer");

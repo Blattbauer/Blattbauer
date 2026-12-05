@@ -109,7 +109,7 @@
 		</button>
 		<span class="divider"></span>
 		<label class="switch" title="Show the solution"><input id="solution-switch" type="checkbox" role="switch"><span class="track"></span><span class="switch-label"><span>Solution</span><span aria-hidden="true">Solution</span></span></label>
-		<button id="print" class="icon-button wide-only" title="Print or save as PDF"><svg class="icon"><use href="#i-print"/></svg></button>
+		<button id="print" class="icon-button wide-only" popovertarget="print-menu" title="Print or save as PDF"><svg class="icon"><use href="#i-print"/></svg></button>
 		<button id="more-button" class="icon-button more-button" popovertarget="more-menu" title="More"><svg class="icon"><use href="#i-more"/></svg></button>
 		<button id="details-button" class="icon-button" aria-pressed="true" title="Folder, grade, difficulty, topics and description"><svg class="icon"><use href="#i-panel"/></svg></button>
 	</header>
@@ -118,6 +118,32 @@
 		<button class="narrowest-only" data-command="redo"><svg class="icon"><use href="#i-redo"/></svg>Redo<kbd>Ctrl+Y</kbd></button>
 		<button data-click="print"><svg class="icon"><use href="#i-print"/></svg>Print or save as PDF</button>
 		<button data-click="open-settings"><svg class="icon"><use href="#i-settings"/></svg>About Heftrand and settings</button>
+	</div>
+	<div id="print-menu" class="menu print-menu" popover>
+		<div class="field">
+			<span class="field-label"><label for="language">Language</label><button type="button" class="info-button" popovertarget="language-info" aria-label="More about the language"><svg class="icon small"><use href="#i-info"/></svg></button></span>
+			<select id="language" name="language" form="details">
+				<option value="">Not set</option>
+				<option value="de" lang="de">Deutsch</option>
+				<option value="en" lang="en">English</option>
+			</select>
+		</div>
+		<p id="language-info" class="menu info" popover>Printed words are hyphenated by the rules of this language. New point summaries start with texts in this language, or in the language of Heftrand when it is not set.</p>
+		<fieldset>
+			<legend>Header color</legend>
+			<span class="segmented header-colors">
+				<label title="No color"><input type="radio" name="color" value="" form="details" checked>None</label>
+				<label title="Blue"><input type="radio" name="color" value="blue" form="details"><span class="swatch" data-color="blue"></span></label>
+				<label title="Green"><input type="radio" name="color" value="green" form="details"><span class="swatch" data-color="green"></span></label>
+				<label title="Red"><input type="radio" name="color" value="red" form="details"><span class="swatch" data-color="red"></span></label>
+				<label title="Orange"><input type="radio" name="color" value="orange" form="details"><span class="swatch" data-color="orange"></span></label>
+				<label title="Purple"><input type="radio" name="color" value="purple" form="details"><span class="swatch" data-color="purple"></span></label>
+				<label title="Gray"><input type="radio" name="color" value="gray" form="details"><span class="swatch" data-color="gray"></span></label>
+			</span>
+		</fieldset>
+		<label>Footer<input name="footer" placeholder="Page {page} of {pages}" form="details"></label>
+		<p class="hint tokens"><span><code>{page}</code> page number</span><span><code>{pages}</code> number of pages</span><span><code>{date}</code> date of printing</span></p>
+		<button id="print-now" class="primary"><svg class="icon"><use href="#i-print"/></svg>Print or save as PDF</button>
 	</div>
 	<section id="library" class="library" hidden>
 		<header class="library-header">
@@ -335,32 +361,6 @@
 				<details data-section="library" open>
 					<summary><svg class="icon small"><use href="#i-chevron"/></svg><h2>Library</h2><span class="summary"></span></summary>
 					<label>Description<textarea name="description" rows="3" placeholder="What is the worksheet for?"></textarea></label>
-				</details>
-				<details data-section="print" open>
-					<summary><svg class="icon small"><use href="#i-chevron"/></svg><h2>Print</h2><span class="summary"></span></summary>
-					<div class="field">
-						<span class="field-label"><label for="language">Language</label><button type="button" class="info-button" popovertarget="language-info" aria-label="More about the language"><svg class="icon small"><use href="#i-info"/></svg></button></span>
-						<select id="language" name="language">
-							<option value="">Not set</option>
-							<option value="de" lang="de">Deutsch</option>
-							<option value="en" lang="en">English</option>
-						</select>
-					</div>
-					<p id="language-info" class="menu info" popover>Printed words are hyphenated by the rules of this language. New point summaries start with texts in this language, or in the language of Heftrand when it is not set.</p>
-					<fieldset>
-						<legend>Header color</legend>
-						<span class="segmented header-colors">
-							<label title="No color"><input type="radio" name="color" value="" checked>None</label>
-							<label title="Blue"><input type="radio" name="color" value="blue"><span class="swatch" data-color="blue"></span></label>
-							<label title="Green"><input type="radio" name="color" value="green"><span class="swatch" data-color="green"></span></label>
-							<label title="Red"><input type="radio" name="color" value="red"><span class="swatch" data-color="red"></span></label>
-							<label title="Orange"><input type="radio" name="color" value="orange"><span class="swatch" data-color="orange"></span></label>
-							<label title="Purple"><input type="radio" name="color" value="purple"><span class="swatch" data-color="purple"></span></label>
-							<label title="Gray"><input type="radio" name="color" value="gray"><span class="swatch" data-color="gray"></span></label>
-						</span>
-					</fieldset>
-					<label>Footer<input name="footer" placeholder="Page {page} of {pages}"></label>
-					<p class="hint tokens"><span><code>{page}</code> page number</span><span><code>{pages}</code> number of pages</span><span><code>{date}</code> date of printing</span></p>
 				</details>
 				<datalist id="topic-suggestions"></datalist>
 			</form>

@@ -501,6 +501,16 @@ button:hover {
 	font: 0.75rem system-ui, sans-serif;
 }
 
+.print-menu {
+	padding: 0.75rem 1rem;
+	font-size: 0.9rem;
+}
+
+.print-menu .primary {
+	width: 100%;
+	justify-content: center;
+}
+
 .history-preview strong + small {
 	display: block;
 	margin: -0.25rem 0 0.45rem;
@@ -792,13 +802,15 @@ main {
 	gap: 0.5rem;
 }
 
-.details .field-label {
+.details .field-label,
+.print-menu .field-label {
 	display: flex;
 	align-items: center;
 	gap: 0.3rem;
 }
 
-.details .info-button {
+.details .info-button,
+.print-menu .info-button {
 	padding: 0;
 	border: none;
 	background: none;
@@ -834,13 +846,15 @@ main {
 	pointer-events: none;
 }
 
-.details .tokens {
+.details .tokens,
+.print-menu .tokens {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.2rem 0.7rem;
 }
 
-.details .tokens code {
+.details .tokens code,
+.print-menu .tokens code {
 	padding: 0 0.25rem;
 	border-radius: 4px;
 	background: var(--hover);
@@ -848,7 +862,9 @@ main {
 }
 
 .details label,
-.details .field {
+.details .field,
+.print-menu label,
+.print-menu .field {
 	display: flex;
 	flex-direction: column;
 	gap: 0.3rem;
@@ -856,13 +872,16 @@ main {
 	color: var(--muted);
 }
 
-.details .field label {
+.details .field label,
+.print-menu .field label {
 	margin: 0;
 }
 
 .details input:not([type="radio"]),
 .details select,
-.details textarea {
+.details textarea,
+.print-menu input:not([type="radio"]),
+.print-menu select {
 	font: inherit;
 	color: var(--ink);
 	padding: 0.35rem 0.5rem;
@@ -875,29 +894,34 @@ main {
 	resize: vertical;
 }
 
-.details .hint {
+.details .hint,
+.print-menu .hint {
 	margin: -0.6rem 0 0.9rem;
 	font-size: 0.8rem;
 }
 
-.details fieldset {
+.details fieldset,
+.print-menu fieldset {
 	margin: 0 0 0.9rem;
 	padding: 0;
 	border: none;
 }
 
-.details legend {
+.details legend,
+.print-menu legend {
 	margin-bottom: 0.3rem;
 	padding: 0;
 	color: var(--muted);
 }
 
-.details .segmented {
+.details .segmented,
+.print-menu .segmented {
 	display: flex;
 	font-size: 0.85rem;
 }
 
-.details .segmented label {
+.details .segmented label,
+.print-menu .segmented label {
 	flex: auto;
 	margin: 0;
 	padding: 0.25rem 0.3rem;
@@ -1465,7 +1489,7 @@ button.primary:hover {
 	color: rgb(255 255 255 / 0.85);
 }
 
-.details .header-colors label {
+.print-menu .header-colors label {
 	flex: 1;
 	flex-direction: row;
 	align-items: center;
