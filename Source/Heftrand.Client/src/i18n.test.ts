@@ -46,8 +46,8 @@ describe("translations", () => {
 		expect(document.querySelector("[data-command=undo]")!.getAttribute("title")).toBe("Rückgängig (Strg+Z)");
 		expect(document.getElementById("title")!.getAttribute("placeholder")).toBe("Titel");
 		expect(document.getElementById("history")!.dataset.empty).toBe("Noch keine gespeicherten Versionen");
-		expect(document.getElementById("open-connection")!.textContent).toBe("Repository-Verbindung…");
-		expect(document.querySelector("[data-language=en]")!.textContent).toBe("English");
+		expect(document.getElementById("edit-connection")!.textContent).toBe("Bearbeiten");
+		expect(document.querySelector("[name=interface-language][value=en]")!.parentElement!.textContent).toBe("English");
 	});
 
 	it("has a German text for every fixed text of the page", () => {
@@ -57,7 +57,7 @@ describe("translations", () => {
 			...[...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.nodeValue!.trim()),
 			...translatedAttributes.map(name => element.getAttribute(name) ?? ""),
 		]);
-		const sameInGerman = /^(\d+|Heftrand|Heft|rand|English|Deutsch|Details|Link|Normal|Orange|Enter|\{\w+\}|https:\/\/.*)$/;
+		const sameInGerman = /^(\d+|Heftrand|Heft|rand|English|Deutsch|Details|Link|Normal|Orange|Enter|Repository|\{\w+\}|https:\/\/.*)$/;
 
 		expect([...new Set(texts)].filter(text => text && t(text) === text && !sameInGerman.test(text))).toEqual([]);
 	});

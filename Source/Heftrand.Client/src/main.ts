@@ -29,6 +29,7 @@ const status = element("status");
 const settingsDialog = element<HTMLDialogElement>("settings");
 const settingsForm = settingsDialog.querySelector("form")!;
 const settingsKey = "heftrand.settings";
+declare const __VERSION__: string;
 
 let repository: Repository | undefined;
 let currentFile: string | undefined;
@@ -479,7 +480,7 @@ async function unusedFileName(folder: string, name: string): Promise<string> {
 
 async function newWorksheet(folder: string) {
 	if (!repository) {
-		settingsDialog.showModal();
+		openSettings(true);
 		return;
 	}
 	const name = prompt(folder ? t("Name of the new worksheet in {folder}", { folder }) : t("Name of the new worksheet"));
@@ -962,40 +963,65 @@ element("file-button").addEventListener("click", async () => {
 		});
 	}
 });
-for (const button of document.querySelectorAll<HTMLElement>("[data-language]")) {
-	button.setAttribute("aria-pressed", String(button.dataset.language === language));
-	button.addEventListener("click", async () => {
-		if (button.dataset.language === language) {
-			return;
-		}
-		setLanguage(button.dataset.language as Language);
+for (const radio of settingsDialog.querySelectorAll<HTMLInputElement>("[name=interface-language]")) {
+	radio.checked = radio.value === language;
+	radio.addEventListener("change", async () => {
+		setLanguage(radio.value as Language);
 		if (saveTimer !== undefined) {
 			await save();
 		}
 		location.reload();
 	});
 }
-function openConnection() {
-	element("settings-menu").hidePopover();
+element("version").textContent = __VERSION__;
+
+/** Shows the stored connection, or the form to change it, which is all there is before the first connection. */
+function editConnection(editing: boolean) {
 	const settings = readSettings();
+	element("connection").hidden = editing || !settings;
+	settingsForm.hidden = !element("connection").hidden;
+	element("settings-error").textContent = "";
+	if (settings) {
+		const link = element<HTMLAnchorElement>("connection-url");
+		link.href = settings.url;
+		link.textContent = settings.url.replace("https://github.com/", "");
+		element("connection-author").textContent = `${settings.name} · ${settings.email}`;
+	}
 	for (const [key, value] of Object.entries(settings ?? {})) {
 		(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
 	}
-	element("settings-error").textContent = "";
-	settingsDialog.showModal();
 }
-element("open-connection").addEventListener("click", openConnection);
+
+function openSettings(editing = false) {
+	editConnection(editing);
+	settingsDialog.showModal();
+	if (!settingsForm.hidden) {
+		(settingsForm.elements[0] as HTMLInputElement).focus();
+	}
+}
+
+element("open-settings").addEventListener("click", () => openSettings());
+element("settings-close").addEventListener("click", () => settingsDialog.close());
+element("edit-connection").addEventListener("click", () => {
+	editConnection(true);
+	(settingsForm.elements[0] as HTMLInputElement).focus();
+});
+element("connection-cancel").addEventListener("click", () => {
+	if (readSettings()) {
+		editConnection(false);
+		element("edit-connection").focus();
+	} else {
+		settingsDialog.close();
+	}
+});
 element("history-menu").addEventListener("toggle", hidePreview);
 element("history-button").addEventListener("click", event => {
 	if (!repository) {
 		event.preventDefault();
-		openConnection();
+		openSettings(true);
 	}
 });
 settingsForm.addEventListener("submit", async event => {
-	if (event.submitter?.getAttribute("value") !== "save") {
-		return;
-	}
 	event.preventDefault();
 	const settings = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
 	const error = element("settings-error");
@@ -1011,7 +1037,7 @@ settingsForm.addEventListener("submit", async event => {
 	}
 	error.textContent = "";
 	localStorage.setItem(settingsKey, JSON.stringify(settings));
-	settingsDialog.close("save");
+	settingsDialog.close();
 	void connect(settings);
 });
 window.addEventListener("online", () => void commitAndSync());
@@ -1085,5 +1111,5 @@ if (settings) {
 	void connect(settings);
 } else {
 	setStatus(t("Connect a repository to start"), "none");
-	settingsDialog.showModal();
+	openSettings(true);
 }

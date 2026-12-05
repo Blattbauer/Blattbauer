@@ -84,10 +84,12 @@ button:hover {
 }
 
 .brand {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
 	margin-right: 0.5rem;
+	padding: 0.25rem 0.4rem;
+	border-color: transparent;
+	background: transparent;
+	font-size: 1rem;
+	font-weight: bold;
 	color: var(--ink);
 }
 
@@ -2184,19 +2186,6 @@ body.dragging {
 	gap: 0.25rem;
 }
 
-.settings-menu > button {
-	width: 100%;
-	margin-top: 0.25rem;
-	justify-content: flex-start;
-	border-color: transparent;
-	background: transparent;
-	white-space: nowrap;
-}
-
-.settings-menu > button:hover {
-	background: var(--hover);
-}
-
 .style-options button {
 	border-color: transparent;
 	background: transparent;
@@ -3102,6 +3091,113 @@ dialog input {
 	margin-top: -0.5rem;
 	color: var(--muted);
 	font-size: 0.85rem;
+}
+
+.settings {
+	padding: 0 1.25rem 1.25rem;
+}
+
+.settings-header {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	margin: 0 -1.25rem 0.5rem;
+	padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+	border-bottom: 1px solid var(--line);
+}
+
+.settings-header div {
+	flex: auto;
+}
+
+.settings-header .brand-icon {
+	width: 2rem;
+	height: 2rem;
+}
+
+.settings-header h2 {
+	margin: 0;
+	font-size: 1.1rem;
+}
+
+.version {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.settings fieldset {
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.settings legend,
+.settings h3 {
+	margin: 1rem 0 0.4rem;
+	padding: 0;
+	font-size: 0.85rem;
+	font-weight: 500;
+	color: var(--muted);
+}
+
+.settings .segmented label {
+	flex-direction: row;
+	margin: 0;
+}
+
+.connection {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.6rem 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+
+.connection[hidden] {
+	display: none;
+}
+
+.connection div {
+	display: flex;
+	flex: 1 1 12rem;
+	flex-direction: column;
+	min-width: 0;
+	gap: 0.1rem;
+	overflow-wrap: break-word;
+}
+
+.connection a {
+	font-weight: 500;
+	color: var(--accent);
+}
+
+#connection-author {
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+#connection-form p:first-child {
+	margin-top: 0;
+}
+
+.about {
+	margin: 0;
+	font-size: 0.9rem;
+	line-height: 1.5;
+}
+
+.about a {
+	color: var(--accent);
+}
+
+.about-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	margin-top: 0.25rem;
 }
 
 .settings-error {

@@ -323,30 +323,48 @@ describe("deleting", () => {
 	});
 });
 
-describe("repository dialog", () => {
-	const form = element("settings").querySelector("form")!;
-	const connect = form.querySelector<HTMLButtonElement>("button[value=save]")!;
+describe("about and settings dialog", () => {
+	const dialog = element<HTMLDialogElement>("settings");
+	const form = dialog.querySelector("form")!;
+	const connect = form.querySelector<HTMLButtonElement>("button.primary")!;
 	const error = element("settings-error");
 
 	function submit(changes: Record<string, string>) {
-		element("open-connection").click();
+		element("open-settings").click();
+		element("edit-connection").click();
 		for (const [name, value] of Object.entries(changes)) {
 			(form.elements.namedItem(name) as HTMLInputElement).value = value;
 		}
 		form.requestSubmit(connect);
 	}
 
-	it("is one entry of the settings menu, next to the language", () => {
-		const menu = element("settings-menu");
+	it("opens from the logo and from the More menu with the version, the language and the connection", () => {
+		element("more-menu").querySelector<HTMLButtonElement>("[data-click=open-settings]")!.click();
 
-		expect(element("open-settings").getAttribute("popovertarget")).toBe("settings-menu");
-		expect(menu.querySelector("[data-language=en]")!.getAttribute("aria-pressed")).toBe("true");
-		expect(menu.querySelector("[data-language=de]")!.getAttribute("aria-pressed")).toBe("false");
-		menu.showPopover();
-		element("open-connection").click();
-		expect(menu.dataset.popoverOpen).toBeUndefined();
-		expect(element<HTMLDialogElement>("settings").open).toBe(true);
-		form.requestSubmit(form.querySelector<HTMLButtonElement>("button[value=cancel]")!);
+		expect(dialog.open).toBe(true);
+		expect(element("version").textContent).toMatch(/^\d{4}-\d\d-\d\d · [0-9a-f]+$/);
+		expect(dialog.querySelector<HTMLInputElement>("[name=interface-language]:checked")!.value).toBe("en");
+		expect(element("connection").hidden).toBe(false);
+		expect(form.hidden).toBe(true);
+		expect(element<HTMLAnchorElement>("connection-url").href).toBe(url);
+		expect(element("connection-author").textContent).toBe("Teacher · teacher@example.com");
+		element("settings-close").click();
+		expect(dialog.open).toBe(false);
+	});
+
+	it("changes the connection in place and goes back to it on cancel", () => {
+		element("open-settings").click();
+		element("edit-connection").click();
+
+		expect(element("connection").hidden).toBe(true);
+		expect(form.hidden).toBe(false);
+		expect(document.activeElement).toBe(form.elements.namedItem("url"));
+		expect((form.elements.namedItem("url") as HTMLInputElement).value).toBe(url);
+		element("connection-cancel").click();
+		expect(form.hidden).toBe(true);
+		expect(document.activeElement).toBe(element("edit-connection"));
+		expect(dialog.open).toBe(true);
+		element("settings-close").click();
 	});
 
 	it("keeps the dialog open and the settings unchanged when the token is wrong", async () => {

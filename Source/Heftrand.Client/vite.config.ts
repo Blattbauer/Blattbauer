@@ -1,10 +1,16 @@
+/// <reference types="node" />
+import { execFileSync } from "node:child_process";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+	define: {
+		__VERSION__: JSON.stringify(execFileSync("git", ["log", "-1", "--format=%cs · %h"], { encoding: "utf8" }).trim()),
+	},
 	build: {
 		outDir: "../Heftrand.Web/wwwroot",
 		emptyOutDir: true,
+		license: { fileName: "licenses.txt" },
 	},
 	server: {
 		proxy: {
@@ -23,7 +29,7 @@ export default defineConfig({
 				icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
 			},
 			workbox: {
-				globPatterns: ["**/*.{js,css,html,woff2,svg}"],
+				globPatterns: ["**/*.{js,css,html,woff2,svg,txt}"],
 				navigateFallbackDenylist: [/^\/git-proxy\//],
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},
