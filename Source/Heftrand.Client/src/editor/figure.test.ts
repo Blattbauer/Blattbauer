@@ -320,6 +320,88 @@ describe("figures", () => {
 		expect(parseFigure("grid 5mm").errors[0].message).toBe("Write grid or grid mm");
 	});
 
+	it("draws solids in cavalier projection in cm, with the edges behind them dashed", () => {
+		const figure = parseFigure("A = (1, 1) hidden\ncube A 2\npyramid A 3 4\nprism A 4 3 2.5\ncuboid A 4 2 3 solution\ncylinder A 1 3");
+		const lines = (line: number) => new RegExp(`<g data-line="${line}"[^>]*>(.*?)</g>`).exec(renderFigure(figure))![1];
+		const count = (line: number, pattern: string) => lines(line).match(new RegExp(pattern, "g"))?.length ?? 0;
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[0]).toMatchObject({ kind: "solid", solid: "cube", at: "A", sizes: [2], sides: false, labels: [] });
+		expect(figure.shapes[3]).toMatchObject({ kind: "solid", solid: "cuboid", sizes: [4, 2, 3], solutionOnly: true });
+		expect([1, 2, 3, 4].map(line => [count(line, "<line"), count(line, "figure-dashed")])).toEqual([[12, 3], [8, 3], [9, 3], [12, 3]]);
+		expect(lines(1)).toContain('<line x1="1" y1="-1" x2="3" y2="-1"/>');
+		expect(lines(1)).toContain(`<line class="figure-dashed" x1="1" y1="-1" x2="1.707" y2="-1.707"/>`);
+		expect(count(5, "<path")).toBe(4);
+		expect(count(5, "figure-dashed")).toBe(1);
+		expect(lines(5)).toContain('<line x1="0" y1="-1" x2="0" y2="-4"/>');
+	});
+
+	it("labels the edges of solids and nets with their measures or the texts in quotes", () => {
+		const svg = renderFigure(parseFigure("A = (0, 0) hidden\ncuboid A 4 2 3 sides\npyramid A 3 4 \"a\" \"h\"\ncube-net A 2 sides\ncuboid-net A 3 1 2 \"a\" \"b\" \"c\"\ncylinder A 1 3 \"r\""));
+
+		expect(texts(svg, "figure-label")).toEqual(["4 cm", "2 cm", "3 cm", "a", "h", "2 cm", "a", "b", "c", "r"]);
+		expect(svg).toMatch(/<g data-line="2">(?:<line[^>]*\/>){8}<line class="figure-dashed" x1="2.03" y1="-0.53" x2="2.03" y2="-4.53"\/>/);
+		expect(svg).toMatch(/<g data-line="5">.*<line x1="0" y1="-3" x2="1" y2="-3"\/><\/g>/);
+	});
+
+	it("draws the nets of a cube and a cuboid around their front face", () => {
+		const svg = renderFigure(parseFigure("A = (0, 0) hidden\ncuboid-net A 3 1 2"));
+
+		expect(svg.match(/<polygon /g)).toHaveLength(6);
+		expect(svg).toContain('<polygon points="-1,0 0,0 0,-2 -1,-2"/>');
+		expect(svg).toContain('<polygon points="4,0 7,0 7,-2 4,-2"/>');
+		expect(svg).toContain('<polygon points="0,1 3,1 3,0 0,0"/>');
+	});
+
+	it("names what is wrong with a solid", () => {
+		expect(parseFigure("A = (0, 0)\ncuboid A 4 2").errors[0].message).toBe("A number is missing");
+		expect(parseFigure("A = (0, 0)\ncube A 0").errors[0].message).toBe("Sizes must be greater than 0");
+		expect(parseFigure("cube B 2").errors[0].message).toBe("Unknown point B");
+	});
+
+	it("draws vectors as arrows from a point to a point or by components in the units of the axes", () => {
+		const figure = parseFigure("axes x=0..4 y=0..4 xunit=2\nA = (1, 1)\nB = (2, 1)\nvector A B \"a\"\nvector B (-1, 2) \"b\" color=blue");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[1]).toMatchObject({ kind: "vector", from: "A", to: "B", label: "a" });
+		expect(figure.shapes[2]).toMatchObject({ kind: "vector", from: "B", to: { x: -2, y: 2 }, label: "b", color: "blue" });
+		expect(svg).toContain('<g data-line="3"><line x1="2" y1="-1" x2="4" y2="-1"/><path d="M3.75 -1.1 L4 -1 L3.75 -0.9"/></g>');
+		expect(texts(svg, "figure-label")).toEqual(["a", "b", "x", "y"]);
+		expect(linesOf(figure, 2)).toEqual([2, 3, 4]);
+	});
+
+	it("draws the image of a polygon mirrored, rotated or moved, with primed names, also only in the solution", () => {
+		const figure = parseFigure("P = (2, 0) hidden\nQ = (2, 1) hidden\nA = (0, 0)\nB = (1, 0)\nC = (0, 1)\nreflect A B C in P Q solution\nrotate A B C around A 90° fill=green\ntranslate A B C by (3, 1)");
+		const svg = renderFigure(figure);
+		const corners = (index: number) => (figure.shapes[index] as { corners: { x: number; y: number }[] }).corners.map(({ x, y }) => [Math.round(x * 10) / 10 + 0, Math.round(y * 10) / 10 + 0]);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[0]).toMatchObject({ kind: "image", transform: "reflect", of: ["A", "B", "C"], by: ["P", "Q"], solutionOnly: true });
+		expect(corners(0)).toEqual([[4, 0], [3, 0], [4, 1]]);
+		expect(corners(1)).toEqual([[0, 0], [0, 1], [-1, 0]]);
+		expect(corners(2)).toEqual([[3, 1], [4, 1], [3, 2]]);
+		expect(svg).toContain('<g data-line="5" class="figure-solution"><polygon points="4,0 3,0 4,-1"/></g>');
+		expect(svg).toContain('<polygon class="figure-fill" data-color="green"');
+		expect(texts(svg, "figure-point figure-solution")).toEqual(["A'", "B'", "C'"]);
+		expect(texts(svg, "figure-point")).toEqual(["A'", "B'", "C'", "A'", "B'", "C'", "A", "B", "C"]);
+		expect(linesOf(figure, 0)).toEqual([0, 5]);
+		expect(parseFigure("A = (0, 0)\nB = (1, 0)\nC = (0, 1)\nreflect A B C").errors[0].message).toBe("Write the mirror image like reflect A B C in P Q");
+		expect(parseFigure("A = (0, 0)\nB = (1, 0)\nC = (0, 1)\nrotate A B C around A").errors[0].message).toBe("Write the rotation like rotate A B C around Z 90°");
+		expect(parseFigure("A = (0, 0)\nB = (1, 0)\nC = (0, 1)\ntranslate A B C by").errors[0].message).toBe("Write the translation like translate A B C by (3, 1)");
+		expect(parseFigure("A = (0, 0)\nB = (1, 0)\nreflect A B in A B").errors[0].message).toBe("A polygon needs at least three points");
+	});
+
+	it("keeps the lines of the new parts as written when a point moves or an option changes", () => {
+		const source = "A = (0, 0) hidden\ncuboid A 4 2 3 \"a\" sides solution\nvector A (1, 2) \"v\"\nreflect A A A in A A";
+		const moved = movePoint(source, "A", 1, 2);
+
+		expect(moved.split("\n").slice(1)).toEqual(source.split("\n").slice(1));
+		expect(parseFigure(moved).shapes[0]).toMatchObject({ kind: "solid", sizes: [4, 2, 3], sides: true, labels: ["a"], solutionOnly: true });
+		expect(editLine(source, 2, tokens => withQuoted(tokens, "w"))).toContain('vector A (1, 2) "w"');
+		expect(editLine("translate A B C by (3, 1)", 0, tokens => withOption(tokens, "fill", "red"))).toBe("translate A B C by (3, 1) fill=red");
+	});
+
 	it("draws an empty figure as room to draw into only while editing", () => {
 		expect(renderFigure(parseFigure(""))).toBe("");
 		expect(renderFigure(parseFigure(""), { handles: true })).toContain('width="5.3cm"');

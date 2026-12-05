@@ -3324,6 +3324,10 @@ body.dragging {
 	stroke-width: 0.025;
 }
 
+.figure-shapes .figure-dashed {
+	stroke-dasharray: 0.15 0.1;
+}
+
 .figure-shapes .figure-dot {
 	fill: var(--ink);
 	stroke: none;

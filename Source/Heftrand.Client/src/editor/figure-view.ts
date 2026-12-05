@@ -162,6 +162,18 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 			return { icon: "graph", name: t(chartNames[shape.type]), note: shape.sets.join(" ") };
 		case "data":
 			return { icon: "text", name: shape.label, note: shape.value };
+		case "solid":
+		case "net": {
+			const names = { cube: "Cube", cuboid: "Cuboid", cylinder: "Cylinder", prism: "Triangular prism", pyramid: "Square pyramid" };
+			const name = shape.kind === "net" ? (shape.solid === "cube" ? "Net of a cube" : "Net of a cuboid") : names[shape.solid];
+			return { icon: shape.kind, name: t(name), note: `${shape.sizes.map(number).join(" | ")} cm` };
+		}
+		case "vector":
+			return { icon: "vector", name: t("Vector from {name}", { name: shape.from }), note: shape.label };
+		case "image": {
+			const name = { reflect: "Mirror image of {name}", rotate: "Rotation of {name}", translate: "Translation of {name}" }[shape.transform];
+			return { icon: shape.transform, name: t(name, { name: shape.of.join("") }), note: "" };
+		}
 	}
 }
 
@@ -395,7 +407,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				}
 				select.addEventListener("change", () => change(tokens => withOption(tokens, "label", select.value || undefined)));
 			}
-		} else if (shape?.kind === "segment") {
+		} else if (shape?.kind === "segment" || shape?.kind === "vector") {
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
 		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {
 			const pair = box.appendChild(element("div", "pair"));
@@ -461,7 +473,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		if (shape) {
 			box.append(colorChoice(t("Color"), "figure-color", shape.color, color => change(tokens => withOption(tokens, "color", color))));
 		}
-		if (shape?.kind === "polygon" || shape?.kind === "circle") {
+		if (shape?.kind === "polygon" || shape?.kind === "circle" || shape?.kind === "image") {
 			box.append(colorChoice(t("Fill"), "figure-fill", shape.fill, fill => change(tokens => withOption(tokens, "fill", fill))));
 		}
 		return box;

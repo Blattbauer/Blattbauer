@@ -13,6 +13,12 @@ import { parseFormula } from "./formula";
  * in the solution. Coordinates are then in the units of the first axes.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
  * a light fill of one, like `triangle A B C fill=green`. Charts are described in {@link chartTypes}.
+ * Solids are drawn in cavalier projection from their front bottom left corner, or the centre of the base of a cylinder, in cm:
+ * `cube A 3`, `cuboid A 4 2 3` (width, depth, height), `cylinder M 1.5 4` (radius, height), `prism A 4 3 2.5` (width, depth, height of the
+ * triangle), `pyramid A 3 4` (side, height), and the nets `cube-net A 2` and `cuboid-net A 4 2 3` from the lower left corner of their front face.
+ * They take `sides` for their measures or texts in quotes for their edges in the order of their sizes.
+ * `vector A B "a"` and `vector A (3, 2)` draw arrows, and `reflect A B C in P Q`, `rotate A B C around Z 90°` and `translate A B C by (3, 1)`
+ * the image A'B'C' of a polygon.
  */
 export interface Figure {
 	points: Map<string, Point>;
@@ -51,7 +57,18 @@ type ShapeData =
 	| { kind: "graph"; formula: string; term: (x: number) => number; axes: Axes }
 	| { kind: "tick"; axis: "x" | "y"; value: number; label?: string; axes: Axes }
 	| Chart
-	| Entry;
+	| Entry
+	| { kind: "solid" | "net"; solid: Solid; at: string; sizes: number[]; sides: boolean; labels: string[] }
+	| { kind: "vector"; from: string; to: string | { x: number; y: number }; label: string }
+	| { kind: "image"; transform: "reflect" | "rotate" | "translate"; of: string[]; by: string[]; corners: { x: number; y: number }[]; fill?: string };
+
+type Solid = "cube" | "cuboid" | "cylinder" | "prism" | "pyramid";
+const solidSizes: Record<Solid, number> = { cube: 1, cuboid: 3, cylinder: 2, prism: 3, pyramid: 2 };
+const transforms = {
+	reflect: { keyword: "in", usage: "Write the mirror image like reflect A B C in P Q" },
+	rotate: { keyword: "around", usage: "Write the rotation like rotate A B C around Z 90°" },
+	translate: { keyword: "by", usage: "Write the translation like translate A B C by (3, 1)" },
+};
 
 /** A coordinate system, or a number line, which has only the x axis. */
 type Axes = { kind: "axes"; numberLine: boolean; x: Axis; y: Axis };
@@ -240,6 +257,71 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			add({ kind: "graph", formula, term: parseFormula(formula), axes });
 			return;
 		}
+		case "cube":
+		case "cuboid":
+		case "cylinder":
+		case "prism":
+		case "pyramid":
+		case "cube-net":
+		case "cuboid-net": {
+			const solid = command.replace("-net", "") as Solid;
+			const sizes = Array.from({ length: solidSizes[solid] }, (_, index) => number(rest[index + 1]));
+			if (sizes.some(size => size <= 0)) {
+				throw new Error(t("Sizes must be greater than 0"));
+			}
+			const labels = tokens.filter(token => token.quoted !== undefined).map(token => token.quoted!);
+			add({ kind: command.endsWith("-net") ? "net" : "solid", solid, at: point(rest[0]), sizes, sides: rest.includes("sides"), labels });
+			return;
+		}
+		case "vector": {
+			const components = tokens[2]?.pair !== undefined ? inCentimetres(figure, coordinates(tokens[2].pair)) : undefined;
+			add({ kind: "vector", from: point(rest[0]), to: components ?? point(rest[1]), label: quoted ?? "" });
+			return;
+		}
+		case "reflect":
+		case "rotate":
+		case "translate": {
+			const { keyword, usage } = transforms[command];
+			const split = rest.indexOf(keyword);
+			if (split < 0) {
+				throw new Error(t(usage));
+			}
+			const of = rest.slice(0, split).map(point);
+			if (of.length < 3) {
+				throw new Error(t("A polygon needs at least three points"));
+			}
+			const after = rest.slice(split + 1);
+			const by = command === "translate" ? [] : after.slice(0, command === "reflect" ? 2 : 1).map(point);
+			const [p, q] = by.map(name => figure.points.get(name)!);
+			let map: (corner: { x: number; y: number }) => { x: number; y: number };
+			if (command === "reflect") {
+				const length = q ? Math.hypot(q.x - p.x, q.y - p.y) : 0;
+				if (length === 0) {
+					throw new Error(t(usage));
+				}
+				const d = { x: (q.x - p.x) / length, y: (q.y - p.y) / length };
+				map = c => {
+					const along = (c.x - p.x) * d.x + (c.y - p.y) * d.y;
+					return { x: 2 * (p.x + along * d.x) - c.x, y: 2 * (p.y + along * d.y) - c.y };
+				};
+			} else if (command === "rotate") {
+				const degrees = degreesPattern.exec(after[1] ?? "");
+				if (!p || !degrees) {
+					throw new Error(t(usage));
+				}
+				const turn = unit(Number(degrees[1]));
+				map = c => ({ x: p.x + (c.x - p.x) * turn.x - (c.y - p.y) * turn.y, y: p.y + (c.x - p.x) * turn.y + (c.y - p.y) * turn.x });
+			} else {
+				const pair = tokens.find(token => token.pair !== undefined)?.pair;
+				if (pair === undefined) {
+					throw new Error(t(usage));
+				}
+				const shift = inCentimetres(figure, coordinates(pair));
+				map = c => ({ x: c.x + shift.x, y: c.y + shift.y });
+			}
+			add({ kind: "image", transform: command, of, by, corners: of.map(name => map(figure.points.get(name)!)), fill });
+			return;
+		}
 	}
 	if ((chartTypes as readonly string[]).includes(command)) {
 		const classWidth = Number(option("width")?.replace(",", "."));
@@ -354,6 +436,10 @@ function pointsOf(shape: Shape): string[] {
 		case "tick":
 		case "chart":
 		case "data": return [];
+		case "solid":
+		case "net": return [shape.at];
+		case "vector": return [shape.from, ...typeof shape.to === "string" ? [shape.to] : []];
+		case "image": return [...shape.of, ...shape.by];
 	}
 }
 
@@ -542,14 +628,14 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	const at = (name: string) => figure.points.get(name)!;
 	const along = (from: Point, toward: Direction) => directionTo(figure, from, toward);
 	const strokes: [{ x: number; y: number }, { x: number; y: number }][] = [];
-	const line = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+	const line = (a: { x: number; y: number }, b: { x: number; y: number }, dashed = false) => {
 		extend(a);
 		extend(b);
 		strokes.push([a, b]);
-		parts.push(`<line x1="${n(a.x)}" y1="${n(-a.y)}" x2="${n(b.x)}" y2="${n(-b.y)}"/>`);
+		parts.push(`<line${dashed ? ` class="figure-dashed"` : ""} x1="${n(a.x)}" y1="${n(-a.y)}" x2="${n(b.x)}" y2="${n(-b.y)}"/>`);
 	};
-	const curve = (centre: { x: number; y: number }, radius: number, from: number, span: number) => {
-		const around = (step: number) => ({ x: centre.x + unit(from + span * step / 12).x * radius, y: centre.y + unit(from + span * step / 12).y * radius });
+	const curve = (centre: { x: number; y: number }, radius: number, from: number, span: number, height = radius) => {
+		const around = (step: number) => ({ x: centre.x + unit(from + span * step / 12).x * radius, y: centre.y + unit(from + span * step / 12).y * height });
 		for (let step = 0; step < 12; step++) {
 			strokes.push([around(step), around(step + 1)]);
 		}
@@ -855,6 +941,113 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				charts.get(shape.chart)!.entries[entries.indexOf(shape)].forEach(mark);
 				break;
 			}
+			case "solid":
+			case "net": {
+				const origin = at(shape.at);
+				used.add(shape.at);
+				const measures = shape.labels.length > 0 ? shape.labels : shape.sides ? shape.sizes.map(size => `${number(size)} cm`) : [];
+				const label = (index: number, a: { x: number; y: number }, b: { x: number; y: number }, side: number) => {
+					if (measures[index]) {
+						/** Also off the middle, since the edges of a solid crowd around its height. */
+						const towards = (share: number) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+						text(measures[index], "figure-label", (w, h) => [1, 0.5, 1.5].flatMap(share => beside(a, towards(share), side, w, h)));
+					}
+				};
+				if (shape.kind === "net") {
+					const [l, d, h] = shape.solid === "cube" ? [shape.sizes[0], shape.sizes[0], shape.sizes[0]] : shape.sizes;
+					const p = (x: number, y: number) => ({ x: origin.x + x, y: origin.y + y });
+					for (const [x, y, w, height] of [[0, 0, l, h], [-d, 0, d, h], [l, 0, d, h], [l + d, 0, l, h], [0, h, l, d], [0, -d, l, d]]) {
+						const corners = [p(x, y), p(x + w, y), p(x + w, y + height), p(x, y + height)];
+						corners.forEach((corner, index) => {
+							extend(corner);
+							strokes.push([corner, corners[(index + 1) % 4]]);
+						});
+						parts.push(`<polygon points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"/>`);
+					}
+					label(0, p(0, h + d), p(l, h + d), 1);
+					label(1, p(l, h), p(l, h + d), -1);
+					label(2, p(-d, 0), p(-d, h), 1);
+					break;
+				}
+				const project = ([x, y, z]: number[]) => ({ x: origin.x + x + receding * z, y: origin.y + y + receding * z });
+				if (shape.solid === "cylinder") {
+					const [r, h] = shape.sizes;
+					const flat = r * receding;
+					const top = { x: origin.x, y: origin.y + h };
+					const half = (centre: { x: number; y: number }, front: boolean, dashed = false) => {
+						curve(centre, r, front ? 180 : 0, 180, flat);
+						parts.push(`<path${dashed ? ` class="figure-dashed"` : ""} d="M${n(centre.x - r)} ${n(-centre.y)} A${n(r)} ${n(flat)} 0 0 ${front ? 0 : 1} ${n(centre.x + r)} ${n(-centre.y)}"/>`);
+					};
+					[origin, top].forEach(centre => [-1, 1].forEach(side => extend({ x: centre.x + side * r, y: centre.y + side * flat })));
+					half(origin, true);
+					half(origin, false, true);
+					half(top, true);
+					half(top, false);
+					line({ x: origin.x - r, y: origin.y }, { x: origin.x - r, y: top.y });
+					line({ x: origin.x + r, y: origin.y }, { x: origin.x + r, y: top.y });
+					if (measures[0]) {
+						line(top, { x: top.x + r, y: top.y });
+					}
+					label(0, top, { x: top.x + r, y: top.y }, 1);
+					label(1, { x: origin.x + r, y: origin.y }, { x: origin.x + r, y: top.y }, -1);
+					break;
+				}
+				const { corners, faces, labelled, height } = polyhedron(shape.solid, shape.sizes);
+				const middle = project(centreOf(corners));
+				for (const [a, b, shown] of edgesOf(corners, faces)) {
+					line(project(a), project(b), !shown);
+				}
+				if (height && measures[labelled.length]) {
+					line(project(height[0]), project(height[1]), true);
+				}
+				[...labelled, ...height ? [height] : []].forEach(([from, to], index) => {
+					const [a, b] = [project(from), project(to)];
+					const normal = across(a, b);
+					label(index, a, b, normal.x * ((a.x + b.x) / 2 - middle.x) + normal.y * ((a.y + b.y) / 2 - middle.y) < 0 ? -1 : 1);
+				});
+				break;
+			}
+			case "vector": {
+				const from = at(shape.from);
+				const to = typeof shape.to === "string" ? at(shape.to) : { x: from.x + shape.to.x, y: from.y + shape.to.y };
+				const direction = unit(directionOf(from, to));
+				line(from, to);
+				const wing = (side: number) => `${n(to.x - 0.25 * direction.x - side * 0.1 * direction.y)} ${n(-(to.y - 0.25 * direction.y + side * 0.1 * direction.x))}`;
+				parts.push(`<path d="M${wing(1)} L${n(to.x)} ${n(-to.y)} L${wing(-1)}"/>`);
+				push(shape.from, directionOf(from, to));
+				used.add(shape.from);
+				if (typeof shape.to === "string") {
+					push(shape.to, directionOf(to, from));
+					used.add(shape.to);
+				}
+				if (shape.label) {
+					text(shape.label, "figure-label", (w, h) => beside(from, to, 1, w, h));
+				}
+				break;
+			}
+			case "image": {
+				const corners = shape.corners;
+				const outline = `points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"`;
+				if (shape.fill) {
+					parts.push(`<polygon class="figure-fill" data-color="${shape.fill}" ${outline}/>`);
+				}
+				parts.push(`<polygon ${outline}/>`);
+				const middle = { x: corners.reduce((sum, c) => sum + c.x, 0) / corners.length, y: corners.reduce((sum, c) => sum + c.y, 0) / corners.length };
+				corners.forEach((corner, index) => {
+					extend(corner);
+					strokes.push([corner, corners[(index + 1) % corners.length]]);
+				});
+				corners.forEach((corner, index) => {
+					const inward = unit(directionOf(corner, middle));
+					const directions = [directionOf(middle, corner), ...[0, 45, 90, 135, 180, 225, 270, 315].sort((a, b) => preference(a, inward) - preference(b, inward))];
+					text(`${shape.of[index]}'`, "figure-point", (w, h) => directions.map(degrees => {
+						const direction = unit(degrees);
+						const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap) / Math.abs(direction.y));
+						return { x: corner.x + direction.x * distance, y: corner.y + direction.y * distance };
+					}));
+				});
+				break;
+			}
 		}
 		parts.push("</g>");
 	}
@@ -957,6 +1150,65 @@ type Box = { x: number; y: number; w: number; h: number };
 
 const labelGap = 0.08;
 
+/** How far a centimetre of depth goes right and up: at 45° and half as long, as solids are drawn in school. */
+const receding = Math.SQRT1_2 / 2;
+
+type Vector = number[];
+const dot = (a: Vector, b: Vector) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
+const centreOf = (corners: Vector[]) => [0, 1, 2].map(axis => corners.reduce((sum, corner) => sum + corner[axis], 0) / corners.length);
+
+/**
+ * The corners and faces of a solid with its front bottom left corner at 0, x to the right, y up and z to the back,
+ * the edges its sizes label, in their order, and the height drawn inside it to label the last.
+ */
+function polyhedron(solid: Solid, sizes: number[]): { corners: Vector[]; faces: number[][]; labelled: [Vector, Vector][]; height?: [Vector, Vector] } {
+	if (solid === "prism") {
+		const [w, d, h] = sizes;
+		return {
+			corners: [[0, 0, 0], [w, 0, 0], [w / 2, h, 0], [0, 0, d], [w, 0, d], [w / 2, h, d]],
+			faces: [[0, 1, 2], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]],
+			labelled: [[[0, 0, 0], [w, 0, 0]], [[w, 0, 0], [w, 0, d]]],
+			height: [[w / 2, 0, 0], [w / 2, h, 0]],
+		};
+	}
+	if (solid === "pyramid") {
+		const [a, h] = sizes;
+		return {
+			corners: [[0, 0, 0], [a, 0, 0], [a, 0, a], [0, 0, a], [a / 2, h, a / 2]],
+			faces: [[0, 1, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
+			labelled: [[[0, 0, 0], [a, 0, 0]]],
+			height: [[a / 2, 0, a / 2], [a / 2, h, a / 2]],
+		};
+	}
+	const [w, d, h] = solid === "cube" ? [sizes[0], sizes[0], sizes[0]] : sizes;
+	return {
+		corners: [0, 1, 2, 3, 4, 5, 6, 7].map(index => [index & 1 ? w : 0, index & 2 ? h : 0, index & 4 ? d : 0]),
+		faces: [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]],
+		labelled: [[[0, 0, 0], [w, 0, 0]], [[w, 0, 0], [w, 0, d]], [[0, 0, 0], [0, h, 0]]].slice(0, sizes.length) as [Vector, Vector][],
+	};
+}
+
+/** Every edge of a solid once, and whether it shows: when a face at it faces the viewer, who looks from the front, above right. */
+function edgesOf(corners: Vector[], faces: number[][]): [Vector, Vector, boolean][] {
+	const centre = centreOf(corners);
+	const shown = new Map<string, boolean>();
+	for (const face of faces) {
+		const [a, b, c] = face.map(index => corners[index]);
+		const [u, v] = [b, c].map(p => p.map((value, axis) => value - a[axis]));
+		const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+		const outward = Math.sign(dot(normal, centreOf(face.map(index => corners[index]))) - dot(normal, centre));
+		const facing = outward * dot(normal, [receding, receding, -1]) > 1e-9;
+		face.forEach((corner, index) => {
+			const key = [corner, face[(index + 1) % face.length]].sort().join(" ");
+			shown.set(key, (shown.get(key) ?? false) || facing);
+		});
+	}
+	return [...shown].map(([key, facing]) => {
+		const [a, b] = key.split(" ").map(index => corners[Number(index)]);
+		return [a, b, facing];
+	});
+}
+
 /** The unit normal to the left of the way from a to b. */
 function across(a: { x: number; y: number }, b: { x: number; y: number }) {
 	const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -1056,4 +1308,15 @@ export const figureTemplates: { name: string; source: string }[] = [
 	{ name: "Histogram", source: "histogram width=10\nValues: 12 15 18 21 24 25 27 33 36 41" },
 	{ name: "Tree diagram", source: "tree\nA: 0.3\nĀ: 0.7\nA/B: 0.6\nA/B̄: [[0.4]]\nĀ/B: 0.2\nĀ/B̄: [[0.8]]" },
 	{ name: "Venn diagram", source: "venn A B\nA: 1 3\nA B: [[2]]\nB: 4 6\noutside: 5" },
+	{ name: "Cube", source: "A = (0, 0) hidden\ncube A 3 sides" },
+	{ name: "Cuboid", source: "A = (0, 0) hidden\ncuboid A 4 2 2.5 sides" },
+	{ name: "Cylinder", source: "M = (0, 0) hidden\ncylinder M 1.5 3.5 sides" },
+	{ name: "Triangular prism", source: "A = (0, 0) hidden\nprism A 4 3 2.5 sides" },
+	{ name: "Square pyramid", source: "A = (0, 0) hidden\npyramid A 3 3.5 \"a\" \"h\"" },
+	{ name: "Net of a cube", source: "A = (0, 0) hidden\ncube-net A 2 sides" },
+	{ name: "Net of a cuboid", source: "A = (0, 0) hidden\ncuboid-net A 3 1.5 2 sides" },
+	{ name: "Vectors", source: "grid\nA = (0, 0)\nB = (3, 2)\nvector A B \"a\"\nvector B (2, -1) \"b\" color=blue" },
+	{ name: "Mirror image", source: "grid\nP = (3, 1.5) hidden\nQ = (3, 3) hidden\nline P Q color=blue\nA = (0.5, 0)\nB = (2, 0.5)\nC = (1, 2.5)\ntriangle A B C\nreflect A B C in P Q solution" },
+	{ name: "Rotation", source: "grid\nZ = (0, 0)\nA = (1, 0)\nB = (3, 0)\nC = (3, 1.5)\ntriangle A B C\nrotate A B C around Z 90° solution" },
+	{ name: "Translation", source: "grid\nA = (0, 0)\nB = (2, 0)\nC = (0.5, 1.5)\ntriangle A B C\nvector C (3, 1) color=blue\ntranslate A B C by (3, 1) solution" },
 ];
