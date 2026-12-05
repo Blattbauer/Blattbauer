@@ -2953,6 +2953,14 @@ body.dragging {
 	stroke: var(--solution);
 }
 
+.figure-shapes .figure-mark {
+	stroke-width: 0.05;
+}
+
+.figure-shapes .figure-mark.figure-solution {
+	stroke: var(--solution);
+}
+
 .figure-shapes :is(.figure-solution:not([data-color]) .figure-dot, .figure-dot.figure-solution),
 .figure-drawing text.figure-solution:not([data-color]) {
 	fill: var(--solution);

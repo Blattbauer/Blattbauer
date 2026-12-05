@@ -150,7 +150,9 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 		case "text":
 			return { icon: "text", name: t("Free text"), note: shape.text };
 		case "axes":
-			return { icon: "axes", name: t("Coordinate system"), note: `x ${shape.x.range.map(number).join(" … ")}, y ${shape.y.range.map(number).join(" … ")}` };
+			return shape.numberLine
+				? { icon: "axes", name: t("Number line"), note: shape.x.range.map(number).join(" … ") }
+				: { icon: "axes", name: t("Coordinate system"), note: `x ${shape.x.range.map(number).join(" … ")}, y ${shape.y.range.map(number).join(" … ")}` };
 		case "tick":
 			return { icon: "axes", name: t("Tick at {axis} = {value}", { axis: shape.axis, value: number(shape.value) }), note: shape.label ?? "" };
 		case "graph":
@@ -357,7 +359,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}));
 		head.lastElementChild!.append(icon("delete"));
 		if (point) {
-			const [name, { hidden, label }] = point;
+			const [name, { hidden, label, value: below }] = point;
 			const { x, y } = inUnits(figure, point[1]);
 			const pair = box.appendChild(element("div", "pair"));
 			pair.append(
@@ -365,6 +367,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				field("y", String(y), value => commit(movePoint(source, name, x, Number(value) || 0)), { type: "number" }),
 			);
 			box.append(checkbox(t("Hidden"), hidden, on => change(tokens => on ? [...tokens, "hidden"] : tokens.filter(token => token !== "hidden"))));
+			box.append(field(t("Text below the point"), below ?? "", value => change(tokens => withOption(tokens, "value", value || undefined))));
 			const position = box.appendChild(element("label", "", t("Position of the name")));
 			const select = position.appendChild(element("select"));
 			for (const [value, text] of [["", t("Automatic")], ["above", t("Above")], ["below", t("Below")], ["left", t("Left")], ["right", t("Right")], ["above-left", t("Above left")], ["above-right", t("Above right")], ["below-left", t("Below left")], ["below-right", t("Below right")]]) {
@@ -384,7 +387,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		} else if (shape?.kind === "text") {
 			box.append(field(t("Free text"), shape.text, value => change(tokens => withQuoted(tokens, value))));
 		} else if (shape?.kind === "axes") {
-			for (const axis of ["x", "y"] as const) {
+			for (const axis of shape.numberLine ? ["x" as const] : ["x" as const, "y" as const]) {
 				const { range: [from, to], unit, name, numbersOnlyInSolution } = shape[axis];
 				const range = (low: number, high: number) => low < high && change(tokens => withOption(tokens, axis, `${low}..${high}`));
 				const pair = box.appendChild(element("div", "pair"));
@@ -394,7 +397,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				);
 				box.append(
 					field(t("Centimetres per unit on {axis}", { axis }), String(unit), value => Number(value) > 0 && change(tokens => withOption(tokens, `${axis}unit`, Number(value) === 1 ? undefined : String(Number(value)))), { type: "number" }),
-					field(t("Name of the {axis} axis", { axis }), name, value => change(tokens => withOption(tokens, `${axis}name`, value.trim() && value.trim() !== axis ? value.trim() : undefined))),
+					field(t("Name of the {axis} axis", { axis }), name, value => change(tokens => withOption(tokens, `${axis}name`, value.trim() !== (shape.numberLine ? "" : axis) ? value.trim() : undefined))),
 					checkbox(t("Numbers on {axis} only in the solution", { axis }), numbersOnlyInSolution, on => change(tokens => withOption(tokens, `${axis}numbers`, on ? "solution" : undefined))),
 				);
 			}

@@ -180,7 +180,8 @@ describe("figures", () => {
 		expect(figure.errors).toEqual([]);
 		expect(texts(svg, "figure-number")).toEqual(["-2", "-1", "1", "2", "3", "-1", "1", "2", "0"]);
 		expect(texts(svg, "figure-label")).toEqual(["x", "y"]);
-		expect(svg).toContain('<line x1="-2" y1="0" x2="3.5" y2="0"/><line x1="0" y1="1" x2="0" y2="-2.5"/>');
+		expect(svg).toContain('<line x1="-2" y1="0" x2="3.5" y2="0"/>');
+		expect(svg).toContain('<line x1="0" y1="1" x2="0" y2="-2.5"/>');
 		expect(place(svg, "figure-number", "3")).toMatchObject({ x: 3 });
 		expect(parseFigure("axes x=4..-4 y=0..2").errors[0].message).toBe("Write the axes like axes x=-4..4 y=-2..6");
 	});
@@ -213,7 +214,8 @@ describe("figures", () => {
 		expect(figure.scale).toEqual({ x: 0.1, y: 2 });
 		expect(figure.points.get("P")).toMatchObject({ x: 5, y: 3 });
 		expect(inUnits(figure, { x: 5, y: 3 })).toEqual({ x: 50, y: 1.5 });
-		expect(svg).toContain('<line x1="0" y1="0" x2="10.5" y2="0"/><line x1="0" y1="0" x2="0" y2="-6.5"/>');
+		expect(svg).toContain('<line x1="0" y1="0" x2="10.5" y2="0"/>');
+		expect(svg).toContain('<line x1="0" y1="0" x2="0" y2="-6.5"/>');
 		expect(texts(svg, "figure-number figure-solution")).toEqual(["10", "20", "30", "40", "50", "60", "70", "80", "90", "100", "0"]);
 		expect(texts(svg, "figure-number")).toEqual(["1", "2", "3"]);
 		expect(texts(svg, "figure-label")).toEqual(["x", "Weg in m"]);
@@ -233,6 +235,25 @@ describe("figures", () => {
 		expect(svg).toContain('<g data-line="3" class="figure-solution"><line x1="2"');
 		expect(parseFigure("xtick 1").errors[0].message).toBe("A tick needs axes in a line above it");
 		expect(linesOf(figure, 0)).toEqual([0, 1, 2, 3]);
+	});
+
+	it("draws a number line with every number, and marks its points across it with the name above and a text below", () => {
+		const figure = parseFigure("numberline x=0..4 xunit=2\nA = (1.5, 0) value=\"1.5\"\nB = (3, 0) solution");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[0]).toMatchObject({ kind: "axes", numberLine: true, x: { range: [0, 4], unit: 2, name: "" } });
+		expect(texts(svg, "figure-number")).toEqual(["0", "1", "2", "3", "4"]);
+		expect(texts(svg, "figure-label")).toEqual(["1.5"]);
+		expect(svg).toContain('<line x1="0" y1="0" x2="8.5" y2="0"/>');
+		expect(svg).not.toContain('y2="-0.5"');
+		expect(svg).toContain('<line class="figure-mark" x1="3" y1="-0.2" x2="3" y2="0.2"/>');
+		expect(svg).toContain('<line class="figure-mark figure-solution" x1="6"');
+		expect(place(svg, "figure-point", "A")).toMatchObject({ x: 3 });
+		expect(place(svg, "figure-point", "A").y).toBeGreaterThan(0.2);
+		expect(place(svg, "figure-label", "1.5").y).toBeLessThan(-0.55);
+		expect(texts(svg, "figure-point figure-solution")).toEqual(["B"]);
+		expect(parseFigure("numberline x=3").errors[0].message).toBe("Write the number line like numberline x=0..10");
 	});
 
 	it("shows any point, line or shape marked as solution only in the solution, in the colour of answers unless it has its own", () => {
