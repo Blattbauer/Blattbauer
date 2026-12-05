@@ -3050,17 +3050,29 @@ body.dragging {
 
 .lines[data-kind="mm"] {
 	--row: 10mm;
-	--rule: #d9843f;
-	--half: #e9b88e;
-	--fine: #f5dcc6;
-	border-right: 1px solid var(--rule);
-	border-bottom: 1px solid var(--rule);
-	background: linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 10mm 10mm,
-		linear-gradient(to bottom, var(--rule) 1px, transparent 1px) 0 0 / 10mm 10mm,
-		linear-gradient(to right, var(--half) 1px, transparent 1px) 0 0 / 5mm 5mm,
-		linear-gradient(to bottom, var(--half) 1px, transparent 1px) 0 0 / 5mm 5mm,
-		linear-gradient(to right, var(--fine) 0.5px, transparent 0.5px) 0 0 / 1mm 1mm,
-		linear-gradient(to bottom, var(--fine) 0.5px, transparent 0.5px) 0 0 / 1mm 1mm;
+	--rule: #e8ae80;
+	--half: #f2cdad;
+	--fine: #f9e6d6;
+	--rule-width: 1px;
+	--half-width: 1px;
+	--fine-width: 0.5px;
+	border-right: var(--rule-width) solid var(--rule);
+	border-bottom: var(--rule-width) solid var(--rule);
+	background: linear-gradient(to right, var(--rule) var(--rule-width), transparent var(--rule-width)) 0 0 / 10mm 10mm,
+		linear-gradient(to bottom, var(--rule) var(--rule-width), transparent var(--rule-width)) 0 0 / 10mm 10mm,
+		linear-gradient(to right, var(--half) var(--half-width), transparent var(--half-width)) 0 0 / 5mm 5mm,
+		linear-gradient(to bottom, var(--half) var(--half-width), transparent var(--half-width)) 0 0 / 5mm 5mm,
+		linear-gradient(to right, var(--fine) var(--fine-width), transparent var(--fine-width)) 0 0 / 1mm 1mm,
+		linear-gradient(to bottom, var(--fine) var(--fine-width), transparent var(--fine-width)) 0 0 / 1mm 1mm;
+}
+
+/* A printer resolves far finer than a screen pixel, so print draws the hair lines a pencil stroke can cover. */
+@media print {
+	.lines[data-kind="mm"] {
+		--rule-width: 0.2mm;
+		--half-width: 0.15mm;
+		--fine-width: 0.1mm;
+	}
 }
 
 /* Empty space has nothing to print, so only the editor outlines it. */
@@ -3877,18 +3889,18 @@ body.dragging {
 
 /* The colours of the millimetre paper block. */
 .figure-grid[data-kind="mm"] line {
-	stroke: #f5dcc6;
+	stroke: #f9e6d6;
 	stroke-width: 0.008;
 	print-color-adjust: exact;
 }
 
 .figure-grid[data-kind="mm"] .figure-half {
-	stroke: #e9b88e;
+	stroke: #f2cdad;
 	stroke-width: 0.012;
 }
 
 .figure-grid[data-kind="mm"] .figure-cm {
-	stroke: #d9843f;
+	stroke: #e8ae80;
 	stroke-width: 0.016;
 }
 
