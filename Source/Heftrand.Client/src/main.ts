@@ -14,6 +14,7 @@ import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSourc
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { enableSlashMenu } from "./editor/slash-menu";
 import { showTableTools } from "./editor/table";
+import { enableTextTools } from "./editor/text-tools";
 import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
@@ -1013,7 +1014,56 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command
 }
 /** Disabled where the schema does not allow the inline content, for example when a whole block is selected. */
 const insertButtons = ["link", "math", "gap", "circle", "answerLine"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
-const slashMenuKey = enableSlashMenu(editor, [[...document.querySelectorAll<HTMLButtonElement>(".palette h2:last-of-type ~ button")], insertButtons], source => {
+enableTextTools(editor, element("text-tools"));
+
+const palette = document.querySelector<HTMLElement>(".palette")!;
+const blockGroups = [...palette.querySelectorAll<HTMLElement>(".block-group")];
+const blocksOf = (group: HTMLElement) => [...group.querySelectorAll<HTMLButtonElement>(".group-blocks button")];
+const closedBlockGroupsKey = "heftrand.closedBlockGroups";
+const closedBlockGroups = new Set<string>(JSON.parse(localStorage.getItem(closedBlockGroupsKey) ?? "[]"));
+const blockSearch = element<HTMLInputElement>("block-search");
+/** While searching, the matching blocks show in closed groups too. */
+function showBlocks() {
+	const query = blockSearch.value.trim().toLowerCase();
+	for (const group of blockGroups) {
+		const blocks = blocksOf(group);
+		for (const button of blocks) {
+			button.hidden = !`${button.textContent} ${button.title}`.toLowerCase().includes(query);
+		}
+		const open = !closedBlockGroups.has(group.dataset.group!);
+		group.querySelector(".group-toggle")!.setAttribute("aria-expanded", String(open));
+		group.querySelector<HTMLElement>(".group-blocks")!.hidden = !open && !query;
+		group.hidden = blocks.every(button => button.hidden);
+	}
+}
+for (const group of blockGroups) {
+	group.querySelector(".count")!.textContent = String(blocksOf(group).length);
+	group.querySelector(".group-toggle")!.addEventListener("click", () => {
+		if (!closedBlockGroups.delete(group.dataset.group!)) {
+			closedBlockGroups.add(group.dataset.group!);
+		}
+		localStorage.setItem(closedBlockGroupsKey, JSON.stringify([...closedBlockGroups]));
+		showBlocks();
+	});
+}
+blockSearch.addEventListener("input", showBlocks);
+/** Enter keeps the search, as clearing it could hide the button a figure or maths menu opens at. */
+blockSearch.addEventListener("keydown", event => {
+	if (event.key === "Enter" && blockSearch.value.trim()) {
+		event.preventDefault();
+		const query = blockSearch.value.trim().toLowerCase();
+		const matches = [...palette.querySelectorAll<HTMLButtonElement>(".group-blocks button:not([hidden])")];
+		(matches.find(button => button.textContent!.toLowerCase().includes(query)) ?? matches[0])?.click();
+	} else if (event.key === "Escape") {
+		event.preventDefault();
+		blockSearch.value = "";
+		showBlocks();
+	}
+});
+showBlocks();
+
+/** The slash menu lists the blocks first and the items for the text last, as it opens on an empty line. */
+const slashMenuKey = enableSlashMenu(editor, [...blockGroups.filter(group => group.dataset.group !== "text").map(blocksOf), insertButtons], source => {
 	if (source.dataset.command) {
 		commands[source.dataset.command]();
 		return;
@@ -1038,7 +1088,7 @@ function setTextStyle(menu: string, mark: string, attribute: string) {
 }
 setTextStyle("size-menu", "textSize", "size");
 setTextStyle("color-menu", "textColor", "color");
-for (const button of document.querySelectorAll<HTMLButtonElement>(".palette [popovertarget]")) {
+for (const button of document.querySelectorAll<HTMLButtonElement>(":is(.palette, .text-tools) [popovertarget]")) {
 	button.addEventListener("mousedown", event => event.preventDefault());
 }
 const figureMenu = element("figure-menu");

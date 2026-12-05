@@ -291,52 +291,75 @@
 	</div>
 	<div class="layout">
 		<aside class="palette">
-			<h2>Text format</h2>
-			<div class="format-row">
-				<button class="icon-button" data-command="bold" data-format="bold" title="Bold (Ctrl+B)"><svg class="icon"><use href="#i-bold"/></svg></button>
-				<button class="icon-button" data-command="italic" data-format="italic" title="Italic (Ctrl+I)"><svg class="icon"><use href="#i-italic"/></svg></button>
-				<button class="icon-button" data-command="underline" data-format="underline" title="Underline (Ctrl+U)"><svg class="icon"><use href="#i-underline"/></svg></button>
-				<button class="icon-button" data-command="highlight" data-format="highlight" title="Highlight"><svg class="icon"><use href="#i-highlight"/></svg></button>
-			</div>
-			<div class="format-row">
-				<button class="icon-button" data-text-align="left" title="Align left"><svg class="icon"><use href="#i-align-left"/></svg></button>
-				<button class="icon-button" data-text-align="center" title="Center"><svg class="icon"><use href="#i-align-center"/></svg></button>
-				<button class="icon-button" data-text-align="right" title="Align right"><svg class="icon"><use href="#i-align-right"/></svg></button>
-			</div>
-			<button popovertarget="size-menu" title="Text size"><svg class="icon"><use href="#i-size"/></svg><span>Size</span><span id="size-value" class="value">Normal</span></button>
-			<button popovertarget="color-menu" title="Text color"><svg class="icon"><use href="#i-color"/></svg><span>Color</span><span id="color-value" class="swatch value"></span></button>
-			<h2>Insert in text</h2>
-			<button data-command="link" data-format="link" title="Link"><svg class="icon"><use href="#i-link"/></svg><span>Link</span></button>
-			<button data-command="math" title="Formula"><svg class="icon"><use href="#i-formula"/></svg><span>Formula</span></button>
-			<button data-command="gap" title="Gap"><svg class="icon"><use href="#i-gap"/></svg><span>Gap</span></button>
-			<button data-command="circle" title="Circle to tick, for example in a table"><svg class="icon"><use href="#i-circle"/></svg><span>Answer circle</span></button>
-			<button data-command="answerLine" title="Line to write on, up to the end of the line"><svg class="icon"><use href="#i-answer-line"/></svg><span>Answer line</span></button>
-			<h2>Blocks</h2>
-			<button data-command="heading" title="Heading"><svg class="icon"><use href="#i-heading"/></svg><span>Heading</span></button>
-			<button data-command="text" title="Info text"><svg class="icon"><use href="#i-text"/></svg><span>Info text</span></button>
-			<button data-command="task" title="Task"><svg class="icon"><use href="#i-task"/></svg><span>Task</span></button>
-			<button data-command="choice" class="task-part" title="Multiple choice"><svg class="icon"><use href="#i-choice"/></svg><span>Multiple choice</span></button>
-			<button data-command="subtasks" class="task-part" title="Subtasks a), b), c)"><svg class="icon"><use href="#i-subtasks"/></svg><span>Subtasks</span></button>
-			<button data-command="solution" class="task-part" title="Worked solution, shown only in the solution"><svg class="icon"><use href="#i-solution"/></svg><span>Solution steps</span></button>
-			<button data-command="score" title="Point summary with the total points"><svg class="icon"><use href="#i-score"/></svg><span>Point summary</span></button>
-			<button data-command="grades" title="Grading scale that turns the total points into grades"><svg class="icon"><use href="#i-grades"/></svg><span>Grading scale</span></button>
-			<button data-command="bullets" title="Bullet list"><svg class="icon"><use href="#i-bullets"/></svg><span>Bullet list</span></button>
-			<button data-command="timeline" title="Timeline with dates or times"><svg class="icon"><use href="#i-timeline"/></svg><span>Timeline</span></button>
-			<button data-command="note" title="Sticky note for a hint"><svg class="icon"><use href="#i-note"/></svg><span>Sticky note</span></button>
-			<button data-command="hint" title="Hint that students turn over, fold open or cut out"><svg class="icon"><use href="#i-hint"/></svg><span>Hint</span></button>
-			<button data-command="lines" title="Writing space: lines, grid, millimetre paper or empty space"><svg class="icon"><use href="#i-lines"/></svg><span>Writing space</span></button>
-			<button data-command="table" title="Table"><svg class="icon"><use href="#i-table"/></svg><span>Table</span></button>
-			<button popovertarget="figure-menu" title="Figure: geometry, graphs and charts"><svg class="icon"><use href="#i-figure"/></svg><span>Figure</span></button>
-			<button data-command="arithmetic" title="Written calculation in squares: addition, subtraction, multiplication and division"><svg class="icon"><use href="#i-arithmetic"/></svg><span>Written calculation</span></button>
-			<button popovertarget="maths-menu" title="Primary maths: hundred square, number wall, clock and more"><svg class="icon"><use href="#i-maths"/></svg><span>Primary maths</span></button>
-			<button data-command="exercises" title="Exercise set: Heftrand fills in the numbers"><svg class="icon"><use href="#i-exercises"/></svg><span>Exercise set</span></button>
-			<button data-command="selfCheck" title="Self-check with a solution word or an answer pool; for a link to the solutions, add a QR code"><svg class="icon"><use href="#i-self-check"/></svg><span>Self-check</span></button>
-			<button data-command="qr" title="QR code"><svg class="icon"><use href="#i-qr"/></svg><span>QR code</span></button>
-			<button data-command="image" title="Image"><svg class="icon"><use href="#i-image"/></svg><span>Image</span></button>
-			<button data-command="pagebreak" title="Page break"><svg class="icon"><use href="#i-page-break"/></svg><span>Page break</span></button>
-			<button data-command="taskBank" title="Insert a copy of a task from another worksheet"><svg class="icon"><use href="#i-library"/></svg><span>Task from another worksheet…</span></button>
+			<input id="block-search" class="block-search" type="search" placeholder="Search blocks" aria-label="Search blocks" autocomplete="off">
+			<section class="block-group" data-group="text">
+				<h2><button class="group-toggle" aria-expanded="true"><svg class="icon small"><use href="#i-chevron"/></svg>In the text<span class="count"></span></button></h2>
+				<div class="group-blocks">
+					<button data-command="math" title="Formula"><svg class="icon"><use href="#i-formula"/></svg><span>Formula</span></button>
+					<button data-command="gap" title="Gap"><svg class="icon"><use href="#i-gap"/></svg><span>Gap</span></button>
+					<button data-command="circle" title="Circle to tick, for example in a table"><svg class="icon"><use href="#i-circle"/></svg><span>Answer circle</span></button>
+					<button data-command="answerLine" title="Line to write on, up to the end of the line"><svg class="icon"><use href="#i-answer-line"/></svg><span>Answer line</span></button>
+					<button data-command="link" data-format="link" title="Link"><svg class="icon"><use href="#i-link"/></svg><span>Link</span></button>
+				</div>
+			</section>
+			<section class="block-group" data-group="tasks">
+				<h2><button class="group-toggle" aria-expanded="true"><svg class="icon small"><use href="#i-chevron"/></svg>Tasks<span class="count"></span></button></h2>
+				<div class="group-blocks">
+					<button data-command="task" title="Task"><svg class="icon"><use href="#i-task"/></svg><span>Task</span></button>
+					<button data-command="choice" class="task-part" title="Multiple choice"><svg class="icon"><use href="#i-choice"/></svg><span>Multiple choice</span></button>
+					<button data-command="subtasks" class="task-part" title="Subtasks a), b), c)"><svg class="icon"><use href="#i-subtasks"/></svg><span>Subtasks</span></button>
+					<button data-command="solution" class="task-part" title="Worked solution, shown only in the solution"><svg class="icon"><use href="#i-solution"/></svg><span>Solution steps</span></button>
+					<button data-command="hint" title="Hint that students turn over, fold open or cut out"><svg class="icon"><use href="#i-hint"/></svg><span>Hint</span></button>
+					<button data-command="selfCheck" title="Self-check with a solution word or an answer pool; for a link to the solutions, add a QR code"><svg class="icon"><use href="#i-self-check"/></svg><span>Self-check</span></button>
+					<button data-command="lines" title="Writing space: lines, grid, millimetre paper or empty space"><svg class="icon"><use href="#i-lines"/></svg><span>Writing space</span></button>
+					<button data-command="taskBank" title="Insert a copy of a task from another worksheet"><svg class="icon"><use href="#i-library"/></svg><span>From library…</span></button>
+				</div>
+			</section>
+			<section class="block-group" data-group="mathematics">
+				<h2><button class="group-toggle" aria-expanded="true"><svg class="icon small"><use href="#i-chevron"/></svg>Mathematics<span class="count"></span></button></h2>
+				<div class="group-blocks">
+					<button popovertarget="figure-menu" title="Figure: geometry, graphs and charts"><svg class="icon"><use href="#i-figure"/></svg><span>Figure</span></button>
+					<button data-command="arithmetic" title="Written calculation in squares: addition, subtraction, multiplication and division"><svg class="icon"><use href="#i-arithmetic"/></svg><span>Written calculation</span></button>
+					<button popovertarget="maths-menu" title="Primary maths: hundred square, number wall, clock and more"><svg class="icon"><use href="#i-maths"/></svg><span>Primary maths</span></button>
+					<button data-command="exercises" title="Exercise set: Heftrand fills in the numbers"><svg class="icon"><use href="#i-exercises"/></svg><span>Exercise set</span></button>
+				</div>
+			</section>
+			<section class="block-group" data-group="grading">
+				<h2><button class="group-toggle" aria-expanded="true"><svg class="icon small"><use href="#i-chevron"/></svg>Grading<span class="count"></span></button></h2>
+				<div class="group-blocks">
+					<button data-command="score" title="Point summary with the total points"><svg class="icon"><use href="#i-score"/></svg><span>Point summary</span></button>
+					<button data-command="grades" title="Grading scale that turns the total points into grades"><svg class="icon"><use href="#i-grades"/></svg><span>Grading scale</span></button>
+				</div>
+			</section>
+			<section class="block-group" data-group="layout">
+				<h2><button class="group-toggle" aria-expanded="true"><svg class="icon small"><use href="#i-chevron"/></svg>Layout<span class="count"></span></button></h2>
+				<div class="group-blocks">
+					<button data-command="heading" title="Heading"><svg class="icon"><use href="#i-heading"/></svg><span>Heading</span></button>
+					<button data-command="text" title="Info text"><svg class="icon"><use href="#i-text"/></svg><span>Info text</span></button>
+					<button data-command="bullets" title="Bullet list"><svg class="icon"><use href="#i-bullets"/></svg><span>Bullet list</span></button>
+					<button data-command="timeline" title="Timeline with dates or times"><svg class="icon"><use href="#i-timeline"/></svg><span>Timeline</span></button>
+					<button data-command="note" title="Sticky note for a hint"><svg class="icon"><use href="#i-note"/></svg><span>Sticky note</span></button>
+					<button data-command="table" title="Table"><svg class="icon"><use href="#i-table"/></svg><span>Table</span></button>
+					<button data-command="image" title="Image"><svg class="icon"><use href="#i-image"/></svg><span>Image</span></button>
+					<button data-command="qr" title="QR code"><svg class="icon"><use href="#i-qr"/></svg><span>QR code</span></button>
+					<button data-command="pagebreak" title="Page break"><svg class="icon"><use href="#i-page-break"/></svg><span>Page break</span></button>
+				</div>
+			</section>
 			<input id="image-input" type="file" accept="image/*" hidden>
 		</aside>
+		<div id="text-tools" class="text-tools" role="toolbar" aria-label="Format the selected text" hidden>
+			<button class="icon-button" data-command="bold" data-format="bold" title="Bold (Ctrl+B)"><svg class="icon"><use href="#i-bold"/></svg></button>
+			<button class="icon-button" data-command="italic" data-format="italic" title="Italic (Ctrl+I)"><svg class="icon"><use href="#i-italic"/></svg></button>
+			<button class="icon-button" data-command="underline" data-format="underline" title="Underline (Ctrl+U)"><svg class="icon"><use href="#i-underline"/></svg></button>
+			<button class="icon-button" data-command="highlight" data-format="highlight" title="Highlight"><svg class="icon"><use href="#i-highlight"/></svg></button>
+			<span class="separator"></span>
+			<button class="icon-button" data-text-align="left" title="Align left"><svg class="icon"><use href="#i-align-left"/></svg></button>
+			<button class="icon-button" data-text-align="center" title="Center"><svg class="icon"><use href="#i-align-center"/></svg></button>
+			<button class="icon-button" data-text-align="right" title="Align right"><svg class="icon"><use href="#i-align-right"/></svg></button>
+			<span class="separator"></span>
+			<button class="icon-button" popovertarget="size-menu" title="Text size"><svg class="icon"><use href="#i-size"/></svg><span id="size-value" class="value">Normal</span></button>
+			<button class="icon-button" popovertarget="color-menu" title="Text color"><svg class="icon"><use href="#i-color"/></svg><span id="color-value" class="swatch value"></span></button>
+		</div>
 		<div id="figure-menu" class="menu figure-menu" popover></div>
 		<div id="maths-menu" class="menu figure-menu" popover></div>
 		<div id="image-menu" class="menu image-menu" popover>

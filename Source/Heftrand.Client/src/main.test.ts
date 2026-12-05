@@ -712,6 +712,105 @@ describe("text format", () => {
 		editor.commands.setTextSelection(3);
 		expect(insertButtons.map(button => button.disabled)).toEqual([false, false, false, false, false]);
 	});
+
+	it("shows the text tools at a text selection and hides them when it collapses, a block is selected or the editor loses the focus", () => {
+		const tools = element("text-tools");
+		editor.commands.setContent("<p>Fractions are important.</p>");
+		expect(tools.hidden).toBe(true);
+
+		editor.commands.setTextSelection({ from: 1, to: 10 });
+		expect(tools.hidden).toBe(false);
+		editor.commands.setTextSelection(5);
+		expect(tools.hidden).toBe(true);
+		editor.commands.setNodeSelection(0);
+		expect(tools.hidden).toBe(true);
+		editor.commands.setTextSelection({ from: 1, to: 10 });
+		editor.view.dom.dispatchEvent(new FocusEvent("blur"));
+		expect(tools.hidden).toBe(true);
+	});
+
+	it("puts the text tools above the selection, or below it where the toolbar would cover them", () => {
+		const tools = element("text-tools");
+		Object.defineProperties(tools, { offsetWidth: { value: 300, configurable: true }, offsetHeight: { value: 30, configurable: true } });
+		const coords = vi.spyOn(editor.view, "coordsAtPos");
+		editor.commands.setContent("<p>Fractions are important.</p>");
+		for (const [top, expected] of [[200, "164px"], [20, "46px"]] as const) {
+			coords.mockReturnValue({ left: 250, right: 250, top, bottom: top + 20 });
+			editor.commands.setTextSelection({ from: 1, to: 10 });
+
+			expect([tools.style.left, tools.style.top]).toEqual(["250px", expected]);
+			editor.commands.setTextSelection(1);
+		}
+		coords.mockRestore();
+		Reflect.deleteProperty(tools, "offsetWidth");
+		Reflect.deleteProperty(tools, "offsetHeight");
+	});
+
+	it("makes the selected text bold with the button in the text tools", () => {
+		editor.commands.setContent("<p>Fractions are important.</p>");
+		editor.commands.setTextSelection({ from: 15, to: 24 });
+		click(".text-tools [data-command=bold]");
+
+		expect(editor.getJSON().content![0].content![1]).toEqual({ type: "text", text: "important", marks: [{ type: "bold" }] });
+		expect(pressed(".text-tools [data-format=bold]")).toBe("true");
+	});
+});
+
+describe("side panel", () => {
+	const editor = (document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+	const group = (name: string) => document.querySelector<HTMLElement>(`.block-group[data-group=${name}]`)!;
+	const search = element<HTMLInputElement>("block-search");
+	const shown = () => [...document.querySelectorAll<HTMLElement>(".block-group:not([hidden]) .group-blocks:not([hidden]) button:not([hidden])")].map(button => button.textContent);
+
+	it("groups the blocks with their number and opens and closes a group, remembering it", () => {
+		const toggle = group("grading").querySelector<HTMLButtonElement>(".group-toggle")!;
+		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["5", "8", "4", "2", "9"]);
+
+		toggle.click();
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(group("grading").querySelector<HTMLElement>(".group-blocks")!.hidden).toBe(true);
+		expect(JSON.parse(localStorage.getItem("heftrand.closedBlockGroups")!)).toEqual(["grading"]);
+		toggle.click();
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+		expect(group("grading").querySelector<HTMLElement>(".group-blocks")!.hidden).toBe(false);
+		expect(JSON.parse(localStorage.getItem("heftrand.closedBlockGroups")!)).toEqual([]);
+	});
+
+	it("filters the blocks by their label and title, also in closed groups, and clears the search with Escape", () => {
+		group("grading").querySelector<HTMLButtonElement>(".group-toggle")!.click();
+		type(search, "points");
+		expect(shown()).toEqual(["Point summary", "Grading scale"]);
+		expect([group("tasks").hidden, group("grading").hidden]).toEqual([true, false]);
+
+		press(search, "Escape");
+		expect(search.value).toBe("");
+		expect(shown()).not.toContain("Point summary");
+		expect(shown()).toHaveLength(26);
+		group("grading").querySelector<HTMLButtonElement>(".group-toggle")!.click();
+	});
+
+	it("inserts a formula at the cursor with the button in the side panel", async () => {
+		editor.commands.setContent("<p>Half is </p>");
+		editor.commands.setTextSelection(9);
+		document.querySelector<HTMLButtonElement>(".palette [data-command=math]")!.click();
+		const input = [...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-1)!;
+		input.value = "\\frac{1}{2}";
+		press(input, "Enter");
+		await until(() => editor.getJSON().content![0].content!.length > 1, "the formula");
+
+		expect(editor.getJSON().content![0].content![1]).toEqual({ type: "math", attrs: { latex: "\\frac{1}{2}" } });
+	});
+
+	it("inserts the first block whose label matches with Enter, before blocks that match only by their title", () => {
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		type(search, "tab");
+		const enter = press(search, "Enter");
+
+		expect(enter.defaultPrevented).toBe(true);
+		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "table"]);
+		press(search, "Escape");
+	});
 });
 
 describe("blocks menu", () => {
@@ -800,12 +899,15 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Primary maths", "Exercise set", "Self-check", "QR code", "Image", "Page break", "Task from another worksheet…",
+		expect(shown()).toEqual(["Task", "Multiple choice", "Subtasks", "Solution steps", "Hint", "Self-check", "Writing space", "From library…",
+			"Figure", "Written calculation", "Primary maths", "Exercise set",
+			"Point summary", "Grading scale",
+			"Heading", "Info text", "Bullet list", "Timeline", "Sticky note", "Table", "Image", "QR code", "Page break",
 			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowUp");
-		expect(menu.querySelector("[aria-selected=true]")!.textContent).toBe("Info text");
+		expect(menu.querySelector("[aria-selected=true]")!.textContent).toBe("Multiple choice");
 
 		editor.commands.insertContent("tab");
 		expect(shown()).toEqual(["Table"]);
