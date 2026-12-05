@@ -1,7 +1,7 @@
 import { Node, type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
-import { addLines, angleAt, angleSpan, colors, directionOf, editLine, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
+import { addLines, angleAt, angleSpan, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import { editValue } from "./popover";
 
 type Tool = "select" | "point" | "segment" | "ray" | "line" | "polygon" | "circle" | "angle" | "text";
@@ -150,7 +150,9 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 		case "text":
 			return { icon: "text", name: t("Free text"), note: shape.text };
 		case "axes":
-			return { icon: "axes", name: t("Coordinate system"), note: `x ${shape.x.map(number).join(" … ")}, y ${shape.y.map(number).join(" … ")}` };
+			return { icon: "axes", name: t("Coordinate system"), note: `x ${shape.x.range.map(number).join(" … ")}, y ${shape.y.range.map(number).join(" … ")}` };
+		case "tick":
+			return { icon: "axes", name: t("Tick at {axis} = {value}", { axis: shape.axis, value: number(shape.value) }), note: shape.label ?? "" };
 		case "graph":
 			return { icon: "graph", name: `y = ${shape.formula}`, note: "" };
 	}
@@ -288,14 +290,17 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 
 	const partsView = (figure: FigureModel) => {
 		const groups: { title: string; items: { line: number; icon: string; name: string; note: string; hidden?: boolean; solutionOnly: boolean }[] }[] = [
-			{ title: t("Points"), items: [...figure.points].map(([name, point]) => ({ line: point.line, icon: "point", name: t("Point {name}", { name }), note: `(${number(point.x)} | ${number(point.y)})`, hidden: point.hidden, solutionOnly: point.solutionOnly })) },
+			{ title: t("Points"), items: [...figure.points].map(([name, point]) => {
+				const { x, y } = inUnits(figure, point);
+				return { line: point.line, icon: "point", name: t("Point {name}", { name }), note: `(${number(x)} | ${number(y)})`, hidden: point.hidden, solutionOnly: point.solutionOnly };
+			}) },
 			{ title: t("Lines and shapes"), items: [] },
 			{ title: t("Angles"), items: [] },
 			{ title: t("Texts"), items: [] },
 			{ title: t("Functions"), items: [] },
 		];
 		for (const shape of figure.shapes) {
-			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : shape.kind === "axes" || shape.kind === "graph" ? 4 : 1;
+			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : shape.kind === "axes" || shape.kind === "graph" || shape.kind === "tick" ? 4 : 1;
 			groups[group].items.push({ line: shape.line, solutionOnly: shape.solutionOnly, ...describe(figure, shape) });
 		}
 		const parts = element("div", "figure-parts");
@@ -352,7 +357,8 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}));
 		head.lastElementChild!.append(icon("delete"));
 		if (point) {
-			const [name, { x, y, hidden, label }] = point;
+			const [name, { hidden, label }] = point;
+			const { x, y } = inUnits(figure, point[1]);
 			const pair = box.appendChild(element("div", "pair"));
 			pair.append(
 				field("x", String(x), value => commit(movePoint(source, name, Number(value) || 0, y)), { type: "number" }),
@@ -379,14 +385,24 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			box.append(field(t("Free text"), shape.text, value => change(tokens => withQuoted(tokens, value))));
 		} else if (shape?.kind === "axes") {
 			for (const axis of ["x", "y"] as const) {
-				const [from, to] = shape[axis];
+				const { range: [from, to], unit, name, numbersOnlyInSolution } = shape[axis];
 				const range = (low: number, high: number) => low < high && change(tokens => withOption(tokens, axis, `${low}..${high}`));
 				const pair = box.appendChild(element("div", "pair"));
 				pair.append(
-					field(t("{axis} from", { axis }), String(from), value => range(Math.round(Number(value) || 0), to), { type: "number" }),
-					field(t("{axis} to", { axis }), String(to), value => range(from, Math.round(Number(value) || 0)), { type: "number" }),
+					field(t("{axis} from", { axis }), String(from), value => range(Number(value) || 0, to), { type: "number" }),
+					field(t("{axis} to", { axis }), String(to), value => range(from, Number(value) || 0), { type: "number" }),
+				);
+				box.append(
+					field(t("Centimetres per unit on {axis}", { axis }), String(unit), value => Number(value) > 0 && change(tokens => withOption(tokens, `${axis}unit`, Number(value) === 1 ? undefined : String(Number(value)))), { type: "number" }),
+					field(t("Name of the {axis} axis", { axis }), name, value => change(tokens => withOption(tokens, `${axis}name`, value.trim() && value.trim() !== axis ? value.trim() : undefined))),
+					checkbox(t("Numbers on {axis} only in the solution", { axis }), numbersOnlyInSolution, on => change(tokens => withOption(tokens, `${axis}numbers`, on ? "solution" : undefined))),
 				);
 			}
+		} else if (shape?.kind === "tick") {
+			box.append(
+				field(t("At"), String(shape.value), value => Number.isFinite(Number(value)) && value !== "" && change(tokens => tokens.map((token, index) => index === 1 ? String(Number(value)) : token)), { type: "number" }),
+				field(t("Label"), shape.label ?? "", value => change(tokens => withQuoted(tokens, value || undefined)), { placeholder: number(shape.value) }),
+			);
 		} else if (shape?.kind === "graph") {
 			const options = (tokens: string[]) => tokens.filter(token => token === "solution" || token.startsWith("color="));
 			box.append(field("y =", shape.formula, value => change(tokens => ["graph", "y", "=", value.trim(), ...options(tokens)])));
@@ -438,7 +454,8 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				return near;
 			}
 			const name = nextPointName(figure);
-			next = addLines(next, `${name} = (${p.x}, ${p.y})`);
+			const { x, y } = inUnits(figure, p);
+			next = addLines(next, `${name} = (${x}, ${y})`);
 			figure = parseFigure(next);
 			return name;
 		};
@@ -509,7 +526,8 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			case "text": {
 				const text = await editValue(editor, anchor, { label: t("Free text"), value: "" });
 				if (text) {
-					add(`text (${p.x}, ${p.y}) "${text.replace(/"/g, "'")}"`);
+					const { x, y } = inUnits(figure, p);
+					add(`text (${x}, ${y}) "${text.replace(/"/g, "'")}"`);
 				}
 				break;
 			}
@@ -559,7 +577,8 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		const move = (event: PointerEvent) => {
 			const at = toCm(event);
 			if (start && name) {
-				source = movePoint(original, name, start.x + at.x - grabbed.x, start.y + at.y - grabbed.y);
+				const moved = inUnits(figure, { x: start.x + at.x - grabbed.x, y: start.y + at.y - grabbed.y });
+				source = movePoint(original, name, moved.x, moved.y);
 			} else if (ray && (ray.kind === "ray" || ray.kind === "line")) {
 				const from = figure.points.get(ray.from)!;
 				source = turnRay(original, figure, ray.line, Math.round(directionOf(from, at)), Math.max(0.5, round(Math.hypot(at.x - from.x, at.y - from.y))));

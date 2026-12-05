@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { addLines, angleAt, editLine, figureTemplates, linesOf, movePoint, nextPointName, parseFigure, renderFigure, turnRay, withOption, withQuoted } from "./figure";
+import { addLines, angleAt, editLine, figureTemplates, inUnits, linesOf, movePoint, nextPointName, parseFigure, renderFigure, turnRay, withOption, withQuoted } from "./figure";
 
 const texts = (svg: string, className: string) => [...svg.matchAll(new RegExp(`class="${className}"[^>]*>([^<]*)<`, "g"))].map(match => match[1]);
 const place = (svg: string, className: string, text: string) => {
@@ -192,7 +192,7 @@ describe("figures", () => {
 		const ys = (line: number) => [...path(line).matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g)].map(match => -Number(match[1]));
 
 		expect(figure.errors).toEqual([]);
-		expect(figure.shapes[1]).toMatchObject({ kind: "graph", formula: "x^2", solutionOnly: false, x: [-3, 3], y: [-1, 4] });
+		expect(figure.shapes[1]).toMatchObject({ kind: "graph", formula: "x^2", solutionOnly: false, axes: { x: { range: [-3, 3] }, y: { range: [-1, 4] } } });
 		expect(figure.shapes[2]).toMatchObject({ kind: "graph", formula: "1/x", solutionOnly: true });
 		expect(path(1)).toMatch(/^M-2 -4L/);
 		expect(Math.max(...ys(1))).toBe(4);
@@ -203,6 +203,36 @@ describe("figures", () => {
 		expect(parseFigure("graph y = x").errors[0].message).toBe("A graph needs axes in a line above it");
 		expect(parseFigure("axes x=-1..1 y=-1..1\ngraph y = 2z").errors[0].message).toBe("Write the function like y = 0.5x^2 - 1");
 		expect(linesOf(figure, 0)).toEqual([0, 1, 2]);
+	});
+
+	it("scales each axis by its centimetres per unit, with numbers far enough apart, and takes coordinates in its units", () => {
+		const figure = parseFigure("axes x=0..100 y=0..3 xunit=0.1 yunit=2 yname=\"Weg in m\" xnumbers=solution\nP = (50, 1.5)\ngraph y = x / 50");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.scale).toEqual({ x: 0.1, y: 2 });
+		expect(figure.points.get("P")).toMatchObject({ x: 5, y: 3 });
+		expect(inUnits(figure, { x: 5, y: 3 })).toEqual({ x: 50, y: 1.5 });
+		expect(svg).toContain('<line x1="0" y1="0" x2="10.5" y2="0"/><line x1="0" y1="0" x2="0" y2="-6.5"/>');
+		expect(texts(svg, "figure-number figure-solution")).toEqual(["10", "20", "30", "40", "50", "60", "70", "80", "90", "100", "0"]);
+		expect(texts(svg, "figure-number")).toEqual(["1", "2", "3"]);
+		expect(texts(svg, "figure-label")).toEqual(["x", "Weg in m"]);
+		expect(/<g data-line="2"><path d="M0 0L[^"]*L10 -4"/.test(svg)).toBe(true);
+		expect(parseFigure("axes x=0..1 y=0..1 xunit=0").errors[0].message).toBe("Write the centimetres per unit like xunit=0.5");
+	});
+
+	it("puts listed ticks on an axis instead of the numbered ones", () => {
+		const figure = parseFigure("axes x=0..1 y=-1..1 xunit=8\nxtick 0.5 \"½\"\nxtick 1\nxtick 0,25 solution");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[1]).toMatchObject({ kind: "tick", axis: "x", value: 0.5, label: "½" });
+		expect(texts(svg, "figure-number")).toEqual(["-1", "1", "½", "1"]);
+		expect(texts(svg, "figure-number figure-solution")).toEqual(["0.25"]);
+		expect(svg).toContain('<g data-line="1"><line x1="4" y1="0.08" x2="4" y2="-0.08"/></g>');
+		expect(svg).toContain('<g data-line="3" class="figure-solution"><line x1="2"');
+		expect(parseFigure("xtick 1").errors[0].message).toBe("A tick needs axes in a line above it");
+		expect(linesOf(figure, 0)).toEqual([0, 1, 2, 3]);
 	});
 
 	it("shows any point, line or shape marked as solution only in the solution, in the colour of answers unless it has its own", () => {

@@ -5,7 +5,9 @@ import { parseFormula } from "./formula";
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
  * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
- * and `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1`. `solution` at the end of a line shows the element only in the solution.
+ * and `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1` and `xtick 0.5 "½"`. `solution` at the end of a line shows the element only in the solution.
+ * Axes take the centimetres per unit, like `xunit=0.1`, a name, like `yname="Weg in m"`, and `xnumbers=solution` to show their numbers only
+ * in the solution. Coordinates are then in the units of the first axes.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
  * a light fill of one, like `triangle A B C fill=green`.
  */
@@ -14,6 +16,8 @@ export interface Figure {
 	shapes: Shape[];
 	/** Squared paper with 5 mm squares or millimetre paper behind the figure. */
 	grid?: "squares" | "mm";
+	/** Centimetres per unit of the coordinates, from the first axes. */
+	scale: { x: number; y: number };
 	errors: { line: number; message: string }[];
 }
 
@@ -38,11 +42,20 @@ type ShapeData =
 	| { kind: "arc"; center: string; radius: number; from: Direction; to: Direction }
 	| { kind: "angle"; vertex: string; from: Direction; to: Direction; reflex: boolean; right: boolean; corner: boolean; label?: string; solution?: string }
 	| { kind: "text"; at: { x: number; y: number } | string; text: string }
-	| { kind: "axes"; x: Range; y: Range }
-	| { kind: "graph"; formula: string; term: (x: number) => number; x: Range; y: Range };
+	| Axes
+	| { kind: "graph"; formula: string; term: (x: number) => number; axes: Axes }
+	| { kind: "tick"; axis: "x" | "y"; value: number; label?: string; axes: Axes };
 
-/** From and to on an axis, one unit to the centimetre. */
-type Range = [number, number];
+type Axes = { kind: "axes"; x: Axis; y: Axis };
+
+export interface Axis {
+	/** From and to, in units. */
+	range: [number, number];
+	/** Centimetres per unit. */
+	unit: number;
+	name: string;
+	numbersOnlyInSolution: boolean;
+}
 
 /** An element of the figure and the line of the source it is written in, counted from 0. */
 export type Shape = ShapeData & { line: number; color?: string; solutionOnly: boolean };
@@ -56,10 +69,13 @@ const degreesPattern = /^(-?\d+(?:\.\d+)?)°?$/;
 export const labelPositions = ["right", "above-right", "above", "above-left", "left", "below-left", "below", "below-right"];
 
 export function parseFigure(source: string): Figure {
-	const figure: Figure = { points: new Map(), shapes: [], errors: [] };
+	const lines = source.split("\n").map(text => [...text.matchAll(tokenPattern)].map(([, key, value, bare, quoted, pair, word]): Token =>
+		key !== undefined ? { key, value: value ?? bare } : quoted !== undefined ? { quoted } : pair !== undefined ? { pair } : { word }));
+	const first = lines.find(tokens => tokens[0]?.word === "axes");
+	const unit = (name: string) => Number(first?.find(token => token.key === name)?.value ?? 1) || 1;
+	const figure: Figure = { points: new Map(), shapes: [], scale: { x: unit("xunit"), y: unit("yunit") }, errors: [] };
 	source.split("\n").forEach((text, index) => {
-		const tokens = [...text.matchAll(tokenPattern)].map(([, key, value, bare, quoted, pair, word]) =>
-			key !== undefined ? { key, value: value ?? bare } : quoted !== undefined ? { quoted } : pair !== undefined ? { pair } : { word });
+		const tokens = lines[index];
 		if (tokens.length === 0 || tokens[0].word?.startsWith("//")) {
 			return;
 		}
@@ -106,7 +122,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		if (label !== undefined && !labelPositions.includes(label)) {
 			throw new Error(t("Place labels above, below, left, right or like above-left"));
 		}
-		figure.points.set(command, { ...coordinates(tokens[2].pair), hidden: words.includes("hidden"), solutionOnly, label, line });
+		figure.points.set(command, { ...inCentimetres(figure, coordinates(tokens[2].pair)), hidden: words.includes("hidden"), solutionOnly, label, line });
 		return;
 	}
 	const [color, fill] = ["color", "fill"].map(option);
@@ -155,7 +171,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			return;
 		}
 		case "text": {
-			const at = tokens[1]?.pair !== undefined ? coordinates(tokens[1].pair) : point(rest[0]);
+			const at = tokens[1]?.pair !== undefined ? inCentimetres(figure, coordinates(tokens[1].pair)) : point(rest[0]);
 			add({ kind: "text", at, text: quoted ?? "" });
 			return;
 		}
@@ -166,31 +182,51 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			figure.grid = rest[0] === "mm" ? "mm" : "squares";
 			return;
 		case "axes": {
-			const range = (name: string): Range => {
+			const axis = (name: "x" | "y"): Axis => {
 				const [, from, to] = /^(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)$/.exec(option(name) ?? "") ?? [];
 				if (from === undefined || Number(from) >= Number(to)) {
 					throw new Error(t("Write the axes like axes x=-4..4 y=-2..6"));
 				}
-				return [Number(from), Number(to)];
+				const unit = Number(option(`${name}unit`) ?? 1);
+				if (!(unit > 0)) {
+					throw new Error(t("Write the centimetres per unit like xunit=0.5"));
+				}
+				return { range: [Number(from), Number(to)], unit, name: option(`${name}name`) ?? name, numbersOnlyInSolution: option(`${name}numbers`) === "solution" };
 			};
-			add({ kind: "axes", x: range("x"), y: range("y") });
+			add({ kind: "axes", x: axis("x"), y: axis("y") });
 			return;
 		}
-		case "graph": {
+		case "graph":
+		case "xtick":
+		case "ytick": {
 			const axes = figure.shapes.filter(shape => shape.kind === "axes").at(-1);
 			if (axes?.kind !== "axes") {
-				throw new Error(t("A graph needs axes in a line above it"));
+				throw new Error(command === "graph" ? t("A graph needs axes in a line above it") : t("A tick needs axes in a line above it"));
+			}
+			if (command !== "graph") {
+				add({ kind: "tick", axis: command === "xtick" ? "x" : "y", value: number(rest[0]?.replace(",", ".")), label: quoted, axes });
+				return;
 			}
 			let formula = text.trim().replace(/^graph\s+(?:y\s*=)?/, "");
 			while (/\s(?:color=\S+|solution)$/.test(formula)) {
 				formula = formula.replace(/\s+\S+$/, "");
 			}
 			formula = formula.trim();
-			add({ kind: "graph", formula, term: parseFormula(formula), x: axes.x, y: axes.y });
+			add({ kind: "graph", formula, term: parseFormula(formula), axes });
 			return;
 		}
 	}
 	throw new Error(t("Not understood: {line}", { line: command ?? "" }));
+}
+
+/** Where coordinates in the units of the axes lie on paper, in cm. */
+function inCentimetres(figure: Figure, p: { x: number; y: number }) {
+	return { x: p.x * figure.scale.x, y: p.y * figure.scale.y };
+}
+
+/** The coordinates in the units of the axes of a place on paper, to 0.1, as the teacher would write them. */
+export function inUnits(figure: Figure, p: { x: number; y: number }) {
+	return { x: Math.round(p.x / figure.scale.x * 10) / 10, y: Math.round(p.y / figure.scale.y * 10) / 10 };
 }
 
 function coordinates(pair: string): { x: number; y: number } {
@@ -278,7 +314,8 @@ function pointsOf(shape: Shape): string[] {
 		case "angle": return [shape.vertex, ...toward(shape.from), ...toward(shape.to)];
 		case "text": return typeof shape.at === "string" ? [shape.at] : [];
 		case "axes":
-		case "graph": return [];
+		case "graph":
+		case "tick": return [];
 	}
 }
 
@@ -286,7 +323,7 @@ function pointsOf(shape: Shape): string[] {
 export function linesOf(figure: Figure, line: number): number[] {
 	const point = [...figure.points].find(([, candidate]) => candidate.line === line)?.[0];
 	const axes = figure.shapes.some(shape => shape.line === line && shape.kind === "axes");
-	const graphs = axes ? figure.shapes.filter(shape => shape.kind === "graph" && shape.line > line) : [];
+	const graphs = axes ? figure.shapes.filter(shape => (shape.kind === "graph" || shape.kind === "tick") && shape.line > line) : [];
 	return [line, ...point === undefined ? [] : figure.shapes.filter(shape => pointsOf(shape).includes(point)).map(shape => shape.line), ...graphs.map(shape => shape.line)];
 }
 
@@ -444,6 +481,21 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		const tint = color && className !== "figure-answer" ? ` data-color="${color}"` : "";
 		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, attributes: `class="${className}${selected}"${data}${tint}` });
 	};
+	/** A tick on an axis with its number or label, below the x axis and left of the y axis, or both at the corner where they cross. */
+	const tick = (axes: Axes, axis: "x" | "y", value: number, label: string, onlyInSolution: boolean, corner = false) => {
+		const crossing = crossingOf(axes);
+		const p = axis === "x" ? { x: value * axes.x.unit, y: crossing.y * axes.y.unit } : { x: crossing.x * axes.x.unit, y: value * axes.y.unit };
+		const size = 0.08;
+		if (!corner) {
+			parts.push(axis === "x"
+				? `<line x1="${n(p.x)}" y1="${n(-p.y + size)}" x2="${n(p.x)}" y2="${n(-p.y - size)}"/>`
+				: `<line x1="${n(p.x - size)}" y1="${n(-p.y)}" x2="${n(p.x + size)}" y2="${n(-p.y)}"/>`);
+		}
+		const shown = solutionOnly;
+		solutionOnly ||= onlyInSolution;
+		text(label, "figure-number", (w, h) => [corner ? { x: p.x - labelGap - w, y: p.y - labelGap - h } : axis === "x" ? { x: p.x, y: p.y - size - labelGap - h } : { x: p.x - size - labelGap - w, y: p.y }]);
+		solutionOnly = shown;
+	};
 	const ends: string[] = [];
 	const away = new Map<string, { x: number; y: number }>([...figure.points.keys()].map(name => [name, { x: 0, y: 0 }]));
 	const push = (name: string, degrees: number) => {
@@ -585,45 +637,49 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				break;
 			}
 			case "axes": {
-				const [[left, right], [bottom, top]] = [shape.x, shape.y];
-				const origin = { x: Math.min(Math.max(0, left), right), y: Math.min(Math.max(0, bottom), top) };
-				const xEnd = { x: right + 0.5, y: origin.y };
-				const yEnd = { x: origin.x, y: top + 0.5 };
+				const { x: across, y: up } = shape;
+				const crossing = crossingOf(shape);
+				const origin = { x: crossing.x * across.unit, y: crossing.y * up.unit };
+				const xEnd = { x: across.range[1] * across.unit + 0.5, y: origin.y };
+				const yEnd = { x: origin.x, y: up.range[1] * up.unit + 0.5 };
 				const arrow = (end: { x: number; y: number }, along: { x: number; y: number }) => {
 					const wing = (side: number) => `${n(end.x - 0.2 * along.x - side * 0.1 * along.y)} ${n(-(end.y - 0.2 * along.y + side * 0.1 * along.x))}`;
 					parts.push(`<path d="M${wing(1)} L${n(end.x)} ${n(-end.y)} L${wing(-1)}"/>`);
 				};
-				line({ x: left, y: origin.y }, xEnd);
-				line({ x: origin.x, y: bottom }, yEnd);
+				line({ x: across.range[0] * across.unit, y: origin.y }, xEnd);
+				line({ x: origin.x, y: up.range[0] * up.unit }, yEnd);
 				arrow(xEnd, { x: 1, y: 0 });
 				arrow(yEnd, { x: 0, y: 1 });
-				const tick = 0.08;
-				for (let x = Math.ceil(left); x <= right; x++) {
-					if (x !== origin.x) {
-						parts.push(`<line x1="${n(x)}" y1="${n(-origin.y + tick)}" x2="${n(x)}" y2="${n(-origin.y - tick)}"/>`);
-						text(number(x), "figure-number", (w, h) => [{ x, y: origin.y - tick - labelGap - h }]);
+				const automatic = (["x", "y"] as const).filter(axis => !figure.shapes.some(other => other.kind === "tick" && other.axes === shape && other.axis === axis));
+				for (const axis of automatic) {
+					const { range: [from, to], unit: size, numbersOnlyInSolution } = shape[axis];
+					const step = stepFor(size);
+					for (let index = Math.ceil(from / step - 1e-9); index * step <= to + 1e-9; index++) {
+						const value = Number((index * step).toPrecision(12));
+						if (value !== crossing[axis]) {
+							tick(shape, axis, value, number(value), numbersOnlyInSolution);
+						}
 					}
 				}
-				for (let y = Math.ceil(bottom); y <= top; y++) {
-					if (y !== origin.y) {
-						parts.push(`<line x1="${n(origin.x - tick)}" y1="${n(-y)}" x2="${n(origin.x + tick)}" y2="${n(-y)}"/>`);
-						text(number(y), "figure-number", w => [{ x: origin.x - tick - labelGap - w, y }]);
-					}
+				if (automatic.length === 2 && crossing.x === 0 && crossing.y === 0) {
+					tick(shape, "x", 0, "0", across.numbersOnlyInSolution || up.numbersOnlyInSolution, true);
 				}
-				if (origin.x === 0 && origin.y === 0) {
-					text("0", "figure-number", (w, h) => [{ x: -labelGap - w, y: -labelGap - h }]);
-				}
-				text("x", "figure-label", (w, h) => [{ x: xEnd.x, y: origin.y - 0.15 - labelGap - h }]);
-				text("y", "figure-label", w => [{ x: origin.x - 0.15 - labelGap - w, y: yEnd.y }]);
+				text(across.name, "figure-label", (w, h) => [{ x: xEnd.x - Math.max(0, w - 0.15), y: origin.y - 0.15 - labelGap - h }]);
+				text(up.name, "figure-label", w => [{ x: origin.x - 0.15 - labelGap - w, y: yEnd.y }]);
 				break;
 			}
+			case "tick":
+				tick(shape.axes, shape.axis, shape.value, shape.label ?? number(shape.value), false);
+				break;
 			case "graph": {
-				const [[left, right], [bottom, top]] = [shape.x, shape.y];
-				const steps = Math.ceil((right - left) * 20);
+				const { x: across, y: up } = shape.axes;
+				const [left, right] = across.range;
+				const [bottom, top] = [up.range[0] * up.unit, up.range[1] * up.unit];
+				const steps = Math.ceil((right - left) * across.unit * 20);
 				const at = (step: number) => {
 					const x = left + (right - left) * step / steps;
-					const y = shape.term(x);
-					return Number.isFinite(y) ? { x, y } : undefined;
+					const y = shape.term(x) * up.unit;
+					return Number.isFinite(y) ? { x: x * across.unit, y } : undefined;
 				};
 				let path = "";
 				let open = false;
@@ -762,6 +818,22 @@ function crossing(a: { x: number; y: number }, b: { x: number; y: number }, box:
 		}
 	}
 	return end > start ? (end - start) * Math.hypot(dx, dy) : 0;
+}
+
+/** Where the axes cross, in units: at 0, or at the end of an axis whose range leaves 0 out. */
+function crossingOf(axes: Axes) {
+	const clamp = ({ range: [from, to] }: Axis) => Math.min(Math.max(0, from), to);
+	return { x: clamp(axes.x), y: clamp(axes.y) };
+}
+
+/** The step between numbers on an axis: 1, 2 or 5 times a power of ten, at least 0.8 cm apart and at least 1. */
+function stepFor(unit: number) {
+	for (let power = 1; ; power *= 10) {
+		const step = [1, 2, 5].map(factor => factor * power).find(candidate => candidate * unit >= 0.8);
+		if (step !== undefined) {
+			return step;
+		}
+	}
 }
 
 /**
