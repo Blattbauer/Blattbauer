@@ -1243,6 +1243,83 @@ main {
 	color: var(--muted);
 }
 
+.library[data-view="package"] #library-search,
+.library[data-view="package"] .library-filters {
+	display: none;
+}
+
+.library-main {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	background: white;
+}
+
+.library-main .library-list {
+	flex: 1;
+}
+
+.library-package {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	padding: 1rem 1.5rem 0.25rem 1.75rem;
+}
+
+.library-package[hidden] {
+	display: none;
+}
+
+.library-package input,
+.library-package textarea {
+	max-width: 40rem;
+	font: inherit;
+	padding: 0.45rem 0.7rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+
+#package-title {
+	font-size: 1.1rem;
+	font-weight: 600;
+}
+
+#package-description {
+	resize: vertical;
+}
+
+.library-package .hint {
+	margin: 0;
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+
+.library[data-view="package"] .library-list {
+	padding-left: 1.75rem;
+}
+
+.library-list .entry-grip {
+	position: absolute;
+	top: 50%;
+	left: -1.35rem;
+	display: flex;
+	color: var(--muted);
+	cursor: grab;
+	transform: translateY(-50%);
+}
+
+.library-list li.dragging {
+	opacity: 0.5;
+}
+
+.library-list li.drop-before {
+	box-shadow: inset 0 2px var(--accent);
+}
+
+.library-list li.drop-after {
+	box-shadow: inset 0 -2px var(--accent);
+}
+
 .library-list {
 	--grade-column: 5.5rem;
 	--difficulty-column: 7.5rem;

@@ -18,6 +18,7 @@ import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, s
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { showFooter, showHeaders, solutionCopy } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
+import { type Package, packageFile, parsePackage, serializePackage } from "./package";
 import { Repository, type Settings } from "./git/repository";
 import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
@@ -253,7 +254,38 @@ async function showFiles() {
 	}
 	const sorted = (values: Iterable<string>) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
 	setSuggestions(sorted(folders), sorted(entries.flatMap(entry => entry.topics)));
-	updateLibrary(entries, currentFile);
+	updateLibrary(entries, currentFile, await packagesOf(entries));
+}
+
+async function packagesOf(entries: Entry[]): Promise<Map<string, Package>> {
+	const packages = new Map<string, Package>();
+	for (const folder of new Set(entries.map(entry => entry.folder).filter(Boolean))) {
+		const source = await repository!.read(`${folder}/${packageFile}`).catch(() => undefined);
+		if (source !== undefined) {
+			packages.set(folder, parsePackage(source));
+		}
+	}
+	return packages;
+}
+
+async function savePackage(folder: string, pack: Package) {
+	const file = `${folder}/${packageFile}`;
+	await queue(() => repository!.write(file, serializePackage(pack)));
+	await queue(() => repository!.commit(`Update ${file}`));
+	await commitAndSync();
+}
+
+/** A renamed worksheet keeps its place in the package of its folder. */
+async function renameInPackage(from: string, to: string) {
+	const file = `${folderOf(from)}/${packageFile}`;
+	const source = folderOf(from) && await repository!.read(file).catch(() => undefined);
+	const pack = source ? parsePackage(source) : undefined;
+	const name = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+	const index = pack?.order.indexOf(name(from)) ?? -1;
+	if (pack && index >= 0) {
+		pack.order[index] = name(to);
+		await queue(() => repository!.write(file, serializePackage(pack)));
+	}
 }
 
 async function catalog(): Promise<Entry[]> {
@@ -613,6 +645,7 @@ async function renameWorksheet(file: string) {
 	const to = slug === fileName(file) ? file : await unusedFileName(folderOf(file), slug);
 	if (to !== file) {
 		await queue(() => repository!.move(file, to));
+		await renameInPackage(file, to);
 		if (isOpen) {
 			currentFile = to;
 		}
@@ -1338,14 +1371,16 @@ element("undo-button").addEventListener("click", () => void undoDelete());elemen
 	if (isLibraryOpen()) {
 		hideLibrary();
 	} else {
-		showLibrary(await catalog(), currentFile, {
+		const entries = await catalog();
+		showLibrary(entries, currentFile, {
 			open: file => void open(file),
 			create: folder => void newWorksheet(folder),
 			rename: file => void renameWorksheet(file),
 			move: (file, folder) => void moveWorksheet(file, folder),
 			copy: file => void copyWorksheet(file),
 			delete: file => void deleteWorksheet(file),
-		});
+			savePackage: (folder, pack) => void savePackage(folder, pack),
+		}, await packagesOf(entries));
 	}
 });
 for (const radio of settingsPanel.querySelectorAll<HTMLInputElement>("[name=interface-language]")) {

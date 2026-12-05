@@ -184,7 +184,14 @@
 		</div>
 		<div class="library-body">
 			<nav id="library-folders" class="library-folders" aria-label="Folders"></nav>
-			<ul id="library-list" class="library-list"></ul>
+			<div class="library-main">
+				<div id="library-package" class="library-package" hidden>
+					<input id="package-title" aria-label="Title of the package" autocomplete="off">
+					<textarea id="package-description" rows="2" placeholder="Description for the cover page" aria-label="Description for the cover page"></textarea>
+					<p class="hint">Drag the worksheets into the order of the package.</p>
+				</div>
+				<ul id="library-list" class="library-list"></ul>
+			</div>
 		</div>
 	</section>
 	<div id="history-menu" class="menu" popover>

@@ -26,7 +26,7 @@ const sortBy = (value: string) => {
 	sort.value = value;
 	fire(sort, "change");
 };
-const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn() };
+const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn() };
 const newButton = document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
@@ -125,13 +125,14 @@ describe("library", () => {
 		expect(reset.hidden).toBe(true);
 	});
 
-	it("shows the worksheets of a folder and its subfolders", () => {
+	it("shows only the worksheets directly in a folder, and explains a folder without worksheets of its own", () => {
 		folder("Mathematics");
-		expect(titles()).toEqual(["Adding fractions", "Percentages quiz"]);
-		expect(groups()).toEqual(["Grade 61", "Grade 71"]);
+		expect(titles()).toEqual([]);
+		expect((document.getElementById("library-list") as HTMLElement).dataset.empty).toBe("No worksheets directly in this folder. Choose a subfolder or create one with New.");
 
 		folder("Grade 7");
 		expect(titles()).toEqual(["Percentages quiz"]);
+		expect(groups()).toEqual([]);
 	});
 
 	it("counts the worksheets of each folder", () => {
@@ -267,6 +268,73 @@ describe("library", () => {
 		press(search, "Escape");
 
 		expect(isLibraryOpen()).toBe(false);
+	});
+});
+
+describe("package of a folder", () => {
+	const library = document.getElementById("library")!;
+	const packageTitle = document.getElementById("package-title") as HTMLInputElement;
+	const description = document.getElementById("package-description") as HTMLTextAreaElement;
+	const row = (title: string) => [...document.querySelectorAll<HTMLLIElement>("#library-list li")].find(item => item.querySelector("strong")?.textContent === title)!;
+	const drag = (from: string, to: string, clientY: number) => {
+		const source = row(from);
+		source.dispatchEvent(new Event("dragstart"));
+		row(to).dispatchEvent(new MouseEvent("dragover", { clientY, cancelable: true }));
+		row(to).dispatchEvent(new Event("drop", { cancelable: true }));
+		source.dispatchEvent(new Event("dragend"));
+	};
+	const pack = { title: "Bruchrechnen", description: "Für die 6. Klasse.", order: ["test.md", "gone.md", "adding.md"] };
+
+	beforeEach(() => {
+		updateLibrary([
+			entryOf("Fractions/adding.md", { title: "Adding" }),
+			entryOf("Fractions/test.md", { title: "Test" }),
+			entryOf("Fractions/basics.md", { title: "Basics" }),
+			entryOf("Fractions/More/extra.md", { title: "Extra" }),
+		], undefined, new Map([["Fractions", pack]]));
+		folder("Fractions");
+	});
+
+	it("lists the worksheets of the folder in the order of the package, with the others last", () => {
+		expect(titles()).toEqual(["Test", "Adding", "Basics"]);
+		expect(document.querySelectorAll("#library-list .entry-grip")).toHaveLength(3);
+	});
+
+	it("shows the title and the description of the package in place of the search and the filters", () => {
+		expect(library.dataset.view).toBe("package");
+		expect(document.getElementById("library-package")!.hidden).toBe(false);
+		expect([packageTitle.value, packageTitle.placeholder, description.value]).toEqual(["Bruchrechnen", "Fractions", "Für die 6. Klasse."]);
+
+		folder("All worksheets");
+
+		expect(library.dataset.view).toBe("all");
+		expect(document.getElementById("library-package")!.hidden).toBe(true);
+	});
+
+	it("saves a changed title and description", () => {
+		packageTitle.value = " Brüche ";
+		fire(packageTitle, "change");
+		description.value = "Neu.";
+		fire(description, "change");
+
+		expect(actions.savePackage).toHaveBeenLastCalledWith("Fractions", { ...pack, title: "Brüche", description: "Neu." });
+	});
+
+	it("moves a dragged worksheet before or after the one it is dropped on", () => {
+		drag("Basics", "Test", 0);
+		expect(titles()).toEqual(["Basics", "Test", "Adding"]);
+		expect(actions.savePackage).toHaveBeenLastCalledWith("Fractions", { ...pack, order: ["basics.md", "test.md", "adding.md"] });
+
+		drag("Basics", "Adding", 1);
+		expect(titles()).toEqual(["Test", "Adding", "Basics"]);
+		expect(actions.savePackage).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the order when a worksheet is dropped on itself", () => {
+		drag("Test", "Test", 1);
+
+		expect(actions.savePackage).not.toHaveBeenCalled();
+		expect(document.querySelector("#library-list .drop-before, #library-list .drop-after")).toBeNull();
 	});
 });
 

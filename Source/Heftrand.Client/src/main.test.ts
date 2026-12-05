@@ -263,6 +263,24 @@ describe("library", () => {
 		expect(server.show(repository, "Physics/levers.md")).not.toContain("grade:");
 		expect((document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor.getJSON().content).toEqual([{ type: "paragraph" }]);
 	});
+
+	it("keeps the title and the order of a folder in its package file, which is no worksheet", async () => {
+		await openLibrary();
+		[...document.querySelectorAll<HTMLButtonElement>("#library-folders button")].find(button => button.firstChild?.textContent === "Physics")!.click();
+		const packageTitle = element<HTMLInputElement>("package-title");
+		packageTitle.value = "Mechanics";
+		fire(packageTitle, "change");
+		const row = (title: string) => [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")?.textContent === title)!;
+		row("Levers").dispatchEvent(new Event("dragstart"));
+		row("Forces").dispatchEvent(new MouseEvent("dragover", { clientY: 0, cancelable: true }));
+		row("Forces").dispatchEvent(new Event("drop", { cancelable: true }));
+		await until(() => server.show(repository, "Physics/_package.md")?.includes("order"), "the package");
+
+		expect(server.show(repository, "Physics/_package.md")).toBe("---\ntitle: Mechanics\norder:\n  - levers.md\n  - forces.md\n---\n");
+		await openLibrary();
+		expect([...document.querySelectorAll("#library-list strong")].map(title => title.textContent)).toEqual(["Levers", "Forces"]);
+		expect(packageTitle.value).toBe("Mechanics");
+	});
 });
 
 describe("copying", () => {

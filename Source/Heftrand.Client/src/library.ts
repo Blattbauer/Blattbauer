@@ -1,5 +1,6 @@
 import { chooseFolder, folderOf } from "./details";
 import { shortDate, t } from "./i18n";
+import { inPackageOrder, type Package } from "./package";
 
 export interface Entry {
 	file: string;
@@ -27,14 +28,20 @@ const list = document.getElementById("library-list")!;
 const newButton = document.getElementById("library-new")!;
 const newLabel = document.getElementById("library-new-label")!;
 const entryMenu = document.getElementById("library-entry-menu")!;
+const packageBox = document.getElementById("library-package")!;
+const packageTitle = document.getElementById("package-title") as HTMLInputElement;
+const packageDescription = document.getElementById("package-description") as HTMLTextAreaElement;
 const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
 const values: Record<Facet, [string, string][]> = { grade: [], difficulty: [], topic: [] };
 let entries: Entry[] = [];
+let packages = new Map<string, Package>();
 let current: string | undefined;
 let folder = "";
 /** The worksheet whose menu is open. */
 let menuEntry: Entry | undefined;
-let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined };
+/** The worksheet dragged to a new place in its package. */
+let dragged: string | undefined;
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined };
 
 export interface LibraryActions {
 	open(file: string): void;
@@ -44,6 +51,7 @@ export interface LibraryActions {
 	move(file: string, folder: string): void;
 	copy(file: string): void;
 	delete(file: string): void;
+	savePackage(folder: string, pack: Package): void;
 }
 
 export function entryOf(file: string, meta: Record<string, unknown>, changed?: Date): Entry {
@@ -67,10 +75,10 @@ export function isLibraryOpen(): boolean {
 	return !library.hidden;
 }
 
-export function showLibrary(all: Entry[], currentFile: string | undefined, libraryActions: LibraryActions) {
+export function showLibrary(all: Entry[], currentFile: string | undefined, libraryActions: LibraryActions, allPackages = new Map<string, Package>()) {
 	actions = libraryActions;
 	library.hidden = false;
-	updateLibrary(all, currentFile);
+	updateLibrary(all, currentFile, allPackages);
 	search.focus();
 }
 
@@ -78,18 +86,55 @@ export function hideLibrary() {
 	library.hidden = true;
 }
 
-export function updateLibrary(all: Entry[], currentFile: string | undefined) {
+/** The packages are keyed by their folder. */
+export function updateLibrary(all: Entry[], currentFile: string | undefined, allPackages = new Map<string, Package>()) {
 	entries = all;
+	packages = allPackages;
 	current = currentFile;
 	if (isLibraryOpen()) {
 		render();
 	}
 }
 
+/** A selected folder shows its own worksheets as a package, while the search and the filters belong to all worksheets. */
 function render() {
 	showFolders();
+	library.dataset.view = folder ? "package" : "all";
 	showFilters();
+	showPackage();
 	showEntries();
+}
+
+function packageOf(path: string): Package {
+	return packages.get(path) ?? { title: "", description: "", order: [] };
+}
+
+function showPackage() {
+	packageBox.hidden = !folder;
+	packageTitle.placeholder = folder.slice(folder.lastIndexOf("/") + 1);
+	const pack = packageOf(folder);
+	for (const [field, value] of [[packageTitle, pack.title], [packageDescription, pack.description]] as const) {
+		if (document.activeElement !== field) {
+			field.value = value;
+		}
+	}
+}
+
+function savePackage(change: Partial<Package>) {
+	const pack = { ...packageOf(folder), ...change };
+	packages.set(folder, pack);
+	actions.savePackage(folder, pack);
+	showEntries();
+}
+
+function packageEntries(): Entry[] {
+	return inPackageOrder(entries.filter(entry => entry.folder === folder), packageOf(folder).order);
+}
+
+function reorder(file: string, target: string, after: boolean) {
+	const files = packageEntries().map(entry => entry.file).filter(other => other !== file);
+	files.splice(files.indexOf(target) + (after ? 1 : 0), 0, file);
+	savePackage({ order: files.map(other => other.slice(other.lastIndexOf("/") + 1)) });
 }
 
 function showFilters() {
@@ -170,12 +215,11 @@ function showEntries() {
 	const byTitle = (a: Entry, b: Entry) => a.title.localeCompare(b.title);
 	// A worksheet without a commit is new, so it counts as the latest.
 	const byChange = (a: Entry, b: Entry) => (b.changed?.getTime() ?? Infinity) - (a.changed?.getTime() ?? Infinity) || byTitle(a, b);
-	const matches = entries
-		.filter(entry => inFolder(entry, folder)
-			&& (Object.keys(selected) as Facet[]).every(facet => matchesFacet(facet, facetValues(entry, facet)))
+	const matches = folder ? packageEntries() : entries
+		.filter(entry => (Object.keys(selected) as Facet[]).every(facet => matchesFacet(facet, facetValues(entry, facet)))
 			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
 		.sort(sort.value === "title" ? byTitle : byChange);
-	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : t("No worksheet matches these filters.");
+	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : folder ? t("No worksheets directly in this folder. Choose a subfolder or create one with New.") : t("No worksheet matches these filters.");
 	list.classList.toggle("without-grade", !matches.some(entry => entry.grade));
 	list.classList.toggle("without-difficulty", !matches.some(entry => entry.difficulty));
 	list.classList.toggle("without-topics", !matches.some(entry => entry.topics.length > 0));
@@ -278,7 +322,51 @@ function row(entry: Entry): HTMLLIElement {
 	});
 	const item = document.createElement("li");
 	item.append(button, more);
+	if (folder) {
+		enableReorder(item, entry);
+	}
 	return item;
+}
+
+/** Dropping on the upper half of a worksheet puts the dragged one before it, on the lower half after it. */
+function enableReorder(item: HTMLLIElement, entry: Entry) {
+	const grip = document.createElement("span");
+	grip.className = "entry-grip";
+	grip.title = t("Drag to change the order");
+	grip.innerHTML = `<svg class="icon"><use href="#i-grip"/></svg>`;
+	item.prepend(grip);
+	item.draggable = true;
+	const unmark = () => list.querySelectorAll(".drop-before, .drop-after").forEach(other => other.classList.remove("drop-before", "drop-after"));
+	item.addEventListener("dragstart", event => {
+		dragged = entry.file;
+		event.dataTransfer?.setData("text/plain", entry.file);
+		item.classList.add("dragging");
+	});
+	item.addEventListener("dragend", () => {
+		dragged = undefined;
+		item.classList.remove("dragging");
+		unmark();
+	});
+	item.addEventListener("dragover", event => {
+		if (!dragged || dragged === entry.file) {
+			return;
+		}
+		event.preventDefault();
+		const bounds = item.getBoundingClientRect();
+		const after = event.clientY > bounds.top + bounds.height / 2;
+		unmark();
+		item.classList.add(after ? "drop-after" : "drop-before");
+	});
+	item.addEventListener("drop", event => {
+		const file = dragged;
+		if (!file || file === entry.file) {
+			return;
+		}
+		event.preventDefault();
+		const after = item.classList.contains("drop-after");
+		dragged = undefined;
+		reorder(file, entry.file, after);
+	});
 }
 
 function cell(name: string, text = ""): HTMLSpanElement {
@@ -313,6 +401,8 @@ function unique(values: string[]): string[] {
 	return [...new Set(values.filter(Boolean))];
 }
 
+packageTitle.addEventListener("change", () => savePackage({ title: packageTitle.value.trim() }));
+packageDescription.addEventListener("change", () => savePackage({ description: packageDescription.value.trim() }));
 search.addEventListener("input", showEntries);
 sort.addEventListener("change", showEntries);
 reset.addEventListener("click", () => {

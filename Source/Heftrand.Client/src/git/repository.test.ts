@@ -136,11 +136,12 @@ describe("syncing", () => {
 });
 
 describe("folders", () => {
-	it("lists the worksheets of all folders, without READMEs and hidden folders", async () => {
+	it("lists the worksheets of all folders, without READMEs, packages and hidden folders", async () => {
 		const { name, settings } = newRepository();
 		server.commit(name, "README.md", "# Worksheets\n");
 		server.commit(name, ".github/notes.md", "Not a worksheet\n");
 		server.commit(name, "Physics/README.md", "# Physics\n");
+		server.commit(name, "Physics/_package.md", "---\ntitle: Mechanics\n---\n");
 		const repository = await Repository.open(settings);
 		await repository.write("Mathematics/Grade 6/fractions.md", "# Fractions\n");
 		await repository.write("Physics/forces.md", "# Forces\n");

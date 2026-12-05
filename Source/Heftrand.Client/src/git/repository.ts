@@ -2,6 +2,7 @@ import LightningFS from "@isomorphic-git/lightning-fs";
 import { Buffer } from "buffer";
 import git, { Errors } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
+import { packageFile } from "../package";
 
 (globalThis as { Buffer?: unknown }).Buffer ??= Buffer;
 
@@ -132,7 +133,7 @@ export class Repository {
 			}
 			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
 				files.push(...await this.listWorksheets(file));
-			} else if (name.endsWith(".md") && name.toLowerCase() !== "readme.md") {
+			} else if (name.endsWith(".md") && name.toLowerCase() !== "readme.md" && name !== packageFile) {
 				files.push(file);
 			}
 		}
