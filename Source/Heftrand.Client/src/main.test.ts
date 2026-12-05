@@ -789,7 +789,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Self-check", "QR code", "Image", "Page break",
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Primary maths", "Self-check", "QR code", "Image", "Page break",
 			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
@@ -886,6 +886,23 @@ describe("blocks menu", () => {
 		expect("popoverOpen" in figureMenu.dataset).toBe(false);
 		expect(document.activeElement).toBe(editor.view.dom);
 		expect(editor.state.selection.from).toBe(editor.state.doc.content.size - 1);
+	});
+
+	it("opens the primary maths formats from the slash menu and puts the chosen one into the task the cursor is in", () => {
+		const mathsMenu = document.getElementById("maths-menu")!;
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Complete the wall." }] }, { type: "paragraph" }] }]);
+		editor.commands.setTextSelection(22);
+		editor.commands.insertContent("/");
+		editor.commands.insertContent("maths");
+		press(editor.view.dom, "Enter");
+
+		expect("popoverOpen" in mathsMenu.dataset).toBe(true);
+		expect([...mathsMenu.querySelectorAll("button")].map(button => button.lastChild!.textContent)).toEqual(["Hundred square", "Place-value table", "Number wall", "Arithmetic chain",
+			"Arithmetic triangle", "Magic square", "Fraction bar", "Fraction circle", "Clock face"]);
+		[...mathsMenu.querySelectorAll<HTMLButtonElement>("button")].find(button => button.lastChild!.textContent === "Number wall")!.click();
+
+		expect("popoverOpen" in mathsMenu.dataset).toBe(false);
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nComplete the wall.\n\n::numberwall{base=\"4 7 2\" hide=\"3 4 5\"}\n:::\n");
 	});
 
 	it("inserts a gap from the slash menu into the paragraph in place of the slash and its filter", async () => {

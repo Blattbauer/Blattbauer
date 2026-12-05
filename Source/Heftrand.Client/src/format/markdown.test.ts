@@ -895,6 +895,40 @@ Watch the video first.
 		expect(parseWorksheet(":::figure{width=4}\nray S 0°\n:::\n").content.content![0].type).toBe("raw");
 	});
 
+	it("reads and writes primary maths formats, also inside tasks", () => {
+		const source = [
+			"::hundred{hide=\"4 17 99\"}",
+			"::placevalue{places=4 decimals=2 rows=3 numbers=\"3045 12.5\" hide=\"0 1\"}",
+			"::numberwall{base=\"4 7 2\" hide=\"3 4 5\"}",
+			"::chain{start=5 ops=\"+3 *2 -6 :2\" hide=\"1 2 3 4\"}",
+			"::triangle{inner=\"4 7 9\" hide=\"3 4 5\"}",
+			"::magic{numbers=\"2 7 6 9 5 1 4 3 8\" hide=\"1 3\"}",
+			"::fraction{shape=circle parts=8 shaded=3 hide}",
+			"::clock{time=3:45 hide}",
+			":::task\nWhat time is it?\n\n::clock{time=12:05}\n\n::hundred\n:::",
+		].join("\n\n") + "\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![2]).toEqual({ type: "maths", attrs: { kind: "numberwall", data: { base: "4 7 2", hide: "3 4 5" } } });
+		expect(parseWorksheet(source).content.content![8].content![1]).toEqual({ type: "maths", attrs: { kind: "clock", data: { time: "12:05" } } });
+	});
+
+	it.each([
+		"::hundred{hide=\"100\"}",
+		"::hundred{size=large}",
+		"::placevalue{places=2 decimals=0 rows=1 numbers=345}",
+		"::placevalue{places=4 decimals=0 rows=1 numbers=\"1 2\"}",
+		"::numberwall{base=4}",
+		"::chain{start=5 ops=\":0\"}",
+		"::triangle{inner=\"1 2\"}",
+		"::magic{numbers=\"1 2 3\"}",
+		"::fraction{shape=bar parts=4 shaded=5}",
+		"::fraction{shape=bar parts=4 shaded=1 hide=\"0\"}",
+		"::clock{time=25:00}",
+	])("keeps the maths format %j that it cannot draw as it is", source => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+	});
+
 	it("reads and writes tables with a header row, also inside tasks", () => {
 		const source = "| Fraction | Decimal |\n| --- | --- |\n| $\\frac{1}{2}$ | **0.5** |\n\n:::task{points=2}\nComplete the table.\n\n| x | 2x |\n| --- | --- |\n| 3 | [[6]] |\n:::\n";
 

@@ -6,6 +6,7 @@ import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import YAML from "yaml";
+import { isMathsData, isMathsKind, serializeMaths } from "./maths";
 
 export interface Worksheet {
 	meta: Record<string, unknown>;
@@ -220,6 +221,10 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (node.name === "grades" && !inTask && isGradingScale(scale) && Object.keys(otherGrades).length === 0 && !node.children?.length
 				&& (thresholds == null || (/^\d+(,\d+)*$/.test(thresholds) && isGradeThresholds(steps!, scale)))) {
 				return { type: "gradingScale", attrs: { scale, thresholds: steps ?? null } };
+			}
+			const data = Object.fromEntries(Object.entries(node.attributes ?? {}).map(([key, value]) => [key, value ?? ""]));
+			if (isMathsKind(node.name) && !node.children?.length && isMathsData(node.name, data)) {
+				return { type: "maths", attrs: { kind: node.name, data } };
 			}
 			break;
 		}
@@ -670,6 +675,8 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
 		case "pageBreak":
 			return "::pagebreak";
+		case "maths":
+			return serializeMaths(node.attrs?.kind, node.attrs?.data ?? {});
 		case "image": {
 			const { width = 100, height, align } = node.attrs ?? {};
 			const options = [height ? `height=${height}` : width < 100 ? `width=${width}` : "", align ? `align=${align}` : ""].filter(Boolean).join(" ");

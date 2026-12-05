@@ -3434,6 +3434,232 @@ body.dragging {
 	background: var(--hover);
 }
 
+.maths {
+	position: relative;
+	width: fit-content;
+	max-width: 100%;
+	margin: 0.5rem 0 1rem;
+	break-inside: avoid;
+}
+
+.maths.ProseMirror-selectednode {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+.maths-grid {
+	display: grid;
+	grid-template-columns: repeat(var(--columns), 0.9cm);
+	border-top: 1px solid var(--ink);
+	border-left: 1px solid var(--ink);
+}
+
+.maths-grid > * {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 0.9cm;
+	border-right: 1px solid var(--ink);
+	border-bottom: 1px solid var(--ink);
+}
+
+.maths[data-kind="placevalue"] .maths-grid {
+	grid-template-columns: repeat(var(--columns), 1.1cm);
+}
+
+.maths-heading {
+	font-weight: 600;
+}
+
+.maths-grid > [data-decimal] {
+	border-left: 2px solid var(--ink);
+}
+
+.maths[data-kind="magic"] .maths-grid {
+	grid-template-columns: repeat(3, 1.4cm);
+	font-size: 1.2em;
+}
+
+.maths[data-kind="magic"] .maths-grid > * {
+	height: 1.4cm;
+}
+
+.maths-wall-row,
+.maths-chain {
+	display: flex;
+	align-items: center;
+}
+
+.maths-wall-row {
+	justify-content: center;
+}
+
+.maths-wall-row > .maths-cell,
+.maths-chain > .maths-cell {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.6cm;
+	height: 0.9cm;
+	margin: -1px 0 0 -1px;
+	border: 1px solid var(--ink);
+}
+
+.maths-chain {
+	flex-wrap: wrap;
+	row-gap: 0.3rem;
+}
+
+.maths-chain > .maths-cell {
+	width: 1.3cm;
+	margin: 0;
+}
+
+.maths-step {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 0 0.15rem;
+	font-size: 0.9em;
+}
+
+.maths-arrow {
+	width: 1.1cm;
+	height: 0.3cm;
+	fill: none;
+	stroke: var(--ink);
+	stroke-width: 1.5;
+}
+
+.maths svg:not(.maths-arrow) {
+	display: block;
+	height: auto;
+}
+
+.maths-triangle {
+	width: 6cm;
+	font-size: 15px;
+}
+
+.maths-fraction[data-shape="bar"] {
+	width: 8cm;
+}
+
+.maths-fraction[data-shape="circle"] {
+	width: 4cm;
+}
+
+.maths-clock {
+	width: 4.5cm;
+	font-size: 9px;
+	fill: var(--ink);
+}
+
+.maths-line {
+	fill: none;
+	stroke: var(--ink);
+	stroke-width: 1.2;
+}
+
+.maths svg text {
+	fill: currentColor;
+}
+
+.maths-shaded {
+	fill: currentColor;
+	fill-opacity: 0.35;
+}
+
+.maths-clock .maths-hour {
+	stroke-width: 2;
+}
+
+.maths-hands {
+	stroke: currentColor;
+	stroke-linecap: round;
+}
+
+.maths-hour-hand {
+	stroke-width: 3.5;
+}
+
+.maths-minute-hand {
+	stroke-width: 2.2;
+}
+
+.maths-cell {
+	cursor: pointer;
+}
+
+.maths [data-hidden] {
+	color: color-mix(in srgb, var(--solution) 55%, transparent);
+}
+
+[data-mode="solution"] .maths [data-hidden] {
+	color: var(--solution);
+}
+
+/* Both wordings are on the sheet, and the one of its language shows. */
+.maths-de,
+.maths-en:lang(de) {
+	display: none;
+}
+
+.maths-de:lang(de) {
+	display: inline;
+}
+
+/* Floats below the drawing like the tools of a QR code. */
+.maths-tools {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.6rem;
+	width: max-content;
+	max-width: 30rem;
+	padding: 0.3rem 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	font-size: 0.8rem;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.maths:hover .maths-tools,
+.maths.ProseMirror-selectednode .maths-tools,
+.maths-tools:focus-within {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.maths-tools input:not([type="checkbox"]) {
+	width: 9rem;
+	font: inherit;
+}
+
+.maths-tools input[type="number"] {
+	width: 3.5rem;
+}
+
+.maths-hint {
+	color: var(--muted);
+}
+
+#maths-menu .figure-preview {
+	zoom: 0.2;
+}
+
+#maths-menu .figure-preview > svg {
+	width: auto;
+	height: 16rem;
+}
+
 .figure {
 	position: relative;
 	width: fit-content;
@@ -4612,6 +4838,7 @@ dialog {
 	.self-check-tools,
 	.grading-tools,
 	.grading-percent,
+	.maths-tools,
 	.block-colors,
 	.figure-tools,
 	.figure-hint,
@@ -4702,6 +4929,18 @@ dialog {
 
 	[data-mode="worksheet"] :is(.gap, .self-check-box) {
 		color: transparent;
+	}
+
+	[data-mode="worksheet"] .maths-cell[data-hidden] {
+		color: transparent;
+	}
+
+	[data-mode="worksheet"] .maths-shaded[data-hidden] {
+		fill: none;
+	}
+
+	[data-mode="worksheet"] .maths-hands[data-hidden] {
+		display: none;
 	}
 
 	.lines[data-kind="space"] {

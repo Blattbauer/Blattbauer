@@ -8,6 +8,7 @@ import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOpt
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, setTaskDifficulty, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
+import { mathsTemplates, renderMaths } from "./editor/maths";
 import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { enableSlashMenu } from "./editor/slash-menu";
@@ -997,9 +998,10 @@ const slashMenuKey = enableSlashMenu(editor, [[...document.querySelectorAll<HTML
 		commands[source.dataset.command]();
 		return;
 	}
-	figureAnchor = caret(editor.state.selection.from);
-	figureMenu.showPopover();
-	figureMenu.querySelector("button")!.focus();
+	const menu = element(source.getAttribute("popovertarget")!);
+	menuAnchor = caret(editor.state.selection.from);
+	menu.showPopover();
+	menu.querySelector("button")!.focus();
 });
 
 /** Applies a mark with one attribute, or removes it for the empty value that stands for the default. */
@@ -1020,40 +1022,46 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".palette [pop
 	button.addEventListener("mousedown", event => event.preventDefault());
 }
 const figureMenu = element("figure-menu");
-/** Where the figure menu opens when it was chosen in the slash menu instead of with its palette button. */
-let figureAnchor: DOMRect | undefined;
-figureMenu.addEventListener("toggle", event => {
-	if ((event as ToggleEvent).newState !== "open") {
-		figureAnchor = undefined;
-	}
-});
-/** The templates lie in rows of three, so the arrow keys move through the grid. Opened from the slash menu, Escape goes back to where the cursor was. */
-figureMenu.addEventListener("keydown", event => {
-	const templates = [...figureMenu.querySelectorAll<HTMLButtonElement>("button")];
-	const index = templates.indexOf(document.activeElement as HTMLButtonElement);
-	const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 } as Record<string, number>)[event.key];
-	if (event.key === "Escape" && figureAnchor) {
-		event.preventDefault();
-		figureMenu.hidePopover();
-		editor.view.focus();
-	} else if (step && index >= 0) {
-		event.preventDefault();
-		templates[Math.max(0, Math.min(templates.length - 1, index + step))].focus();
-	}
-});
-figureMenu.append(...figureTemplates.map(template => {
+const mathsMenu = element("maths-menu");
+const templateMenus = [figureMenu, mathsMenu];
+/** Where the figure or maths menu opens when it was chosen in the slash menu instead of with its palette button. */
+let menuAnchor: DOMRect | undefined;
+for (const menu of templateMenus) {
+	menu.addEventListener("toggle", event => {
+		if ((event as ToggleEvent).newState !== "open") {
+			menuAnchor = undefined;
+		}
+	});
+	/** The templates lie in rows of three, so the arrow keys move through the grid. Opened from the slash menu, Escape goes back to where the cursor was. */
+	menu.addEventListener("keydown", event => {
+		const templates = [...menu.querySelectorAll<HTMLButtonElement>("button")];
+		const index = templates.indexOf(document.activeElement as HTMLButtonElement);
+		const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 } as Record<string, number>)[event.key];
+		if (event.key === "Escape" && menuAnchor) {
+			event.preventDefault();
+			menu.hidePopover();
+			editor.view.focus();
+		} else if (step && index >= 0) {
+			event.preventDefault();
+			templates[Math.max(0, Math.min(templates.length - 1, index + step))].focus();
+		}
+	});
+}
+function templateButton(menu: HTMLElement, name: string, preview: string, content: JSONContent) {
 	const button = document.createElement("button");
-	const preview = button.appendChild(document.createElement("span"));
-	preview.className = "figure-preview";
-	preview.innerHTML = renderFigure(parseFigure(template.source));
-	button.append(t(template.name));
+	const previewElement = button.appendChild(document.createElement("span"));
+	previewElement.className = "figure-preview";
+	previewElement.innerHTML = preview;
+	button.append(t(name));
 	button.addEventListener("mousedown", event => event.preventDefault());
 	button.addEventListener("click", () => {
-		figureMenu.hidePopover();
-		insertInTaskOrAfter({ type: "figure", attrs: { source: template.source } });
+		menu.hidePopover();
+		insertInTaskOrAfter(content);
 	});
 	return button;
-}));
+}
+figureMenu.append(...figureTemplates.map(template => templateButton(figureMenu, template.name, renderFigure(parseFigure(template.source)), { type: "figure", attrs: { source: template.source } })));
+mathsMenu.append(...mathsTemplates.map(({ name, kind, data }) => templateButton(mathsMenu, name, renderMaths(kind, data), { type: "maths", attrs: { kind, data } })));
 
 function showTextStyle() {
 	for (const button of document.querySelectorAll<HTMLElement>("[data-format]")) {
@@ -1490,7 +1498,7 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 		}
 		// In a narrow window the menu's own button may sit in the closed "More" menu, so the menu opens under the button that is visible.
 		// A visible anchor comes first, so the folder menu opens under the library row whose worksheet it moves.
-		const anchor = menu === figureMenu && figureAnchor ? figureAnchor : menu === imageMenu ? imageAnchor : [...(menu.dataset.anchor && element(menu.dataset.anchor) ? [element(menu.dataset.anchor)] : []), ...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
+		const anchor = templateMenus.includes(menu) && menuAnchor ? menuAnchor : menu === imageMenu ? imageAnchor : [...(menu.dataset.anchor && element(menu.dataset.anchor) ? [element(menu.dataset.anchor)] : []), ...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
 			.find(button => button.getClientRects().length > 0)!.getBoundingClientRect();
 		menu.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8))}px`;
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;

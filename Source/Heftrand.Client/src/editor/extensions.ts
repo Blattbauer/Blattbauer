@@ -13,6 +13,7 @@ import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
 import { imageUrl, pickImageFor } from "./images";
 import { Figure } from "./figure-view";
+import { Maths } from "./maths";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
 
 type GetPos = () => number | undefined;
@@ -41,7 +42,7 @@ export function printDifficulty(editor: Editor, difficulty: number) {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|columns|solution)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|columns|solution)+",
 	defining: true,
 	addAttributes() {
 		return {
@@ -2165,6 +2166,7 @@ export const extensions = [
 	Arithmetic,
 	SelfCheck,
 	Figure,
+	Maths,
 	Image,
 	Choice,
 	ChoiceItem,
