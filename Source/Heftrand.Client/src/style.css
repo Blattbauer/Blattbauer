@@ -3204,6 +3204,33 @@ body.dragging {
 	print-color-adjust: exact;
 }
 
+/** Grey levels tell the bars and slices of a chart apart also in black and white, and stay light enough to read text on. */
+.figure-shapes polygon.chart-shade {
+	fill: #d9d9d9;
+	stroke: none;
+	print-color-adjust: exact;
+}
+
+.figure-shapes .chart-shade[data-shade="1"] {
+	fill: #a6a6a6;
+}
+
+.figure-shapes .chart-shade[data-shade="2"] {
+	fill: #f2f2f2;
+}
+
+.figure-shapes .chart-shade[data-shade="3"] {
+	fill: #8c8c8c;
+}
+
+.figure-shapes .chart-shade[data-shade="4"] {
+	fill: #c4c4c4;
+}
+
+.figure-shapes .chart-shade[data-shade="5"] {
+	fill: #ffffff;
+}
+
 .figure-grid line {
 	stroke: #cfd6de;
 	stroke-width: 0.012;

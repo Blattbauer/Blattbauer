@@ -2,6 +2,7 @@ import { Node, type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
 import { addLines, angleAt, angleSpan, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
+import type { ChartType } from "./chart";
 import { editValue } from "./popover";
 
 type Tool = "select" | "point" | "segment" | "ray" | "line" | "polygon" | "circle" | "angle" | "text";
@@ -157,8 +158,22 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 			return { icon: "axes", name: t("Tick at {axis} = {value}", { axis: shape.axis, value: number(shape.value) }), note: shape.label ?? "" };
 		case "graph":
 			return { icon: "graph", name: `y = ${shape.formula}`, note: "" };
+		case "chart":
+			return { icon: "graph", name: t(chartNames[shape.type]), note: shape.sets.join(" ") };
+		case "data":
+			return { icon: "text", name: shape.label, note: shape.value };
 	}
 }
+
+const chartNames: Record<ChartType, string> = {
+	barchart: "Bar chart",
+	piechart: "Pie chart",
+	linechart: "Line chart",
+	boxplot: "Box plot",
+	histogram: "Histogram",
+	tree: "Tree diagram",
+	venn: "Venn diagram",
+};
 
 /** Draws the figure, or what is wrong with its text, which only the editor shows. */
 function showFigure(drawing: HTMLElement, errors: HTMLElement, figure: FigureModel, options: Parameters<typeof renderFigure>[1]) {
@@ -300,9 +315,10 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			{ title: t("Angles"), items: [] },
 			{ title: t("Texts"), items: [] },
 			{ title: t("Functions"), items: [] },
+			{ title: t("Charts"), items: [] },
 		];
 		for (const shape of figure.shapes) {
-			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : shape.kind === "axes" || shape.kind === "graph" || shape.kind === "tick" ? 4 : 1;
+			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : shape.kind === "axes" || shape.kind === "graph" || shape.kind === "tick" ? 4 : shape.kind === "chart" || shape.kind === "data" ? 5 : 1;
 			groups[group].items.push({ line: shape.line, solutionOnly: shape.solutionOnly, ...describe(figure, shape) });
 		}
 		const parts = element("div", "figure-parts");

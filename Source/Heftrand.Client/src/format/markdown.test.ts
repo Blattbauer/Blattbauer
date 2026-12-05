@@ -805,6 +805,14 @@ Watch the video first.
 		expect(parseWorksheet(":::arithmetic{size=large}\n1 + 1\n:::\n").content.content![0].type).toBe("raw");
 	});
 
+	it("reads and writes charts in figures as their lines", () => {
+		const figure = "barchart yname=\"Anzahl\"\nMo: 12\n\"Klasse 5a\": [[2,5]] color=red\n\ntree\nA: $\\frac{1}{2}$\nA/B: [[0.4]] solution\n\nvenn A B\nA B: 1; 2\noutside: 3";
+		const source = `:::figure\n${figure}\n:::\n`;
+
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "figure", attrs: { source: figure } });
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("keeps a figure with options as it is", () => {
 		expect(parseWorksheet(":::figure{width=4}\nray S 0°\n:::\n").content.content![0].type).toBe("raw");
 	});

@@ -1,5 +1,6 @@
 import katex from "katex";
 import { language, t } from "../i18n";
+import { chartMarks, chartTypes, readEntry, type Chart, type ChartType, type Entry, type Mark } from "./chart";
 import { parseFormula } from "./formula";
 
 /**
@@ -11,7 +12,7 @@ import { parseFormula } from "./formula";
  * Axes take the centimetres per unit, like `xunit=0.1`, a name, like `yname="Weg in m"`, and `xnumbers=solution` to show their numbers only
  * in the solution. Coordinates are then in the units of the first axes.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
- * a light fill of one, like `triangle A B C fill=green`.
+ * a light fill of one, like `triangle A B C fill=green`. Charts are described in {@link chartTypes}.
  */
 export interface Figure {
 	points: Map<string, Point>;
@@ -48,7 +49,9 @@ type ShapeData =
 	| { kind: "text"; at: { x: number; y: number } | string; text: string }
 	| Axes
 	| { kind: "graph"; formula: string; term: (x: number) => number; axes: Axes }
-	| { kind: "tick"; axis: "x" | "y"; value: number; label?: string; axes: Axes };
+	| { kind: "tick"; axis: "x" | "y"; value: number; label?: string; axes: Axes }
+	| Chart
+	| Entry;
 
 /** A coordinate system, or a number line, which has only the x axis. */
 type Axes = { kind: "axes"; numberLine: boolean; x: Axis; y: Axis };
@@ -137,6 +140,20 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		}
 	}
 	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color, solutionOnly });
+	const entry = /^\s*("[^"]*"|[^":=()]+?)\s*:(.*)$/.exec(text);
+	if (entry) {
+		const chart = figure.shapes.filter(shape => shape.kind === "chart").at(-1);
+		if (chart?.kind !== "chart") {
+			throw new Error(t("An entry needs a chart in a line above it"));
+		}
+		const label = entry[1].replace(/^"(.*)"$/, "$1");
+		let value = entry[2].trim();
+		while (/(?:^|\s)(?:color=\S+|solution)$/.test(value)) {
+			value = value.replace(/\s*\S+$/, "");
+		}
+		add({ kind: "data", chart, label, value, ...readEntry(chart, label, value) });
+		return;
+	}
 	switch (command) {
 		case "segment":
 			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "" });
@@ -223,6 +240,17 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			add({ kind: "graph", formula, term: parseFormula(formula), axes });
 			return;
 		}
+	}
+	if ((chartTypes as readonly string[]).includes(command)) {
+		const classWidth = Number(option("width")?.replace(",", "."));
+		if (command === "histogram" && !(classWidth > 0)) {
+			throw new Error(t("Write the class width like histogram width=5"));
+		}
+		if (command === "venn" && (rest.length < 2 || rest.length > 3)) {
+			throw new Error(t("A Venn diagram has two or three sets, like venn A B"));
+		}
+		add({ kind: "chart", type: command as ChartType, xname: option("xname") ?? "", yname: option("yname") ?? "", classWidth, angles: rest.includes("angles"), sets: command === "venn" ? rest : [] });
+		return;
 	}
 	throw new Error(t("Not understood: {line}", { line: command ?? "" }));
 }
@@ -323,15 +351,19 @@ function pointsOf(shape: Shape): string[] {
 		case "text": return typeof shape.at === "string" ? [shape.at] : [];
 		case "axes":
 		case "graph":
-		case "tick": return [];
+		case "tick":
+		case "chart":
+		case "data": return [];
 	}
 }
 
-/** The line and, when it names a point or draws axes, every line using that point or those axes, so removing them leaves no line broken. */
+/** The line and, when it names a point or draws axes or a chart, every line using that point, those axes or that chart, so removing them leaves no line broken. */
 export function linesOf(figure: Figure, line: number): number[] {
 	const point = [...figure.points].find(([, candidate]) => candidate.line === line)?.[0];
-	const axes = figure.shapes.some(shape => shape.line === line && shape.kind === "axes");
-	const graphs = axes ? figure.shapes.filter(shape => (shape.kind === "graph" || shape.kind === "tick") && shape.line > line) : [];
+	const owner = figure.shapes.find(shape => shape.line === line);
+	const axes = owner?.kind === "axes";
+	const graphs = axes ? figure.shapes.filter(shape => (shape.kind === "graph" || shape.kind === "tick") && shape.line > line)
+		: figure.shapes.filter(shape => shape.kind === "data" && shape.chart === owner);
 	return [line, ...point === undefined ? [] : figure.shapes.filter(shape => pointsOf(shape).includes(point)).map(shape => shape.line), ...graphs.map(shape => shape.line)];
 }
 
@@ -567,6 +599,51 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		: { x: 0, y: 0 };
 	const used = new Set<string>();
 	const arcsAt = new Map<string, number>();
+	const charts = new Map<Chart, ReturnType<typeof chartMarks>>();
+	/** Draws a part of a chart; a part only in the solution of an entry that is not is wrapped in a group of its own. */
+	const mark = (drawn: Mark) => {
+		const apart = "solution" in drawn && drawn.solution && !solutionOnly;
+		parts.push(apart ? `<g class="figure-solution">` : "");
+		switch (drawn.kind) {
+			case "line":
+				line(drawn.from, drawn.to);
+				break;
+			case "area": {
+				drawn.points.forEach(p => extend(p));
+				drawn.points.forEach((p, index) => strokes.push([p, drawn.points[(index + 1) % drawn.points.length]]));
+				const outline = `points="${drawn.points.map(p => `${n(p.x)},${n(-p.y)}`).join(" ")}"`;
+				if (color) {
+					parts.push(`<polygon class="figure-fill" data-color="${color}" ${outline}/>`);
+				} else if (drawn.shade !== undefined) {
+					parts.push(`<polygon class="chart-shade" data-shade="${drawn.shade}" ${outline}/>`);
+				}
+				parts.push(`<polygon ${outline}/>`);
+				break;
+			}
+			case "circle":
+				extend(drawn.centre, drawn.radius);
+				curve(drawn.centre, drawn.radius, 0, 360);
+				parts.push(`<circle cx="${n(drawn.centre.x)}" cy="${n(-drawn.centre.y)}" r="${n(drawn.radius)}"/>`);
+				break;
+			case "dot":
+				extend(drawn.at);
+				parts.push(`<circle class="figure-dot" cx="${n(drawn.at.x)}" cy="${n(-drawn.at.y)}" r="0.07"/>`);
+				break;
+			case "text": {
+				const { at: place, toward } = drawn;
+				text(drawn.text, drawn.small ? "figure-number" : "figure-label", (w, h) => {
+					if (toward === undefined) {
+						return [place];
+					}
+					const direction = unit(toward);
+					const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap) / Math.abs(direction.y));
+					return [{ x: place.x + direction.x * distance, y: place.y + direction.y * distance }];
+				});
+				break;
+			}
+		}
+		parts.push(apart ? "</g>" : "");
+	};
 
 	for (const shape of figure.shapes) {
 		current = shape.line;
@@ -766,6 +843,18 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				}
 				break;
 			}
+			case "chart": {
+				const chart = shape;
+				const layout = chartMarks(chart, figure.shapes.flatMap(other => other.kind === "data" && other.chart === chart ? [other] : []));
+				charts.set(chart, layout);
+				layout.frame.forEach(mark);
+				break;
+			}
+			case "data": {
+				const entries = figure.shapes.filter(other => other.kind === "data" && other.chart === shape.chart);
+				charts.get(shape.chart)!.entries[entries.indexOf(shape)].forEach(mark);
+				break;
+			}
 		}
 		parts.push("</g>");
 	}
@@ -960,4 +1049,11 @@ export const figureTemplates: { name: string; source: string }[] = [
 	{ name: "Linear function", source: "grid\naxes x=-4..4 y=-3..4\ngraph y = 0.5x + 1 color=blue" },
 	{ name: "Parabola", source: "grid\naxes x=-4..4 y=-2..5\ngraph y = 0.5x^2 - 1 color=blue" },
 	{ name: "Number line", source: "numberline x=0..10\nA = (3, 0) value=\"[[3]]\"\nB = (7.5, 0) value=\"7.5\" solution" },
+	{ name: "Bar chart", source: "barchart\nA: 4\nB: 7\nC: 5\nD: [[2]]" },
+	{ name: "Pie chart", source: "piechart\nA: 50\nB: 30\nC: [[20]]" },
+	{ name: "Line chart", source: "linechart\n1: 3\n2: 5\n3: 4\n4: 7\n5: [[6]]" },
+	{ name: "Box plot", source: "boxplot\nA: 2 4 4 5 6 7 9\nB: 3 5 6 6 7 8 8 solution" },
+	{ name: "Histogram", source: "histogram width=10\nValues: 12 15 18 21 24 25 27 33 36 41" },
+	{ name: "Tree diagram", source: "tree\nA: 0.3\nĀ: 0.7\nA/B: 0.6\nA/B̄: [[0.4]]\nĀ/B: 0.2\nĀ/B̄: [[0.8]]" },
+	{ name: "Venn diagram", source: "venn A B\nA: 1 3\nA B: [[2]]\nB: 4 6\noutside: 5" },
 ];
