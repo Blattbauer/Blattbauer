@@ -338,6 +338,8 @@ export const Image = Node.create({
 			const frame = dom.appendChild(document.createElement("span"));
 			frame.className = "image-frame";
 			const img = frame.appendChild(document.createElement("img"));
+			const placeholder = frame.appendChild(document.createElement("span"));
+			placeholder.className = "image-missing";
 			const resize = frame.appendChild(document.createElement("span"));
 			resize.className = "image-resize";
 			resize.title = t("Drag to resize");
@@ -345,6 +347,8 @@ export const Image = Node.create({
 				const { width, height: cm, align } = current.attrs;
 				frame.style.width = cm ? "" : `${width}%`;
 				img.style.height = cm ? `${cm}cm` : "";
+				placeholder.style.height = cm ? `${cm}cm` : "";
+				placeholder.textContent = `${t("Image missing")}\n${current.attrs.src.split("/").pop()}`;
 				height.value = cm ? String(cm) : "";
 				if (align) {
 					dom.dataset.align = align;

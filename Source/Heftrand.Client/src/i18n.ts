@@ -274,6 +274,7 @@ const german: Record<string, string> = {
 	"Height": "Höhe",
 	"Height (cm)": "Höhe (cm)",
 	"Drag to resize": "Ziehen, um die Größe zu ändern",
+	"Image missing": "Bild fehlt",
 	"Drag to change the widths of the columns": "Ziehen, um die Breiten der Spalten zu ändern",
 	"Link for the QR code": "Link für den QR-Code",
 	"Students scan the code to open the link.": "Die Schülerinnen und Schüler scannen den Code, um den Link zu öffnen.",

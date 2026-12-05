@@ -2318,9 +2318,27 @@ body.dragging {
 	text-align: right;
 }
 
-.image.missing .image-frame {
-	min-height: 3rem;
-	border: 1px dashed var(--line);
+.image-missing,
+.image.missing img {
+	display: none;
+}
+
+.image.missing .image-missing {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-width: 10rem;
+	min-height: 4rem;
+	padding: 0.5rem 1rem;
+	border: 2px dashed var(--muted);
+	border-radius: 6px;
+	background: var(--hover);
+	color: var(--muted);
+	text-align: center;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+	print-color-adjust: exact;
 }
 
 .image-resize {

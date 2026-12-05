@@ -192,6 +192,26 @@ describe("editor schema", () => {
 		expect(markdown()).toMatch(/^!\[Lever\]\(\/images\/a\.png\)\n/);
 	});
 
+	it("shows a placeholder with the file name for a missing image until it can be read", async () => {
+		setImageSource(async () => undefined);
+		const source = "![Map](/images/maps/europe.png){width=40}\n\n![](/images/b.png){height=3.5}\n";
+		expect(throughEditor(source)).toBe(source);
+		const [image, tall] = editor!.view.dom.querySelectorAll<HTMLElement>(".image");
+		await new Promise(resolve => setTimeout(resolve));
+
+		expect(image.classList.contains("missing")).toBe(true);
+		expect(image.querySelector(".image-missing")!.textContent).toBe("Image missing\neurope.png");
+		expect(image.querySelector<HTMLElement>(".image-frame")!.style.width).toBe("40%");
+		expect(tall.querySelector<HTMLElement>(".image-missing")!.style.height).toBe("3.5cm");
+
+		setImageSource(async () => new Uint8Array([1]));
+		image.querySelector<HTMLButtonElement>("[data-align=center]")!.click();
+		await new Promise(resolve => setTimeout(resolve));
+
+		expect(image.classList.contains("missing")).toBe(false);
+		expect(image.querySelector("img")!.getAttribute("src")).toMatch(/^blob:/);
+	});
+
 	it("lays out the blocks of columns side by side", () => {
 		const dom = load("::::columns\n:::task\nLeft\n:::\n\n:::task\nRight\n:::\n::::\n").view.dom;
 
