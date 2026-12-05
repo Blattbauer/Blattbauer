@@ -49,6 +49,7 @@ const german: Record<string, string> = {
 	"number of the worksheet": "Nummer des Arbeitsblatts",
 	"number of worksheets": "Anzahl der Arbeitsblätter",
 	"Contents": "Inhalt",
+	"Topics in the printout": "Themen im Ausdruck",
 	"Rename, move, copy or delete {title}": "{title} umbenennen, verschieben, kopieren oder löschen",
 	"Rename": "Umbenennen",
 	"Move": "Verschieben",

@@ -355,6 +355,36 @@ describe("package of a folder", () => {
 		expect(print.disabled).toBe(true);
 	});
 
+	it("leaves the worksheets of unchecked topics out of the printout until another folder is chosen", () => {
+		updateLibrary([
+			entryOf("Fractions/adding.md", { title: "Adding", topics: ["Addition"] }),
+			entryOf("Fractions/test.md", { title: "Test", topics: ["Addition", "Test"] }),
+			entryOf("Fractions/basics.md", { title: "Basics", topics: "Basics" }),
+		], undefined, new Map([["Fractions", pack]]));
+		const print = document.getElementById("package-print") as HTMLButtonElement;
+		const topic = (name: string) => [...document.querySelectorAll<HTMLLabelElement>("#package-topic-list label")].find(label => label.textContent === name)!.querySelector("input")!;
+		const excluded = () => [...document.querySelectorAll("#library-list li.excluded strong")].map(title => title.textContent);
+		expect([...document.querySelectorAll("#package-topic-list label")].map(label => label.textContent)).toEqual(["Addition", "Basics", "Test"]);
+
+		topic("Test").click();
+		expect(excluded()).toEqual(["Test"]);
+		document.getElementById("package-print-now")!.click();
+		expect(actions.print).toHaveBeenLastCalledWith("Fractions", ["Fractions/adding.md", "Fractions/basics.md"], expect.any(String));
+
+		topic("Addition").click();
+		topic("Basics").click();
+		expect(excluded()).toEqual(["Test", "Adding", "Basics"]);
+		expect(print.disabled).toBe(true);
+
+		folder("All worksheets");
+		folder("Fractions");
+		expect([excluded(), topic("Test").checked, print.disabled]).toEqual([[], true, false]);
+	});
+
+	it("hides the topics when no worksheet of the package has one", () => {
+		expect(document.getElementById("package-topics")!.hidden).toBe(true);
+	});
+
 	it("keeps the order when a worksheet is dropped on itself", () => {
 		drag("Test", "Test", 1);
 

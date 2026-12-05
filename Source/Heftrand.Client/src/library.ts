@@ -34,6 +34,10 @@ const packageDescription = document.getElementById("package-description") as HTM
 const packageFooter = document.getElementById("package-footer") as HTMLInputElement;
 const packagePrint = document.getElementById("package-print") as HTMLButtonElement;
 const packagePrintMenu = document.getElementById("package-print-menu")!;
+const packageTopics = document.getElementById("package-topics")!;
+const packageTopicList = document.getElementById("package-topic-list")!;
+/** Topics whose worksheets are left out of the printout of the selected package, not saved. */
+const excluded = new Set<string>();
 const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
 const values: Record<Facet, [string, string][]> = { grade: [], difficulty: [], topic: [] };
 let entries: Entry[] = [];
@@ -123,6 +127,26 @@ function showPackage() {
 			field.value = value;
 		}
 	}
+	const topics = unique(packageEntries().flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
+	packageTopics.hidden = topics.length === 0;
+	packageTopicList.replaceChildren(...topics.map(topic => {
+		const box = document.createElement("input");
+		box.type = "checkbox";
+		box.checked = !excluded.has(topic);
+		box.addEventListener("change", () => {
+			if (!excluded.delete(topic)) {
+				excluded.add(topic);
+			}
+			showEntries();
+		});
+		const option = document.createElement("label");
+		option.append(box, topic);
+		return option;
+	}));
+}
+
+function inPrintout(entry: Entry): boolean {
+	return !entry.topics.some(topic => excluded.has(topic));
 }
 
 function savePackage(change: Partial<Package>) {
@@ -209,6 +233,7 @@ function folderButton(path: string, label: string, depth: number): HTMLButtonEle
 	name.textContent = label;
 	button.append(name, count);
 	button.addEventListener("click", () => {
+		excluded.clear();
 		folder = path;
 		render();
 	});
@@ -224,7 +249,7 @@ function showEntries() {
 		.filter(entry => (Object.keys(selected) as Facet[]).every(facet => matchesFacet(facet, facetValues(entry, facet)))
 			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
 		.sort(sort.value === "title" ? byTitle : byChange);
-	packagePrint.disabled = matches.length === 0;
+	packagePrint.disabled = !matches.some(inPrintout);
 	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : folder ? t("No worksheets directly in this folder. Choose a subfolder or create one with New.") : t("No worksheet matches these filters.");
 	list.classList.toggle("without-grade", !matches.some(entry => entry.grade));
 	list.classList.toggle("without-difficulty", !matches.some(entry => entry.difficulty));
@@ -327,6 +352,7 @@ function row(entry: Entry): HTMLLIElement {
 		entryMenu.showPopover();
 	});
 	const item = document.createElement("li");
+	item.classList.toggle("excluded", !inPrintout(entry));
 	item.append(button, more);
 	if (folder) {
 		enableReorder(item, entry);
@@ -413,7 +439,7 @@ packageFooter.addEventListener("change", () => savePackage({ footer: packageFoot
 document.getElementById("package-print-now")!.addEventListener("click", () => {
 	packagePrintMenu.hidePopover();
 	const version = packagePrintMenu.querySelector<HTMLInputElement>("[name=package-version]:checked")!.value;
-	actions.print(folder, packageEntries().map(entry => entry.file), version);
+	actions.print(folder, packageEntries().filter(inPrintout).map(entry => entry.file), version);
 });
 search.addEventListener("input", showEntries);
 sort.addEventListener("change", showEntries);

@@ -1294,6 +1294,33 @@ main {
 	color: var(--muted);
 }
 
+.package-topics,
+#package-topic-list {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.9rem;
+	font-size: 0.9rem;
+}
+
+.package-topics[hidden] {
+	display: none;
+}
+
+.package-topics label {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+}
+
+.library-list li.excluded .entry {
+	opacity: 0.45;
+}
+
+.library-list li.excluded .entry-text strong {
+	text-decoration: line-through;
+}
+
 .package-actions {
 	display: flex;
 	align-items: center;
