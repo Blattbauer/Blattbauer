@@ -5,7 +5,7 @@ import { Fragment, type Node as PmNode, type ResolvedPos, Slice } from "@tiptap/
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { dropPoint } from "@tiptap/pm/transform";
 import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOptions, linkOptions, printDifficulty, qrOptions, totalPoints } from "./editor/extensions";
-import { type Block, type BlockStyle, addTaskTitle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, hasTitle, isStyleable, setBlockStyle, setTaskDifficulty, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
+import { type Block, type BlockStyle, addTaskTitle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, hasTitle, isStyleable, setBlockStyle, setSubtaskColumns, setTaskDifficulty, showBlockTools, styleOf, subtasksAt, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { newSeed, showGroup } from "./editor/exercises";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
@@ -844,10 +844,18 @@ const insertAfterCurrentBlock = (content: JSONContent) => {
 /**
  * Choices and subtasks join the task the cursor is in, after a selected block instead of in its place. Outside of tasks they start a new task, typed into at its question.
  * A choice in styled text stays in it, without a task and so without a number.
+ * A choice goes below the text of the subtask the cursor is in, and after the subtasks if that one has answers already.
  */
 const insertTaskPart = (template: JSONContent) => {
 	const { selection } = editor.state;
 	const part = template.content![1];
+	const $cursor = selection.$from;
+	const subtask = [...Array($cursor.depth + 1).keys()].findLast(depth => $cursor.node(depth).type.name === "subtask");
+	if (part.type === "choice" && subtask !== undefined && !(selection instanceof NodeSelection)) {
+		const at = $cursor.node(subtask).childCount === 1 ? $cursor.end(subtask) : $cursor.after(subtask - 1);
+		editor.chain().insertContentAt(at, part).setTextSelection(at + 2).focus().run();
+		return;
+	}
 	if (selection instanceof NodeSelection ? selection.$from.parent.type.name === "task" : editor.isActive("task")) {
 		const chain = editor.chain().focus();
 		const after = selection instanceof NodeSelection ? selection.to : selection.$from.parent.type.name === "taskTitle" ? selection.$from.after() : undefined;
@@ -897,7 +905,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	text: { type: "paragraph" },
 	task: { type: "task", content: [{ type: "paragraph" }] },
 	choice: { type: "task", content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
-	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask" }] }] },
+	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask", content: [{ type: "paragraph" }] }] }] },
 	bullets: { type: "bulletList", content: [{ type: "bulletItem" }] },
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	note: { type: "note", content: [{ type: "paragraph" }] },
@@ -1248,6 +1256,7 @@ function showBlockStyle() {
 	}
 }
 const difficultyMenu = element("difficulty-menu");
+const subtaskColumnsMenu = element("subtask-columns-menu");
 showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"), element("block-tools"), block => {
 	selected = block;
 	element("block-style").hidden = !block || !isStyleable(editor, block);
@@ -1264,6 +1273,12 @@ showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"
 		button.setAttribute("aria-pressed", String(Number(button.dataset.difficulty) === (block?.node.attrs.difficulty ?? 0)));
 	}
 	element("block-image").hidden = block?.node.type.name !== "image";
+	const subtasks = block && subtasksAt(editor);
+	element("block-subtask-columns").hidden = !subtasks;
+	element("block-subtask-columns").setAttribute("aria-pressed", String(!!subtasks?.node.attrs.columns));
+	for (const button of subtaskColumnsMenu.querySelectorAll<HTMLElement>("button")) {
+		button.setAttribute("aria-pressed", String(Number(button.dataset.columns) === (subtasks?.node.attrs.columns ?? 1)));
+	}
 	showBlockStyle();
 });
 for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
@@ -1283,15 +1298,22 @@ for (const button of difficultyMenu.querySelectorAll<HTMLElement>("button")) {
 		difficultyMenu.hidePopover();
 	});
 }
+for (const button of subtaskColumnsMenu.querySelectorAll<HTMLElement>("button")) {
+	button.addEventListener("mousedown", event => event.preventDefault());
+	button.addEventListener("click", () => {
+		setSubtaskColumns(editor, Number(button.dataset.columns));
+		subtaskColumnsMenu.hidePopover();
+	});
+}
 /** ProseMirror cancels Escape, so the browser does not close the menus that leave the focus in the editor. */
 editor.view.dom.addEventListener("keydown", event => {
 	if (event.key === "Escape") {
-		for (const menu of ["style-menu", "difficulty-menu", "size-menu", "color-menu", "table-rows-menu", "table-columns-menu", "table-menu"]) {
+		for (const menu of ["style-menu", "difficulty-menu", "subtask-columns-menu","size-menu", "color-menu", "table-rows-menu", "table-columns-menu", "table-menu"]) {
 			element(menu).hidePopover();
 		}
 	}
 });
-for (const id of ["block-style", "block-title", "block-points", "block-difficulty", "block-restart", "block-image", "block-beside", "block-duplicate", "block-delete"]) {
+for (const id of ["block-style", "block-title", "block-points", "block-difficulty", "block-restart", "block-subtask-columns", "block-image", "block-beside", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }
 element("block-title").addEventListener("click", () => selected && addTaskTitle(editor, selected));

@@ -198,6 +198,10 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					attrs: { striped: "striped" in node.attributes!, borderless: "borderless" in node.attributes!, valign: node.attributes?.valign ?? null },
 				};
 			}
+			if (node.name === "subtasks" && inTask && Object.keys(node.attributes ?? {}).join() === "columns" && isWhole(node.attributes!.columns, 2, maxSubtaskColumns)
+				&& node.children?.length === 1 && node.children[0].type === "list" && isSubtaskList(node.children[0])) {
+				return { ...subtasksOf(node.children[0], source), attrs: { columns: Number(node.attributes!.columns) } };
+			}
 			if (node.name === "columns" && (context === "top" || context === "task") && (node.children ?? []).length > 0) {
 				const widths = widthsOf(node.attributes?.widths, node.children!.length);
 				return { type: "columns", ...widths ? { attrs: { widths } } : {}, content: node.children!.map(child => parseBlock(child, source, inTask ? "taskColumn" : "column")) };
@@ -242,18 +246,10 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			return tableOf(node, source, true);
 		case "list":
 			if (isChoiceList(node)) {
-				return {
-					type: "choice",
-					content: (node.children ?? []).map(item => withContent(
-						{ type: "choiceItem", attrs: { correct: item.checked === true } },
-						parseInline(item.children?.[0]?.children ?? [], source, []))),
-				};
+				return choiceOf(node, source);
 			}
 			if (inTask && isSubtaskList(node)) {
-				return {
-					type: "subtasks",
-					content: (node.children ?? []).map(item => withContent({ type: "subtask" }, parseInline(item.children?.[0]?.children ?? [], source, []))),
-				};
+				return subtasksOf(node, source);
 			}
 			if (isBulletList(node)) {
 				return {
@@ -429,6 +425,9 @@ export const stampCardModes = ["sheet", "task"] as const;
 export const minStampColumns = 2;
 export const maxStampColumns = 4;
 
+/** Subtasks side by side, more of them would leave no room for their answers. */
+export const maxSubtaskColumns = 4;
+
 export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 
 /**
@@ -498,12 +497,39 @@ function isChoiceList(list: MdNode): boolean {
 		(item.children ?? []).every(child => child.type === "paragraph"));
 }
 
-/** Only a list numbered from 1 with one line of text per item is written back the same, so other lists are kept as they are. */
+function choiceOf(list: MdNode, source: string): JSONContent {
+	return {
+		type: "choice",
+		content: (list.children ?? []).map(item => withContent(
+			{ type: "choiceItem", attrs: { correct: item.checked === true } },
+			parseInline(item.children?.[0]?.children ?? [], source, []))),
+	};
+}
+
+const isNestedChoice = (node: MdNode | undefined) => node?.type === "list" && !node.ordered && isChoiceList(node);
+
+/**
+ * Only a list numbered from 1 with one line of text per item, each followed by a multiple choice or not, is written back the same,
+ * so other lists are kept as they are.
+ */
 function isSubtaskList(list: MdNode): boolean {
-	return list.ordered === true && list.start === 1 && (list.children ?? []).every(item =>
-		item.checked == null &&
-		(item.children ?? []).length <= 1 &&
-		(item.children ?? []).every(child => child.type === "paragraph"));
+	return list.ordered === true && list.start === 1 && (list.children ?? []).every(item => {
+		const [first, second, ...rest] = item.children ?? [];
+		return item.checked == null && rest.length === 0 && (first?.type === "paragraph"
+			? second === undefined || isNestedChoice(second)
+			: second === undefined && (first === undefined || isNestedChoice(first)));
+	});
+}
+
+function subtasksOf(list: MdNode, source: string): JSONContent {
+	return {
+		type: "subtasks",
+		content: (list.children ?? []).map(item => {
+			const text = item.children?.find(child => child.type === "paragraph");
+			const choice = item.children?.find(child => child.type === "list");
+			return { type: "subtask", content: [withContent({ type: "paragraph" }, parseInline(text?.children ?? [], source, [])), ...choice ? [choiceOf(choice, source)] : []] };
+		}),
+	};
 }
 
 /** Only bullets with one line of text per item are written back the same, so task lists and nested lists are kept as they are. */
@@ -714,10 +740,16 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			return (node.content ?? [])
 				.map(item => `${marker}${item.content?.length ? " " + escapeLineStart(serializeInline(item.content)) : ""}`)
 				.join("\n");
-		case "subtasks":
-			return (node.content ?? [])
-				.map((item, index) => `${index + 1}.${item.content?.length ? " " + escapeLineStart(serializeInline(item.content)) : ""}`)
-				.join("\n");
+		case "subtasks": {
+			const list = (node.content ?? []).map((item, index) => {
+				const [text, choice] = item.content ?? [];
+				const number = `${index + 1}.`;
+				const line = `${number}${text?.content?.length ? " " + escapeLineStart(serializeInline(text.content)) : ""}`;
+				const indent = " ".repeat(number.length + 1);
+				return choice ? [line, ...serializeBlock(choice, "-").split("\n").map(answer => indent + answer)].join("\n") : line;
+			}).join("\n");
+			return node.attrs?.columns ? container("subtasks", [`columns=${node.attrs.columns}`], list) : list;
+		}
 		case "note":
 			return container("note", [node.attrs?.color && node.attrs.color !== "yellow" ? `color=${node.attrs.color}` : "", node.attrs?.align ? `align=${node.attrs.align}` : ""], serializeBlocks(node.content ?? []));
 		case "hint":

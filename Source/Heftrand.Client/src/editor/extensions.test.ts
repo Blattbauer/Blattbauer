@@ -133,7 +133,8 @@ describe("editor schema", () => {
 		const source = "Name: :line[]\n\n:::task\n1. Because :line[]\n:::\n\n| Word | Meaning |\n| --- | --- |\n| Hund | :line[] |\n";
 
 		expect(throughEditor(source)).toBe(source);
-		expect([...editor!.view.dom.querySelectorAll(".answer-line")].map(line => line.parentElement!.tagName)).toEqual(["P", "LI", "P"]);
+		expect([...editor!.view.dom.querySelectorAll(".answer-line")].map(line => line.parentElement!.tagName)).toEqual(["P", "P", "P"]);
+		expect(editor!.view.dom.querySelector(".subtask .answer-line")).not.toBeNull();
 	});
 
 	it("keeps the width and formulas of gaps unchanged and shows the formulas with KaTeX", () => {
@@ -393,6 +394,7 @@ describe("task title", () => {
 
 describe("subtasks", () => {
 	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 	const endOf = (text: string) => {
 		let end = 0;
 		editor!.state.doc.descendants((node, position) => {
@@ -414,7 +416,7 @@ describe("subtasks", () => {
 		load(":::task\n1. First\n:::\n");
 		editor!.commands.setTextSelection(endOf("First"));
 
-		editor!.commands.keyboardShortcut("Enter");
+		press("Enter");
 		editor!.commands.insertContent("Second");
 
 		expect(markdown()).toBe(":::task\n1. First\n2. Second\n:::\n");
@@ -424,7 +426,7 @@ describe("subtasks", () => {
 		load(":::task\n1. First\n2.\n:::\n");
 		editor!.commands.setTextSelection(endOf(""));
 
-		editor!.commands.keyboardShortcut("Enter");
+		press("Enter");
 		editor!.commands.insertContent("Explain your order.");
 
 		expect(markdown()).toBe(":::task\n1. First\n\nExplain your order.\n:::\n");
@@ -434,7 +436,7 @@ describe("subtasks", () => {
 		load(":::task\nOrder the numbers.\n\n1.\n:::\n");
 		editor!.commands.setTextSelection(endOf(""));
 
-		editor!.commands.keyboardShortcut("Enter");
+		press("Enter");
 		editor!.commands.insertContent("Below.");
 
 		expect(markdown()).toBe(":::task\nOrder the numbers.\n\nBelow.\n:::\n");
@@ -444,9 +446,39 @@ describe("subtasks", () => {
 		load(":::task\n1.\n2. Second\n:::\n");
 		editor!.commands.setTextSelection(endOf(""));
 
-		editor!.commands.keyboardShortcut("Enter");
+		press("Enter");
 
 		expect(markdown()).toBe(":::task\n1.\n2.\n3. Second\n:::\n");
+	});
+
+	it("starts the next subtask below the answers with Enter in the text of a subtask with answers", () => {
+		load(":::task\n1. Pencil\n   - [x] 15cm\n:::\n");
+		editor!.commands.setTextSelection(endOf("Pencil"));
+
+		press("Enter");
+		editor!.commands.insertContent("Door");
+
+		expect(markdown()).toBe(":::task\n1. Pencil\n   - [x] 15cm\n2. Door\n:::\n");
+	});
+
+	it("ends the answers of a subtask in the next subtask with Enter in an empty last answer", () => {
+		load(":::task\n1. Pencil\n   - [x] 15cm\n:::\n");
+		editor!.commands.setTextSelection(endOf("15cm"));
+		press("Enter");
+
+		press("Enter");
+		editor!.commands.insertContent("Door");
+
+		expect(markdown()).toBe(":::task\n1. Pencil\n   - [x] 15cm\n2. Door\n:::\n");
+	});
+
+	it("shows subtasks side by side in as many columns as set", () => {
+		load("::::task\n:::subtasks{columns=3}\n1. A\n2. B\n:::\n::::\n");
+
+		const list = editor!.view.dom.querySelector<HTMLElement>("ol.subtasks")!;
+
+		expect(list.dataset.columns).toBe("3");
+		expect(list.style.getPropertyValue("--columns")).toBe("3");
 	});
 });
 

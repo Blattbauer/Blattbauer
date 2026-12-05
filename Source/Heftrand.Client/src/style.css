@@ -2206,6 +2206,20 @@ button > .stars {
 	left: 0;
 }
 
+.task-body .subtask > p {
+	margin: 0;
+}
+
+.subtask > .choice {
+	margin: 0.25rem 0 0.5rem;
+}
+
+.subtasks[data-columns] {
+	display: grid;
+	grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+	gap: 0 1.5rem;
+}
+
 .bullets {
 	margin: 0.25rem 0 0.75rem;
 	padding-left: 1.5rem;
@@ -2694,7 +2708,7 @@ button > .stars {
 }
 
 /* A flex line lets the answer line take what is left of it, as the field to the end of the line in a point summary does, but cannot break, so text with line breaks stays inline. */
-:is(p, .subtask, .choice-item > span, .timeline-text):has(> .answer-line):not(:has(> br:not(.ProseMirror-trailingBreak))) {
+:is(p, .choice-item > span, .timeline-text):has(> .answer-line):not(:has(> br:not(.ProseMirror-trailingBreak))) {
 	display: flex;
 	align-items: baseline;
 }

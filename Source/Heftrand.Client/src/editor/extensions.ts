@@ -984,10 +984,19 @@ export const ChoiceItem = Node.create({
 	},
 });
 
-/** Parts of a task, lettered a), b), c) by the style sheet. */
+/** Parts of a task, lettered a), b), c) by the style sheet, one below the other or side by side in columns. */
 export const Subtasks = Node.create({
 	name: "subtasks",
 	content: "subtask+",
+	addAttributes() {
+		return {
+			columns: {
+				default: null,
+				parseHTML: element => Number(element.dataset.columns) || null,
+				renderHTML: attributes => attributes.columns ? { "data-columns": attributes.columns, style: `--columns: ${attributes.columns}` } : {},
+			},
+		};
+	},
 	parseHTML() {
 		return [{ tag: "ol.subtasks" }];
 	},
@@ -996,9 +1005,10 @@ export const Subtasks = Node.create({
 	},
 });
 
+/** A line of text, and below it the answers to tick for this part. */
 export const Subtask = Node.create({
 	name: "subtask",
-	content: "inline*",
+	content: "paragraph choice?",
 	defining: true,
 	parseHTML() {
 		return [{ tag: "li.subtask" }];
@@ -1007,21 +1017,50 @@ export const Subtask = Node.create({
 		return ["li", mergeAttributes(HTMLAttributes, { class: "subtask" }), 0];
 	},
 	addKeyboardShortcuts() {
-		return { Enter: ({ editor }) => endListOnEnter(editor, this.name) };
+		return { Enter: ({ editor }) => subtaskOnEnter(editor) };
 	},
 });
 
-/** Enter in an empty last item ends the list, so the task or worksheet can go on with text, writing space or a table. */
+/**
+ * Enter starts the next subtask with the text after the cursor, below the answers of this one.
+ * In an empty last subtask without answers it ends the subtasks, so the task can go on with text.
+ */
+function subtaskOnEnter(editor: Editor): boolean {
+	const { $from, empty } = editor.state.selection;
+	if (!empty || $from.depth < 2 || $from.node(-1).type.name !== "subtask") {
+		return false;
+	}
+	const { tr, schema } = editor.state;
+	const list = $from.node(-2);
+	if ($from.parent.content.size === 0 && $from.node(-1).childCount === 1 && $from.indexAfter(-2) === list.childCount) {
+		const after = $from.after(-2);
+		const [from, to] = list.childCount === 1 ? [$from.before(-2), after] : [$from.before(-1), $from.after(-1)];
+		tr.insert(after, schema.nodes.paragraph.create()).delete(from, to);
+		editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + 1)).scrollIntoView());
+		return true;
+	}
+	const rest = $from.parent.content.cut($from.parentOffset);
+	const at = $from.after(-1);
+	tr.insert(at, schema.nodes.subtask.create(null, schema.nodes.paragraph.create(null, rest))).delete($from.pos, $from.end());
+	editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at - rest.size + 2)).scrollIntoView());
+	return true;
+}
+
+/**
+ * Enter in an empty last item ends the list, so the task or worksheet can go on with text, writing space or a table.
+ * Answers of a subtask end in the next subtask instead.
+ */
 function endListOnEnter(editor: Editor, item: string): boolean {
 	const { $from, empty } = editor.state.selection;
 	if (!empty || $from.parent.type.name !== item || $from.parent.content.size > 0 || $from.indexAfter(-1) !== $from.node(-1).childCount) {
 		return false;
 	}
 	const { tr, schema } = editor.state;
-	const after = $from.after(-1);
-	const [from, to] = $from.node(-1).childCount === 1 ? [$from.before(-1), after] : [$from.before(), $from.after()];
-	tr.insert(after, schema.nodes.paragraph.create()).delete(from, to);
-	editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + 1)).scrollIntoView());
+	const inSubtask = $from.depth >= 3 && $from.node(-2).type.name === "subtask";
+	const after = inSubtask ? $from.after(-2) : $from.after(-1);
+	const [from, to] = $from.node(-1).childCount === 1 ? [$from.before(-1), $from.after(-1)] : [$from.before(), $from.after()];
+	tr.insert(after, inSubtask ? schema.nodes.subtask.create(null, schema.nodes.paragraph.create()) : schema.nodes.paragraph.create()).delete(from, to);
+	editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + (inSubtask ? 2 : 1))).scrollIntoView());
 	return true;
 }
 

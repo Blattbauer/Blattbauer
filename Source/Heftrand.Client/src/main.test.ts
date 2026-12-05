@@ -1788,6 +1788,31 @@ describe("blocks menu", () => {
 		expect(document.querySelector(".subtask")!.textContent).toBe("-1; 3");
 	});
 
+	it("adds a multiple choice below the text of the subtask the cursor is in, and after the subtasks once it has answers", () => {
+		editor.commands.setContent(parseWorksheet(":::task\nPick.\n\n1. Pencil\n2. Door\n:::\n").content);
+		editor.commands.setTextSelection(editor.state.doc.resolve(12).end());
+		click("[data-command=choice]");
+		editor.commands.insertContent("15cm");
+		click("[data-command=choice]");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nPick.\n\n1. Pencil\n   - [ ] 15cm\n2. Door\n\n- [ ] \n:::\n");
+	});
+
+	it("sets how many subtasks stand side by side from the tools of the task the cursor is in", () => {
+		editor.commands.setContent(parseWorksheet(":::task\nPick.\n\n1. Pencil\n2. Door\n:::\n").content);
+		editor.commands.setTextSelection(4);
+		expect(element("block-subtask-columns").hidden).toBe(true);
+
+		editor.commands.setTextSelection(12);
+		expect(element("block-subtask-columns").hidden).toBe(false);
+		click("#subtask-columns-menu [data-columns='2']");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("::::task\nPick.\n\n:::subtasks{columns=2}\n1. Pencil\n2. Door\n:::\n::::\n");
+		expect(element("block-subtask-columns").getAttribute("aria-pressed")).toBe("true");
+		click("#subtask-columns-menu [data-columns='1']");
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nPick.\n\n1. Pencil\n2. Door\n:::\n");
+	});
+
 	it("adds a timeline after the current block and starts typing at its first date", () => {
 		editor.commands.setContent("<p>Before.</p>");
 		editor.commands.setTextSelection(2);

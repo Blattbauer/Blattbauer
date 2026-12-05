@@ -153,6 +153,25 @@ export function setTaskDifficulty(editor: Editor, block: Block, difficulty: numb
 	keepSelection(editor, editor.state.tr.setNodeAttribute(block.pos, "difficulty", difficulty), block.pos);
 }
 
+/** The subtasks that are selected or that the cursor is in. */
+export function subtasksAt(editor: Editor): { pos: number; node: PmNode } | undefined {
+	const { selection } = editor.state;
+	if (selection instanceof NodeSelection && selection.node.type.name === "subtasks") {
+		return { pos: selection.from, node: selection.node };
+	}
+	const { $from } = selection;
+	const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "subtasks");
+	return depth === undefined ? undefined : { pos: $from.before(depth), node: $from.node(depth) };
+}
+
+/** One column is the default, so it is stored as none. */
+export function setSubtaskColumns(editor: Editor, columns: number) {
+	const subtasks = subtasksAt(editor);
+	if (subtasks) {
+		keepSelection(editor, editor.state.tr.setNodeAttribute(subtasks.pos, "columns", columns > 1 ? columns : null), subtasks.pos);
+	}
+}
+
 export const hasTitle = (block: Block) => block.node.firstChild?.type.name === "taskTitle";
 
 export function addTaskTitle(editor: Editor, block: Block) {

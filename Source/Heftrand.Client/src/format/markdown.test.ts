@@ -420,7 +420,7 @@ Watch the video first.
 	});
 
 	it("writes subtasks numbered from 1 and keeps text that looks like a list literal", () => {
-		const subtask = (text: string) => ({ type: "subtask", content: [{ type: "text", text }] });
+		const subtask = (text: string) => ({ type: "subtask", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 		const task = { type: "task", attrs: { points: 0 }, content: [{ type: "subtasks", content: [subtask("# not a heading"), subtask("1. not a list")] }] };
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [task] } });
 
@@ -428,12 +428,45 @@ Watch the video first.
 		expect(parseWorksheet(markdown).content.content![0].content).toEqual(task.content);
 	});
 
+	it("reads and writes a multiple choice below the text of a subtask as a nested list", () => {
+		const source = ":::task\nPick the length.\n\n1. Pencil\n   - [ ] 15mm\n   - [x] 15cm\n2. Door\n3.\n   - [x] 2m\n:::\n";
+
+		const [, subtasks] = parseWorksheet(source).content.content![0].content!;
+
+		expect(subtasks.content!.map(subtask => subtask.content!.map(block => block.type))).toEqual([["paragraph", "choice"], ["paragraph"], ["paragraph", "choice"]]);
+		expect(subtasks.content![0].content![1]).toMatchObject({ content: [{ attrs: { correct: false } }, { attrs: { correct: true } }] });
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("reads and writes subtasks side by side in a container with the number of columns", () => {
+		const source = "::::task\nPick the length.\n\n:::subtasks{columns=3}\n1. Pencil\n   - [x] 15cm\n2. Door\n   - [x] 2m\n:::\n::::\n";
+
+		const [, subtasks] = parseWorksheet(source).content.content![0].content!;
+
+		expect(subtasks).toMatchObject({ type: "subtasks", attrs: { columns: 3 } });
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("keeps subtasks with more columns than fit as they are", () => {
+		const source = "::::task\n:::subtasks{columns=5}\n1. First\n:::\n::::\n";
+
+		expect(parseWorksheet(source).content.content![0].content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("indents the answers of the tenth subtask by the width of its number", () => {
+		const items = Array.from({ length: 10 }, (_, index) => `${index + 1}. Item`);
+		const source = `:::task\n${items.join("\n")}\n    - [x] Right\n:::\n`;
+
+		expect(parseWorksheet(source).content.content![0].content![0].content![9].content!.map(block => block.type)).toEqual(["paragraph", "choice"]);
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it.each([
 		["outside of a task", "1. First\n2. Second\n"],
 		["starting at another number", ":::task\n3. Third\n4. Fourth\n:::\n"],
 		["with more than one paragraph in an item", ":::task\n1. First\n\n   More\n2. Second\n:::\n"],
-		["with a nested list", ":::task\n1. First\n   - nested\n:::\n"],
-	])("keeps a list %s as it is", (_, source) => {
+		["with a nested list", ":::task\n1. First\n   - nested\n:::\n"],	])("keeps a list %s as it is", (_, source) => {
 		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("subtask");
 		expect(roundTrip(source)).toBe(source);
 	});
