@@ -1545,6 +1545,11 @@ button.primary:hover {
 	border-bottom: 2px solid var(--accent);
 }
 
+.solution-label,
+.sheet.print-copy {
+	display: none;
+}
+
 .sheet-header input {
 	border: none;
 	background: transparent;
@@ -3840,6 +3845,42 @@ dialog {
 
 	.sheet-header[data-color]::after {
 		color: rgb(255 255 255 / 0.85);
+	}
+
+	[data-mode="solution"] .sheet-header::before,
+	[data-mode="solution"] .sheet-header::after {
+		padding-right: 7rem;
+	}
+
+	[data-mode="solution"] .solution-label {
+		display: block;
+		position: absolute;
+		top: 50%;
+		right: 0;
+		transform: translateY(-50%);
+		padding: 0.15rem 0.6rem;
+		border: 2px solid currentColor;
+		border-radius: 6px;
+		font-weight: 600;
+	}
+
+	.sheet-header[data-color] .solution-label {
+		right: 1rem;
+	}
+
+	/* Fixed headers of both sheets would repeat on every page, so with the solution copy each header stays at the top of its own sheet. */
+	.sheet.print-copy {
+		display: block;
+		break-before: page;
+	}
+
+	body:has(.print-copy) .sheet {
+		padding-top: 0;
+	}
+
+	body:has(.print-copy) .sheet-header {
+		position: relative;
+		margin-bottom: 1rem;
 	}
 
 	.task-points,

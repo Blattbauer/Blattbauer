@@ -1,6 +1,21 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { footerContent, showFooter } from "./print";
+import { footerContent, showFooter, solutionCopy } from "./print";
+
+describe("solution copy", () => {
+	it("copies the sheet in solution mode with the ticked answers and without its ids", () => {
+		const sheet = document.createElement("article");
+		sheet.className = "sheet";
+		sheet.innerHTML = `<header id="sheet-header" data-title="Fractions"></header><input type="checkbox"><input type="checkbox">`;
+		sheet.querySelectorAll("input")[1].checked = true;
+
+		const copy = solutionCopy(sheet);
+
+		expect([copy.className, copy.dataset.mode]).toEqual(["sheet print-copy", "solution"]);
+		expect([...copy.querySelectorAll("input")].map(input => input.checked)).toEqual([false, true]);
+		expect(copy.querySelector("header")!.outerHTML).toBe("<header data-title=\"Fractions\"></header>");
+	});
+});
 
 describe("footer", () => {
 	it.each([

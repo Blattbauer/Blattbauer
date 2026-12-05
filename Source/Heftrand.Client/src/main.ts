@@ -16,7 +16,7 @@ import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
-import { showFooter } from "./print";
+import { showFooter, solutionCopy } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
 import { type Comparison, compareVersions } from "./history";
@@ -207,6 +207,7 @@ function load(markdown: string) {
 function showPrintDetails() {
 	showSheetLook(document.querySelector<HTMLElement>(".sheet")!, meta);
 	showFooter(typeof meta.footer === "string" ? meta.footer : "");
+	element("sheet-header").querySelector(".solution-label")!.textContent = t("Solution", {}, sheetLanguage(meta.language));
 }
 
 /** The header color and the language of a worksheet, shared by the sheet and the preview of a version. */
@@ -1225,9 +1226,22 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
 	});
 }
+const printMenu = element("print-menu");
+const printVersion = (value?: string) => printMenu.querySelector<HTMLInputElement>(value ? `[name=print-version][value=${value}]` : "[name=print-version]:checked")!;
+/** The "More" menu opens the print menu by clicking this button too. */
+element("print").addEventListener("click", () => printVersion(solutionSwitch.checked ? "solution" : "worksheet").checked = true);
+/** The version chosen in the print menu, while that print runs; printing with the browser's own command follows the solution switch. */
+let printing: string | undefined;
 element("print-now").addEventListener("click", () => {
-	element("print-menu").hidePopover();
+	printing = printVersion().value;
+	printMenu.hidePopover();
 	window.print();
+});
+window.addEventListener("afterprint", () => {
+	printing = undefined;
+	document.querySelector(".print-copy")?.remove();
+	delete document.querySelector<HTMLElement>(".sheet")!.dataset.mode;
+	document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet";
 });
 const moreMenu = element("more-menu");
 moreMenu.addEventListener("click", event => {
@@ -1240,6 +1254,17 @@ moreMenu.addEventListener("click", event => {
 	}
 });
 window.addEventListener("beforeprint", showPrintDetails);
+/** Registered after the header is filled in, so the copy for "Both" carries the title. The mode moves from the body onto each sheet there, as `[data-mode]` rules match any ancestor. */
+window.addEventListener("beforeprint", () => {
+	if (printing === "both") {
+		const sheet = document.querySelector<HTMLElement>(".sheet")!;
+		delete document.body.dataset.mode;
+		sheet.dataset.mode = "worksheet";
+		sheet.after(solutionCopy(sheet));
+	} else if (printing) {
+		document.body.dataset.mode = printing;
+	}
+});
 window.addEventListener("popstate", async () => {
 	const file = fileInAddress(location.pathname);
 	if (repository && file && file !== currentFile && (await repository.listWorksheets()).includes(file)) {

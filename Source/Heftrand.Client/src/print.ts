@@ -6,7 +6,18 @@ export function footerContent(text: string, date = new Date()): string {
 	return parts.length > 0 ? parts.join(" ") : "none";
 }
 
-const style = document.head.appendChild(document.createElement("style"));
+/** A print-only copy of the sheet in solution mode, for printing the worksheet and its solution in one job. Clones lose the checked state of inputs and must not repeat ids, so both are fixed here. */
+export function solutionCopy(sheet: HTMLElement): HTMLElement {
+	const copy = sheet.cloneNode(true) as HTMLElement;
+	const inputs = sheet.querySelectorAll("input");
+	copy.querySelectorAll("input").forEach((input, index) => input.checked = inputs[index].checked);
+	copy.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+	copy.classList.add("print-copy");
+	copy.dataset.mode = "solution";
+	return copy;
+}
+
+const style =document.head.appendChild(document.createElement("style"));
 
 /** Only the page margins of `@page` repeat on every printed page, so the footer is a style rule rather than an element. */
 export function showFooter(text: string) {

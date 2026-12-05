@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import type { Editor } from "@tiptap/core";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { serializeWorksheet } from "./format/markdown";
 import { GitServer, token } from "./test/git-server";
 import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
@@ -1680,6 +1680,82 @@ describe("header and footer", () => {
 		expect(print).toHaveBeenCalledOnce();
 		expect("popoverOpen" in menu.dataset).toBe(false);
 		print.mockRestore();
+	});
+
+	describe("printed version", () => {
+		const menu = element("print-menu");
+		const solutionSwitch = element<HTMLInputElement>("solution-switch");
+		const version = (value: string) => menu.querySelector<HTMLInputElement>(`[name=print-version][value=${value}]`)!;
+		const sheet = () => document.querySelector<HTMLElement>(".sheet")!;
+		/** Prints with the given version chosen and returns what the page looked like while printing. */
+		const printAs = (value: string) => {
+			let during: { body?: string; sheet?: string; copy?: HTMLElement | null } = {};
+			const print = vi.spyOn(window, "print").mockImplementation(() => {
+				window.dispatchEvent(new Event("beforeprint"));
+				const copy = document.querySelector<HTMLElement>(".print-copy");
+				during = { body: document.body.dataset.mode, sheet: sheet().dataset.mode, copy: copy?.cloneNode(true) as HTMLElement | undefined };
+				window.dispatchEvent(new Event("afterprint"));
+			});
+			menu.showPopover();
+			version(value).click();
+			element("print-now").click();
+			print.mockRestore();
+			return during;
+		};
+
+		afterEach(() => {
+			if (solutionSwitch.checked) {
+				solutionSwitch.click();
+			}
+		});
+
+		it("starts with the state of the solution switch when the print menu opens", () => {
+			version("both").click();
+			solutionSwitch.click();
+
+			element("print").click();
+
+			expect(version("solution").checked).toBe(true);
+			solutionSwitch.click();
+			document.querySelector<HTMLElement>("#more-menu [data-click=print]")!.click();
+			expect(version("worksheet").checked).toBe(true);
+			menu.hidePopover();
+		});
+
+		it("prints the chosen version whatever the switch shows, and keeps the switch afterwards", () => {
+			expect(printAs("solution").body).toBe("solution");
+			expect(document.body.dataset.mode).toBe("worksheet");
+
+			solutionSwitch.click();
+			expect(printAs("worksheet").body).toBe("worksheet");
+			expect(document.body.dataset.mode).toBe("solution");
+		});
+
+		it("prints the worksheet and then a copy of it with the solution for both", () => {
+			type(element("title"), "Fractions");
+
+			const during = printAs("both");
+
+			expect([during.body, during.sheet, during.copy?.dataset.mode]).toEqual([undefined, "worksheet", "solution"]);
+			expect(during.copy!.querySelector<HTMLElement>(".sheet-header")!.dataset.title).toBe("Fractions");
+			expect(during.copy!.querySelector("[id]")).toBeNull();
+			expect([document.querySelector(".print-copy"), sheet().dataset.mode, document.body.dataset.mode]).toEqual([null, undefined, "worksheet"]);
+		});
+
+		it("labels the solution in the printed header in the language of the worksheet", () => {
+			const label = header.querySelector(".solution-label")!;
+			const language = form.elements.namedItem("language") as HTMLSelectElement;
+			window.dispatchEvent(new Event("beforeprint"));
+			expect(label.textContent).toBe("Solution");
+
+			language.value = "de";
+			fire(language, "change");
+			expect(label.textContent).toBe("Lösung");
+
+			language.value = "";
+			fire(language, "change");
+			expect(label.textContent).toBe("Solution");
+		});
 	});
 
 	it("writes the subheadline, the header color and the footer into the front matter and shows them", async () => {

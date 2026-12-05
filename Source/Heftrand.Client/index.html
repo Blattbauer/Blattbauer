@@ -110,7 +110,7 @@
 			<span class="dot"></span>
 		</button>
 		<span class="divider"></span>
-		<label class="switch" title="Show and print the solutions. When off, the worksheet prints without them."><input id="solution-switch" type="checkbox" role="switch"><span class="track"></span><span class="switch-label"><span>Solution</span><span aria-hidden="true">Solution</span></span></label>
+		<label class="switch" title="Show the solutions on the sheet. Choose what to print in the print menu."><input id="solution-switch" type="checkbox" role="switch"><span class="track"></span><span class="switch-label"><span>Solution</span><span aria-hidden="true">Solution</span></span></label>
 		<button id="print" class="icon-button wide-only" popovertarget="print-menu" title="Print or save as PDF"><svg class="icon"><use href="#i-print"/></svg></button>
 		<button id="more-button" class="icon-button more-button" popovertarget="more-menu" title="More"><svg class="icon"><use href="#i-more"/></svg></button>
 		<button id="details-button" class="icon-button" aria-pressed="true" title="Folder, grade, difficulty, topics and description"><svg class="icon"><use href="#i-panel"/></svg></button>
@@ -122,6 +122,14 @@
 		<button data-click="open-settings"><svg class="icon"><use href="#i-settings"/></svg>About Heftrand and settings</button>
 	</div>
 	<div id="print-menu" class="menu print-menu" popover>
+		<fieldset>
+			<legend>Print</legend>
+			<span class="segmented">
+				<label><input type="radio" name="print-version" value="worksheet" checked>Worksheet</label>
+				<label><input type="radio" name="print-version" value="solution">Solution sheet</label>
+				<label><input type="radio" name="print-version" value="both">Both</label>
+			</span>
+		</fieldset>
 		<div class="field">
 			<span class="field-label"><label for="language">Language</label><button type="button" class="info-button" popovertarget="language-info" aria-label="More about the language"><svg class="icon small"><use href="#i-info"/></svg></button></span>
 			<select id="language" name="language" form="details">
@@ -306,6 +314,7 @@
 					<input id="title" placeholder="Title" autocomplete="off">
 					<input id="subtitle" placeholder="Subheadline, for example Mathematics · Numbers · Grade 7" autocomplete="off">
 					<p id="points-total" class="points-total" hidden></p>
+					<span class="solution-label"></span>
 				</header>
 				<div id="editor"></div>
 				<button id="block-handle" class="block-handle" title="Select this block" hidden><svg class="icon"><use href="#i-grip"/></svg></button>
