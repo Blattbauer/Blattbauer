@@ -122,6 +122,8 @@ describe("first worksheet", () => {
 		await until(() => counts().join() === "+5,+1", "the counts");
 		const preview = element("history-preview");
 
+		expect(document.querySelector("#history .history-toggle")!.getAttribute("aria-expanded")).toBe("true");
+
 		document.querySelector("#history .history-auto")!.dispatchEvent(new MouseEvent("mouseenter"));
 		await until(() => !preview.hidden, "the preview");
 
@@ -155,6 +157,17 @@ describe("first worksheet", () => {
 		expect(preview.querySelector("strong")!.textContent).toBe("Ready for the test");
 		expect(preview.querySelector("small")!.textContent).toBe("Since the start");
 		named.dispatchEvent(new MouseEvent("mouseleave"));
+	});
+
+	it("opens the form for a named version from the history without the shortcut", () => {
+		const button = element("save-named");
+		expect(button.hidden).toBe(false);
+
+		button.click();
+
+		expect("popoverOpen" in element("save-version").dataset).toBe(true);
+		element("save-cancel").click();
+		expect("popoverOpen" in element("save-version").dataset).toBe(false);
 	});
 
 	it("moves the worksheet into the folder typed in the details", async () => {

@@ -448,6 +448,12 @@ button:hover {
 	width: 20rem;
 }
 
+.save-named {
+	width: 100%;
+	justify-content: center;
+	margin-bottom: 0.35rem;
+}
+
 .save-version label {
 	display: flex;
 	flex-direction: column;

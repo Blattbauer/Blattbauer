@@ -284,6 +284,7 @@ async function moveTo(folder: string) {
 async function showHistory() {
 	const list = element("history");
 	list.replaceChildren();
+	element("save-named").hidden = !repository || !currentFile;
 	if (!repository || !currentFile) {
 		return;
 	}
@@ -332,22 +333,23 @@ async function showHistory() {
 		item.append(button);
 		return item;
 	};
-	const group = (key: string, label: string, members: number[]) => {
+	const group = (key: string, label: string, members: number[], shownFirst = false) => {
 		const toggle = document.createElement("button");
 		toggle.className = "history-toggle";
 		toggle.textContent = label;
 		const inner = document.createElement("ul");
 		inner.append(...members.map(entry));
+		const changed = shownFirst ? collapsedGroups : expandedGroups;
 		const open = (shown: boolean) => {
 			inner.hidden = !shown;
 			toggle.setAttribute("aria-expanded", String(shown));
-			if (shown) {
-				expandedGroups.add(key);
+			if (shown !== shownFirst) {
+				changed.add(key);
 			} else {
-				expandedGroups.delete(key);
+				changed.delete(key);
 			}
 		};
-		open(expandedGroups.has(key));
+		open(changed.has(key) !== shownFirst);
 		toggle.addEventListener("click", () => open(toggle.getAttribute("aria-expanded") !== "true"));
 		const item = document.createElement("li");
 		item.append(toggle, inner);
@@ -362,7 +364,7 @@ async function showHistory() {
 		while (index < versions.length && !versions[index].named && dayOf(versions[index].date) === day) {
 			members.push(index++);
 		}
-		list.append(group(day, `${day} · ${saves(members.length)}`, members));
+		list.append(group(day, `${day} · ${saves(members.length)}`, members, true));
 	}
 	while (index < versions.length) {
 		const named = index++;
@@ -383,6 +385,8 @@ async function showHistory() {
 
 /** Keeps the groups the teacher opened open when the history is shown again after the next save. */
 const expandedGroups = new Set<string>();
+/** The saves since the last named version are open at first, as the steps the teacher is still working through. */
+const collapsedGroups = new Set<string>();
 
 function dayOf(date: Date): string {
 	return date.toDateString() === new Date().toDateString() ? t("Today") : shortDate(date);
@@ -1050,6 +1054,7 @@ saveForm.addEventListener("submit", event => {
 });
 saveForm.addEventListener("toggle", event => saveOpen = (event as ToggleEvent).newState === "open");
 element("save-cancel").addEventListener("click", closeSaveVersion);
+element("save-named").addEventListener("click", () => currentFile && void openSaveVersion(currentFile));
 window.addEventListener("keydown", event => {
 	if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
 		event.preventDefault();
