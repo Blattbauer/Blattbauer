@@ -820,7 +820,17 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command
 		enableDrag(button, editor, document.querySelector(".sheet")!, () => ({ node: editor.schema.nodeFromJSON(blockTemplates[command]), label: button.title }));
 	}
 }
-const slashMenuKey = enableSlashMenu(editor, [...document.querySelectorAll<HTMLButtonElement>(".palette h2:last-of-type ~ button[data-command]")], command => commands[command]());
+/** Disabled where the schema does not allow the inline content, for example when a whole block is selected. */
+const insertButtons = ["link", "math", "gap", "circle", "answerLine"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
+const slashMenuKey = enableSlashMenu(editor, [[...document.querySelectorAll<HTMLButtonElement>(".palette h2:last-of-type ~ button")], insertButtons], source => {
+	if (source.dataset.command) {
+		commands[source.dataset.command]();
+		return;
+	}
+	figureAnchor = caret(editor.state.selection.from);
+	figureMenu.showPopover();
+	figureMenu.querySelector("button")!.focus();
+});
 
 /** Applies a mark with one attribute, or removes it for the empty value that stands for the default. */
 function setTextStyle(menu: string, mark: string, attribute: string) {
@@ -840,6 +850,27 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".palette [pop
 	button.addEventListener("mousedown", event => event.preventDefault());
 }
 const figureMenu = element("figure-menu");
+/** Where the figure menu opens when it was chosen in the slash menu instead of with its palette button. */
+let figureAnchor: DOMRect | undefined;
+figureMenu.addEventListener("toggle", event => {
+	if ((event as ToggleEvent).newState !== "open") {
+		figureAnchor = undefined;
+	}
+});
+/** The templates lie in rows of three, so the arrow keys move through the grid. Opened from the slash menu, Escape goes back to where the cursor was. */
+figureMenu.addEventListener("keydown", event => {
+	const templates = [...figureMenu.querySelectorAll<HTMLButtonElement>("button")];
+	const index = templates.indexOf(document.activeElement as HTMLButtonElement);
+	const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 } as Record<string, number>)[event.key];
+	if (event.key === "Escape" && figureAnchor) {
+		event.preventDefault();
+		figureMenu.hidePopover();
+		editor.view.focus();
+	} else if (step && index >= 0) {
+		event.preventDefault();
+		templates[Math.max(0, Math.min(templates.length - 1, index + step))].focus();
+	}
+});
 figureMenu.append(...figureTemplates.map(template => {
 	const button = document.createElement("button");
 	const preview = button.appendChild(document.createElement("span"));
@@ -881,8 +912,6 @@ function showTextStyle() {
 			&& !($from.sameParent($to) && $from.parent.canReplaceWith($from.index(), $to.index(), type, marks));
 	}
 }
-/** Disabled where the schema does not allow the inline content, for example when a whole block is selected. */
-const insertButtons = ["link", "math", "gap", "circle", "answerLine"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
 const alignButtons = document.querySelectorAll<HTMLButtonElement>("[data-text-align]");
 for (const button of alignButtons) {
 	button.addEventListener("mousedown", event => event.preventDefault());
@@ -1108,7 +1137,7 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 			return;
 		}
 		// In a narrow window the menu's own button may sit in the closed "More" menu, so the menu opens under the button that is visible.
-		const anchor = [...document.querySelectorAll(`[popovertarget="${menu.id}"]`), ...(menu.dataset.anchor ? [element(menu.dataset.anchor)] : []), element("more-button")]
+		const anchor = menu === figureMenu && figureAnchor ? figureAnchor : [...document.querySelectorAll(`[popovertarget="${menu.id}"]`), ...(menu.dataset.anchor ? [element(menu.dataset.anchor)] : []), element("more-button")]
 			.find(button => button.getClientRects().length > 0)!.getBoundingClientRect();
 		menu.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8))}px`;
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;

@@ -1657,6 +1657,29 @@ export const LineEdges = Extension.create({
 	},
 });
 
+/**
+ * Hints at the slash menu in the empty top-level paragraph the cursor is in, and in the only paragraph of an empty
+ * sheet, so a new sheet does not start as a blank page. Paragraphs inside blocks keep their own meaning, such as the
+ * instruction of a task, so they get no hint.
+ */
+export const EmptyLineHint = Extension.create({
+	name: "emptyLineHint",
+	addProseMirrorPlugins() {
+		return [new Plugin({
+			props: {
+				decorations: ({ doc, selection: { $from, empty } }) => {
+					const isEmptySheet = doc.childCount === 1 && doc.firstChild!.type.name === "paragraph" && doc.firstChild!.content.size === 0;
+					const position = isEmptySheet ? 0
+						: empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 ? $from.before() : null;
+					return position === null ? null : DecorationSet.create(doc, [
+						Decoration.node(position, position + 2, { class: "empty-line-hint", "data-hint": t("Type here or press / for a task, table, figure …") }),
+					]);
+				},
+			},
+		})];
+	},
+});
+
 export const extensions = [
 	StarterKit.configure({
 		blockquote: false,
@@ -1708,4 +1731,5 @@ export const extensions = [
 	Raw,
 	RawInline,
 	LineEdges,
+	EmptyLineHint,
 ];

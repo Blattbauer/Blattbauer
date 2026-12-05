@@ -84,6 +84,7 @@ const german: Record<string, string> = {
 	"Fill": "Füllung",
 	"Default": "Standard",
 	"Insert in text": "In den Text einfügen",
+	"Type here or press / for a task, table, figure …": "Schreibe hier oder tippe / für Aufgabe, Tabelle, Figur …",
 	"Formula": "Formel",
 	"Address of the link": "Adresse des Links",
 	"The link can be clicked in the PDF.": "Der Link lässt sich im PDF anklicken.",

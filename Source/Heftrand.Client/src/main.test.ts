@@ -640,7 +640,8 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Point summary", "Bullet list", "Timeline", "Sticky note", "Writing space", "Table", "QR code", "Image", "Page break"]);
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Point summary", "Bullet list", "Timeline", "Sticky note", "Writing space", "Table", "Figure", "QR code", "Image", "Page break",
+			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowUp");
@@ -695,6 +696,76 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content).toEqual([{ type: "paragraph", content: [{ type: "text", text: "/ta" }] }]);
 		editor.commands.insertContent("b");
 		expect("popoverOpen" in menu.dataset).toBe(false);
+	});
+
+	it("opens the figure templates at the cursor when Figure is chosen in the slash menu", () => {
+		const figureMenu = document.getElementById("figure-menu")!;
+		const coords = vi.spyOn(editor.view, "coordsAtPos").mockReturnValue({ left: 300, right: 300, top: 100, bottom: 120 });
+		editor.commands.setContent([{ type: "paragraph" }]);
+		editor.commands.setTextSelection(1);
+		editor.commands.insertContent("/");
+		editor.commands.insertContent("fig");
+		press(editor.view.dom, "Enter");
+		figureMenu.dispatchEvent(Object.assign(new Event("toggle"), { newState: "open" }));
+		coords.mockRestore();
+
+		expect("popoverOpen" in figureMenu.dataset).toBe(true);
+		expect(figureMenu.style.top).toBe("126px");
+		expect(editor.getJSON().content).toEqual([{ type: "paragraph" }]);
+		addTriangle();
+		expect("popoverOpen" in figureMenu.dataset).toBe(false);
+		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["figure", "paragraph"]);
+	});
+
+	it("moves the focus into the figure templates opened from the slash menu and goes back to the cursor with Escape", () => {
+		const figureMenu = document.getElementById("figure-menu")!;
+		const templates = [...figureMenu.querySelectorAll<HTMLButtonElement>("button")];
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		editor.commands.insertContent("/");
+		editor.commands.insertContent("fig");
+		press(editor.view.dom, "Enter");
+
+		expect(document.activeElement).toBe(templates[0]);
+		press(templates[0], "ArrowDown");
+		expect(document.activeElement).toBe(templates[3]);
+		press(templates[3], "ArrowLeft");
+		expect(document.activeElement).toBe(templates[2]);
+		const escape = press(templates[2], "Escape");
+
+		expect(escape.defaultPrevented).toBe(true);
+		expect("popoverOpen" in figureMenu.dataset).toBe(false);
+		expect(document.activeElement).toBe(editor.view.dom);
+		expect(editor.state.selection.from).toBe(editor.state.doc.content.size - 1);
+	});
+
+	it("inserts a gap from the slash menu into the paragraph in place of the slash and its filter", async () => {
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		editor.commands.insertContent("/");
+		editor.commands.insertContent("gap");
+		press(editor.view.dom, "Enter");
+		const answer = [...document.querySelectorAll(".value-popover")].at(-1)!.querySelector("input")!;
+		answer.value = "five";
+		press(answer, "Enter");
+		await until(() => editor.getJSON().content![1].content !== undefined, "the gap");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n[[five]]\n");
+	});
+
+	it("hints at the slash menu on an empty sheet and in the empty top-level paragraph with the cursor", () => {
+		const hints = () => [...document.querySelectorAll<HTMLElement>(".ProseMirror .empty-line-hint")];
+		editor.commands.setContent([{ type: "paragraph" }]);
+		editor.commands.setNodeSelection(0);
+		expect(hints().map(hint => hint.dataset.hint)).toEqual(["Type here or press / for a task, table, figure …"]);
+
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }, { type: "task", content: [{ type: "paragraph" }] }]);
+		editor.commands.setTextSelection(1);
+		expect(hints()).toEqual([]);
+		editor.commands.setTextSelection(10);
+		expect(hints().map(hint => hint.tagName)).toEqual(["P"]);
+		editor.commands.setTextSelection(13);
+		expect(hints()).toEqual([]);
 	});
 
 	it("puts a figure from a template into the task the cursor is in and draws it", () => {

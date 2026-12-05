@@ -760,6 +760,20 @@ body[data-opening] :is(.sheet, .file-title) {
 	display: none;
 }
 
+.slash-menu [role="group"]:not([hidden]) ~ [role="group"]:not([hidden]) {
+	margin-top: 0.35rem;
+	padding-top: 0.35rem;
+	border-top: 1px solid var(--line);
+}
+
+.empty-line-hint::before {
+	content: attr(data-hint);
+	float: left;
+	height: 0;
+	color: var(--muted);
+	pointer-events: none;
+}
+
 main {
 	padding: 1.5rem;
 	overflow-x: auto;
@@ -3686,7 +3700,8 @@ dialog {
 	}
 
 	.timeline-time::before,
-	.timeline-text::before {
+	.timeline-text::before,
+	.empty-line-hint::before {
 		content: none;
 	}
 
