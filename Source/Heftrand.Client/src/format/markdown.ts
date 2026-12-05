@@ -226,6 +226,10 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (isMathsKind(node.name) && !node.children?.length && isMathsData(node.name, data)) {
 				return { type: "maths", attrs: { kind: node.name, data } };
 			}
+			const exercises = node.name === "exercises" && !node.children?.length ? exercisesOf(node.attributes ?? {}) : undefined;
+			if (exercises) {
+				return exercises;
+			}
 			break;
 		}
 		case "table":
@@ -379,6 +383,40 @@ export function isGradeThresholds(thresholds: number[], scale: GradingScale): bo
 
 /** Line breaks become `&#10;`, because a directive and its attributes stay on one line. */
 const qrAttribute = (value: unknown) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/\r?\n/g, "&#10;");
+
+/** Kinds of generated exercises. The multiplication tables and divisions take their numbers from `tables`, the others up to `max`. */
+export const exerciseKinds = ["add", "subtract", "multiply", "divide", "fractions", "equations"] as const;
+export const tableKinds: readonly string[] = ["multiply", "divide"];
+
+/** Where `max` starts for each kind: the number range, the largest denominator or the largest solution. */
+export const exerciseRanges: Record<string, number> = { add: 100, subtract: 100, fractions: 10, equations: 10 };
+
+export const defaultTables = "1,2,3,4,5,6,7,8,9,10";
+export const maxExercises = 60;
+export const maxExerciseColumns = 6;
+export const maxTable = 20;
+const maxRange = 1000000;
+
+const isWhole = (value: string | null | undefined, min: number, max: number) => /^\d+$/.test(value ?? "") && Number(value) >= min && Number(value) <= max;
+
+export const isTables = (value: string) => /^\d+(,\d+)*$/.test(value) && value.split(",").every(table => isWhole(table, 1, maxTable));
+
+/** Only the settings of the kind are written back, so a set with other settings is kept as it is. */
+function exercisesOf(attributes: Record<string, string | null | undefined>): JSONContent | undefined {
+	const { kind: given, count = "12", columns = "3", seed, max, tables, ...other } = attributes;
+	const kind = given ?? "";
+	const byTable = tableKinds.includes(kind);
+	const valid = (exerciseKinds as readonly string[]).includes(kind) && Object.keys(other).length === 0
+		&& isWhole(count, 1, maxExercises) && isWhole(columns, 1, maxExerciseColumns) && isWhole(seed, 0, 2 ** 32 - 1)
+		&& (byTable ? max === undefined && isTables(tables ?? defaultTables) : tables === undefined && isWhole(max ?? String(exerciseRanges[kind]), 2, maxRange));
+	if (!valid) {
+		return undefined;
+	}
+	return {
+		type: "exercises",
+		attrs: { kind, count: Number(count), columns: Number(columns), seed: Number(seed), ...byTable ? { tables: tables ?? defaultTables } : { max: Number(max ?? exerciseRanges[kind]) } },
+	};
+}
 
 export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 
@@ -677,6 +715,10 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			return "::pagebreak";
 		case "maths":
 			return serializeMaths(node.attrs?.kind, node.attrs?.data ?? {});
+		case "exercises": {
+			const { kind, count, columns, seed, max, tables } = node.attrs ?? {};
+			return `::exercises{kind=${kind} ${tableKinds.includes(kind) ? `tables=${tables}` : `max=${max}`} count=${count} columns=${columns} seed=${seed}}`;
+		}
 		case "image": {
 			const { width = 100, height, align } = node.attrs ?? {};
 			const options = [height ? `height=${height}` : width < 100 ? `width=${width}` : "", align ? `align=${align}` : ""].filter(Boolean).join(" ");

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { footerContent, headerPage, type HeaderLook, hintCardLabel, showFooter, showHintCards, solutionCopy } from "./print";
+import { footerContent, headerPage, type HeaderLook, hintCardLabel, printCopy, showFooter, showHintCards } from "./print";
 
 describe("hint cards", () => {
 	it("collects the hints on cards after their sheet, labelled with their task in the language of the sheet", () => {
@@ -29,7 +29,7 @@ describe("solution copy", () => {
 		sheet.innerHTML = `<header id="sheet-header" data-title="Fractions"></header><input type="checkbox"><input type="checkbox">`;
 		sheet.querySelectorAll("input")[1].checked = true;
 
-		const copy = solutionCopy(sheet);
+		const copy = printCopy(sheet, "solution");
 
 		expect([copy.className, copy.dataset.mode]).toEqual(["sheet print-copy", "solution"]);
 		expect([...copy.querySelectorAll("input")].map(input => input.checked)).toEqual([false, true]);

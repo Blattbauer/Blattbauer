@@ -12,6 +12,7 @@ import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
 import { imageUrl, pickImageFor } from "./images";
+import { Exercises } from "./exercises";
 import { Figure } from "./figure-view";
 import { Maths } from "./maths";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
@@ -42,7 +43,7 @@ export function printDifficulty(editor: Editor, difficulty: number) {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|columns|solution)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|columns|solution)+",
 	defining: true,
 	addAttributes() {
 		return {
@@ -2167,6 +2168,7 @@ export const extensions = [
 	SelfCheck,
 	Figure,
 	Maths,
+	Exercises,
 	Image,
 	Choice,
 	ChoiceItem,

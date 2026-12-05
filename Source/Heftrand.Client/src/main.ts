@@ -7,6 +7,7 @@ import { dropPoint } from "@tiptap/pm/transform";
 import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOptions, linkOptions, printDifficulty, qrOptions, totalPoints } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, setTaskDifficulty, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
+import { newSeed, showGroup } from "./editor/exercises";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { mathsTemplates, renderMaths } from "./editor/maths";
 import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSource } from "./editor/images";
@@ -17,7 +18,7 @@ import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
-import { showFooter, showHeaders, showHintCards, solutionCopy } from "./print";
+import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
 import { Repository, type Settings } from "./git/repository";
@@ -863,6 +864,10 @@ const blockTemplates: Record<string, JSONContent> = {
 		return { type: "selfCheck", attrs: { seed: Math.floor(Math.random() * 1000000) } };
 	},
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
+	/** Each new set gets its own numbers, also when it is dragged in. */
+	get exercises(): JSONContent {
+		return { type: "exercises", attrs: { seed: newSeed() } };
+	},
 	pagebreak: { type: "pageBreak" },
 	table: {
 		type: "table",
@@ -883,6 +888,7 @@ const commands: Record<string, () => void> = {
 	choice: () => insertTaskPart(blockTemplates.choice),
 	subtasks: () => insertTaskPart(blockTemplates.subtasks),
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
+	exercises: () => insertInTaskOrAfter(blockTemplates.exercises),
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
 	score: () => insertAfterCurrentBlock(blockTemplates.score),
 	selfCheck: () => insertAfterCurrentBlock(blockTemplates.selfCheck),
@@ -1506,13 +1512,20 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 }
 const printMenu = element("print-menu");
 const printVersion = (value?: string) => printMenu.querySelector<HTMLInputElement>(value ? `[name=print-version][value=${value}]` : "[name=print-version]:checked")!;
-/** The "More" menu opens the print menu by clicking this button too. */
+const printGroups = element<HTMLInputElement>("print-groups");
+/** The "More" menu opens the print menu by clicking this button too. Groups differ only in their exercise sets, so they are offered only with one. */
 element("print").addEventListener("click", () => {
 	printVersion(solutionSwitch.checked ? "solution" : "worksheet").checked = true;
 	printMenu.querySelector<HTMLInputElement>("[name=print-difficulty][value='3']")!.checked = true;
 	let rated = false;
-	editor.state.doc.descendants(node => !(rated ||= node.type.name === "task" && node.attrs.difficulty > 0));
+	let exercises = false;
+	editor.state.doc.descendants(node => {
+		rated ||= node.type.name === "task" && node.attrs.difficulty > 0;
+		exercises ||= node.type.name === "exercises";
+	});
 	element("print-difficulty").hidden = !rated;
+	printGroups.parentElement!.hidden = !exercises;
+	printGroups.checked &&= exercises;
 });
 /** The version chosen in the print menu, while that print runs; printing with the browser's own command follows the solution switch. */
 let printing: string | undefined;
@@ -1531,9 +1544,10 @@ window.addEventListener("afterprint", () => {
 		element("package-sheets").replaceChildren();
 		document.body.classList.remove("printing-package");
 	}
-	document.querySelector(".print-copy")?.remove();
+	document.querySelectorAll(".print-copy").forEach(copy => copy.remove());
 	document.querySelectorAll(".hint-cards").forEach(cards => cards.remove());
 	delete openSheet().dataset.mode;
+	delete openSheet().dataset.group;
 	document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet";
 });
 const moreMenu = element("more-menu");
@@ -1549,11 +1563,26 @@ moreMenu.addEventListener("click", event => {
 window.addEventListener("beforeprint", showPrintDetails);
 /** Registered after the header is filled in, so the copy for "Both" carries the title. The mode moves from the body onto each sheet there, as `[data-mode]` rules match any ancestor. */
 window.addEventListener("beforeprint", () => {
-	if (printing === "both") {
+	const groups = printing && printGroups.checked ? ["A", "B"] : [""];
+	if (printing === "both" || groups.length > 1) {
 		const sheet = openSheet();
+		const modes = printing === "both" ? ["worksheet", "solution"] : [printing!];
+		const to = sheetLanguage(meta.language);
 		delete document.body.dataset.mode;
-		sheet.dataset.mode = "worksheet";
-		sheet.after(solutionCopy(sheet));
+		sheet.dataset.mode = modes[0];
+		if (groups.length > 1) {
+			sheet.dataset.group = t("Group {group}", { group: "A" }, to);
+		}
+		/** The copies are made from the sheet as group A, then group B gets its own numbers. */
+		const copies = groups.flatMap(group => modes.map(mode => {
+			const copy = printCopy(sheet, mode);
+			if (group === "B") {
+				copy.dataset.group = t("Group {group}", { group }, to);
+				showGroup(copy, group);
+			}
+			return copy;
+		})).slice(1);
+		sheet.after(...copies);
 	} else if (printing) {
 		document.body.dataset.mode = printing;
 	}

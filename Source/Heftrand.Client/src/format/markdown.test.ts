@@ -817,6 +817,29 @@ Watch the video first.
 		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "qr", attrs: { url: "https://example.org/video", size: "medium", caption: "", link: false, placement: "below" } });
 	});
 
+	it("reads and writes exercise sets with the settings of their kind, also inside tasks", () => {
+		const source = "::exercises{kind=add max=100 count=12 columns=3 seed=42}\n\n:::task\nCalculate.\n\n::exercises{kind=multiply tables=2,5,10 count=10 columns=2 seed=4294967295}\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "exercises", attrs: { kind: "add", count: 12, columns: 3, seed: 42, max: 100 } });
+		expect(roundTrip("::exercises{seed=7 kind=fractions}\n")).toBe("::exercises{kind=fractions max=10 count=12 columns=3 seed=7}\n");
+	});
+
+	it.each([
+		"::exercises{kind=add max=100}",
+		"::exercises{kind=power max=100 seed=1}",
+		"::exercises{kind=add tables=2 seed=1}",
+		"::exercises{kind=divide max=100 seed=1}",
+		"::exercises{kind=multiply tables=0,5 seed=1}",
+		"::exercises{kind=add max=100 count=0 seed=1}",
+		"::exercises{kind=add max=100 columns=7 seed=1}",
+		"::exercises{kind=add max=1 seed=1}",
+		"::exercises{kind=add max=100 seed=1 color=red}",
+	])("keeps the exercise set %j with settings Heftrand does not know as it is", source => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(`${source}\n`);
+	});
+
 	it("reads and writes the caption, the shown link and the placement of QR codes", () => {
 		const source = "::qr{url=\"https://example.org/a\" caption=\"Link1: Interaktive Erklärung: Dreiecke beschriften\" link placement=right size=small}\n\n::qr{url=\"https://example.org/b\" link}\n";
 

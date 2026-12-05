@@ -8,14 +8,14 @@ export function footerContent(text: string, date = new Date()): string {
 	return parts.length > 0 ? parts.join(" ") : "none";
 }
 
-/** A print-only copy of the sheet in solution mode, for printing the worksheet and its solution in one job. Clones lose the checked state of inputs and must not repeat ids, so both are fixed here. */
-export function solutionCopy(sheet: HTMLElement): HTMLElement {
+/** A print-only copy of the sheet, for printing the worksheet and its solution, or both groups, in one job. Clones lose the checked state of inputs and must not repeat ids, so both are fixed here. */
+export function printCopy(sheet: HTMLElement, mode: string): HTMLElement {
 	const copy = sheet.cloneNode(true) as HTMLElement;
 	const inputs = sheet.querySelectorAll("input");
 	copy.querySelectorAll("input").forEach((input, index) => input.checked = inputs[index].checked);
 	copy.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
 	copy.classList.add("print-copy");
-	copy.dataset.mode = "solution";
+	copy.dataset.mode = mode;
 	return copy;
 }
 
@@ -58,7 +58,7 @@ export function showFooter(text: string) {
 export interface HeaderLook {
 	title: string;
 	subtitle: string;
-	/** The label of a solution sheet, empty on a worksheet. */
+	/** The label of a solution sheet or a group, empty on a plain worksheet. */
 	solution: string;
 	/** The background of a colored header, empty for the plain header with a line below. */
 	fill: string;
@@ -96,7 +96,8 @@ export function headerPage(name: string, look: HeaderLook, measure: Measure, foo
 	const top = colored ? 0.6 * rem : 0;
 	const ink = colored ? "white" : look.ink;
 	const muted = colored ? "rgb(255 255 255 / 0.85)" : look.muted;
-	const room = width - 2 * inset - (look.solution ? 7 * rem : 0);
+	const labelWidth = measure(look.solution, `600 ${rem}px ${look.font}`) + 1.2 * rem + 4;
+	const room = width - 2 * inset - (look.solution ? Math.max(7 * rem, labelWidth + rem) : 0);
 	const titleFont = `600 ${1.6 * rem}px ${look.font}`;
 	const subtitleFont = `${rem}px ${look.font}`;
 	const parts = [
@@ -105,7 +106,6 @@ export function headerPage(name: string, look: HeaderLook, measure: Measure, foo
 		`<text x="${inset}" y="${top + 2.625 * rem}" font-size="${rem}" fill="${muted}">${escape(fit(look.subtitle, subtitleFont, room, measure))}</text>`,
 	];
 	if (look.solution) {
-		const labelWidth = measure(look.solution, `600 ${rem}px ${look.font}`) + 1.2 * rem + 4;
 		const labelHeight = 1.33 * rem + 0.3 * rem + 4;
 		const middle = (colored ? height : height - 2) / 2;
 		const left = width - inset - labelWidth;
@@ -144,7 +144,10 @@ export function showHeaders(sheets: HTMLElement[], footers: string[] = []) {
 		return headerPage(sheet.dataset.page, {
 			title: header.dataset.title ?? "",
 			subtitle: header.dataset.subtitle ?? "",
-			solution: sheet.closest<HTMLElement>("[data-mode]")?.dataset.mode === "solution" ? header.querySelector(".solution-label")?.textContent ?? "" : "",
+			solution: [
+				sheet.dataset.group ?? "",
+				sheet.closest<HTMLElement>("[data-mode]")?.dataset.mode === "solution" ? header.querySelector(".solution-label")?.textContent ?? "" : "",
+			].filter(Boolean).join(" · "),
 			fill: header.dataset.color ? getComputedStyle(header).getPropertyValue("--text-color").trim() : "",
 			font: getComputedStyle(header).fontFamily,
 			ink: variable("--ink"),

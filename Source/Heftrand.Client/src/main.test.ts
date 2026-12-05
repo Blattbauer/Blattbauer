@@ -2,7 +2,7 @@
 import "fake-indexeddb/auto";
 import type { Editor } from "@tiptap/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { serializeWorksheet } from "./format/markdown";
+import { parseWorksheet, serializeWorksheet } from "./format/markdown";
 import { GitServer, token } from "./test/git-server";
 import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
 
@@ -781,6 +781,17 @@ describe("blocks menu", () => {
 		expect(document.querySelectorAll(".ProseMirror .arithmetic svg")).toHaveLength(2);
 	});
 
+	it("adds exercise sets into the task the cursor is in, each with numbers of its own", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Calculate." }] }] }]);
+		editor.commands.setTextSelection(4);
+		click("[data-command=exercises]");
+		click("[data-command=exercises]");
+
+		const sets = serializeWorksheet({ meta: {}, content: editor.getJSON() }).match(/::exercises\{kind=add max=100 count=12 columns=3 seed=\d+\}/g)!;
+		expect(sets).toHaveLength(2);
+		expect(sets[0]).not.toBe(sets[1]);
+	});
+
 	it("opens the blocks at the cursor when a slash starts an empty paragraph and filters them by the text after it", () => {
 		const menu = document.querySelector<HTMLElement>(".slash-menu")!;
 		const shown = () => [...menu.querySelectorAll<HTMLButtonElement>("button:not([hidden])")].map(button => button.textContent);
@@ -789,7 +800,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Primary maths", "Self-check", "QR code", "Image", "Page break",
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Primary maths", "Exercise set", "Self-check", "QR code", "Image", "Page break",
 			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
@@ -2051,6 +2062,40 @@ describe("header and footer", () => {
 			expect(decodeURIComponent(pages[0])).not.toContain(">Solution<");
 			expect(decodeURIComponent(pages[1])).toContain(">Solution<");
 			expect(decodeURIComponent(pages[1])).toContain(">Fractions<");
+		});
+
+		it("prints groups A and B with other numbers in their exercise sets, offered only for sheets with one", () => {
+			const editor = (document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+			const groups = element<HTMLInputElement>("print-groups");
+			editor.commands.setContent("<p>No exercises.</p>");
+			element("print").click();
+			expect(groups.parentElement!.hidden).toBe(true);
+			editor.commands.setContent(parseWorksheet("::exercises{kind=add max=100 count=4 columns=2 seed=5}\n").content);
+			element("print").click();
+			expect(groups.parentElement!.hidden).toBe(false);
+			groups.checked = true;
+			const questions = (root: ParentNode) => [...root.querySelectorAll(".exercise")].map(exercise => exercise.textContent);
+			let during: { modes: (string | undefined)[]; groups: (string | undefined)[]; questions: (string | null)[][]; rules: string } | undefined;
+			const print = vi.spyOn(window, "print").mockImplementation(() => {
+				window.dispatchEvent(new Event("beforeprint"));
+				const sheets = [...document.querySelectorAll<HTMLElement>("main .sheet")];
+				during = { modes: sheets.map(sheet => sheet.dataset.mode), groups: sheets.map(sheet => sheet.dataset.group), questions: sheets.map(questions), rules: decodeURIComponent(pageRules()) };
+				window.dispatchEvent(new Event("afterprint"));
+			});
+			version("both").click();
+			element("print-now").click();
+			print.mockRestore();
+
+			expect(during!.modes).toEqual(["worksheet", "solution", "worksheet", "solution"]);
+			expect(during!.groups).toEqual(["Group A", "Group A", "Group B", "Group B"]);
+			expect(during!.questions[1]).toEqual(during!.questions[0]);
+			expect(during!.questions[3]).toEqual(during!.questions[2]);
+			expect(during!.questions[2]).not.toEqual(during!.questions[0]);
+			expect(during!.rules).toContain(">Group A · Solution<");
+			expect(during!.rules).toContain(">Group B<");
+			expect([document.querySelectorAll(".print-copy").length, sheet().dataset.group]).toEqual([0, undefined]);
+			groups.checked = false;
+			menu.hidePopover();
 		});
 
 		it("labels the solution in the printed header in the language of the worksheet", () => {

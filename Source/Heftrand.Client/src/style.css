@@ -1001,6 +1001,16 @@ main {
 	margin: 0;
 }
 
+.print-menu .print-groups {
+	flex-direction: row;
+	align-items: center;
+	color: var(--ink);
+}
+
+.print-menu .print-groups[hidden] {
+	display: none;
+}
+
 .details input:not([type="radio"]),
 .details select,
 .details textarea,
@@ -3660,6 +3670,98 @@ body.dragging {
 	height: 16rem;
 }
 
+.exercises {
+	position: relative;
+	margin: 0.5rem 0 1rem;
+}
+
+.exercises-grid {
+	display: grid;
+	grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+	gap: 1rem 1.5rem;
+	user-select: none;
+}
+
+.exercise {
+	display: flex;
+	align-items: baseline;
+	gap: 0.4rem;
+	white-space: nowrap;
+	break-inside: avoid;
+}
+
+/* Students write on the line; the answer shows on screen for the teacher and on the solution sheet. */
+.exercise-answer {
+	flex: 0 1 5rem;
+	min-width: 2.5rem;
+	border-bottom: 1px solid var(--ink);
+	color: var(--muted);
+	text-align: center;
+}
+
+[data-mode="solution"] .exercise-answer {
+	color: var(--solution);
+}
+
+.exercise-sign[data-sign="times"]::before {
+	content: "×";
+}
+
+.exercise-sign[data-sign="divide"]::before {
+	content: "÷";
+}
+
+:lang(de) .exercise-sign[data-sign="times"]::before {
+	content: "·";
+}
+
+:lang(de) .exercise-sign[data-sign="divide"]::before {
+	content: ":";
+}
+
+.exercises-tools {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.15rem 0.6rem;
+	padding: 0.25rem 0.4rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	font-size: 0.8rem;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.exercises:hover .exercises-tools,
+.exercises.ProseMirror-selectednode .exercises-tools,
+.exercises-tools:focus-within {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.exercises-tools[hidden],
+.exercises-tools [hidden] {
+	display: none;
+}
+
+.exercises-tools input,
+.exercises-tools select {
+	font: inherit;
+}
+
+.exercises-tools input[type="number"] {
+	width: 4.5rem;
+}
+
+.exercises-tools .exercises-tables {
+	width: 8rem;
+}
+
 .figure {
 	position: relative;
 	width: fit-content;
@@ -4839,6 +4941,7 @@ dialog {
 	.grading-tools,
 	.grading-percent,
 	.maths-tools,
+	.exercises-tools,
 	.block-colors,
 	.figure-tools,
 	.figure-hint,
@@ -4927,7 +5030,7 @@ dialog {
 		content: none;
 	}
 
-	[data-mode="worksheet"] :is(.gap, .self-check-box) {
+	[data-mode="worksheet"] :is(.gap, .self-check-box, .exercise-answer) {
 		color: transparent;
 	}
 
