@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
 import { addMissingBrowserApis } from "../test/page";
 import { extensions } from "./extensions";
@@ -660,13 +660,17 @@ describe("QR code", () => {
 
 describe("Home and End", () => {
 	const press = (key: string, shiftKey = false) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+	afterEach(() => vi.restoreAllMocks());
 
 	/** jsdom has no layout, so the line on screen is given by where the caret is drawn and which position a point hits. */
-	function layOut(hit: (left: number, top: number) => number) {
+	function layOut(hit: (left: number, top: number) => number, line?: DOMRect) {
 		const view = editor!.view;
 		const calls: { left: number; top: number }[] = [];
 		view.coordsAtPos = () => ({ left: 50, right: 50, top: 20, bottom: 40 });
 		view.dom.querySelector("p")!.getBoundingClientRect = () => new DOMRect(10, 0, 300, 100);
+		if (line) {
+			vi.spyOn(Range.prototype, "getClientRects").mockReturnValue([line, new DOMRect(10, 60, 300, 20)] as unknown as DOMRectList);
+		}
 		view.posAtCoords = coords => {
 			calls.push(coords);
 			return { pos: hit(coords.left, coords.top), inside: -1, affinity: 0 };
@@ -706,5 +710,16 @@ describe("Home and End", () => {
 		expect(editor!.state.selection.from).toBe(1);
 		press("End");
 		expect(editor!.state.selection.from).toBe(6);
+	});
+
+	it("moves to the end of the first line of a task next to its points", () => {
+		load(":::task{points=2}\nOne [[gap]] two\n:::\n");
+		layOut(left => left < 100 ? 2 : left < 250 ? 11 : 1, new DOMRect(10, 20, 190, 20));
+		editor!.commands.setTextSelection(4);
+
+		press("Home");
+		expect(editor!.state.selection.from).toBe(2);
+		press("End");
+		expect(editor!.state.selection.from, "the points float at the right end of the first line, from 250 on, outside the text").toBe(11);
 	});
 });

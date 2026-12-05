@@ -1627,7 +1627,10 @@ export const RawInline = Node.create({
 	},
 });
 
-/** Where the line on screen that the cursor is on starts or ends, found by its coordinates, because Chrome stops Home and End at inline atoms such as gaps and formulas. */
+/**
+ * Where the line on screen that the cursor is on starts or ends, found by its coordinates, because Chrome stops Home and End at inline atoms such as gaps and formulas.
+ * The edges come from the text on that line rather than from the block, because floats such as the points of a task cover the end of the block's first line.
+ */
 export function lineEdge(view: EditorView, side: "start" | "end"): number | undefined {
 	const { $head } = view.state.selection;
 	const block = $head.parent.inlineContent && $head.depth > 0 ? view.nodeDOM($head.before()) : null;
@@ -1635,8 +1638,12 @@ export function lineEdge(view: EditorView, side: "start" | "end"): number | unde
 		return undefined;
 	}
 	const caret = view.coordsAtPos($head.pos);
-	const rect = block.getBoundingClientRect();
-	const found = view.posAtCoords({ left: side === "start" ? rect.left + 1 : rect.right - 1, top: (caret.top + caret.bottom) / 2 });
+	const top = (caret.top + caret.bottom) / 2;
+	const range = document.createRange();
+	range.selectNodeContents(block);
+	const line = [...range.getClientRects()].filter(rect => rect.top <= top && rect.bottom >= top);
+	const rects = line.length > 0 ? line : [block.getBoundingClientRect()];
+	const found = view.posAtCoords({ left: side === "start" ? Math.min(...rects.map(rect => rect.left)) + 1 : Math.max(...rects.map(rect => rect.right)) - 1, top });
 	return found ? Math.min($head.end(), Math.max($head.start(), found.pos)) : undefined;
 }
 
