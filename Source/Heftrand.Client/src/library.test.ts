@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fire, loadPage, press } from "./test/page";
+import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
 
 loadPage();
+addMissingBrowserApis();
 const { entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } = await import("./library");
+const { setSuggestions } = await import("./details");
 type Entry = ReturnType<typeof entryOf>;
 
 const entries: Entry[] = [
@@ -24,7 +26,7 @@ const sortBy = (value: string) => {
 	sort.value = value;
 	fire(sort, "change");
 };
-const actions = { open: vi.fn(), create: vi.fn(), copy: vi.fn(), delete: vi.fn() };
+const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn() };
 const newButton = document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
@@ -169,27 +171,75 @@ describe("library", () => {
 		expect(isLibraryOpen()).toBe(false);
 	});
 
-	it("copies a worksheet with the button beside it and closes", () => {
-		const forces = [...document.querySelectorAll("#library-list li")].find(item => item.textContent?.startsWith("Forces"))!;
-		forces.querySelector<HTMLButtonElement>(".entry-copy")!.click();
-
-		expect(actions.copy).toHaveBeenCalledWith("Physics/forces.md");
-		expect(actions.open).not.toHaveBeenCalled();
-		expect(isLibraryOpen()).toBe(false);
+	it("shows the description under the title, or the topics without one", () => {
+		expect(text("Forces", ".entry-description")).toBe("Introduction to forces.");
+		expect(text("Percentages quiz", ".entry-description")).toBe("Percentages");
+		expect(row("loose").querySelector(".entry-description")).toBeNull();
 	});
 
-	it("offers a copy and a delete button for every worksheet", () => {
-		expect(document.querySelectorAll("#library-list .entry-copy")).toHaveLength(entries.length);
-		expect(document.querySelectorAll("#library-list .entry-delete")).toHaveLength(entries.length);
-	});
+	describe("menu of a worksheet", () => {
+		const menu = document.getElementById("library-entry-menu")!;
+		const choose = (title: string, action: string) => {
+			row(title).querySelector<HTMLButtonElement>(".entry-more")!.click();
+			menu.querySelector<HTMLButtonElement>(`[data-action=${action}]`)!.click();
+		};
 
-	it("deletes a worksheet with the button beside it and stays open", () => {
-		const forces = [...document.querySelectorAll("#library-list li")].find(item => item.textContent?.startsWith("Forces"))!;
-		forces.querySelector<HTMLButtonElement>(".entry-delete")!.click();
+		it("opens under the button of every worksheet", () => {
+			expect(document.querySelectorAll("#library-list .entry-more")).toHaveLength(entries.length);
 
-		expect(actions.delete).toHaveBeenCalledWith("Physics/forces.md");
-		expect(actions.open).not.toHaveBeenCalled();
-		expect(isLibraryOpen()).toBe(true);
+			row("Forces").querySelector<HTMLButtonElement>(".entry-more")!.click();
+
+			expect("popoverOpen" in menu.dataset).toBe(true);
+			expect(document.getElementById(menu.dataset.anchor!)).toBe(row("Forces").querySelector(".entry-more"));
+			expect(actions.open).not.toHaveBeenCalled();
+		});
+
+		it("renames a worksheet and stays open", () => {
+			choose("Forces", "rename");
+
+			expect(actions.rename).toHaveBeenCalledWith("Physics/forces.md");
+			expect("popoverOpen" in menu.dataset).toBe(false);
+			expect(isLibraryOpen()).toBe(true);
+		});
+
+		it("moves a worksheet into the folder chosen in the folder menu", async () => {
+			const folderMenu = document.getElementById("folder-menu")!;
+			setSuggestions(["Mathematics", "Physics"], []);
+			choose("Forces", "move");
+
+			expect("popoverOpen" in folderMenu.dataset).toBe(true);
+			folderMenu.dispatchEvent(Object.assign(new Event("toggle"), { newState: "open" }));
+			expect(folderMenu.querySelector<HTMLButtonElement>("[aria-current=true]")!.dataset.folder).toBe("Physics");
+			folderMenu.querySelector<HTMLButtonElement>("[data-folder='']")!.click();
+
+			await vi.waitFor(() => expect(actions.move).toHaveBeenCalledWith("Physics/forces.md", ""));
+			expect(isLibraryOpen()).toBe(true);
+		});
+
+		it("moves nothing when the folder menu closes without a choice", async () => {
+			const folderMenu = document.getElementById("folder-menu")!;
+			choose("Forces", "move");
+			folderMenu.dispatchEvent(Object.assign(new Event("toggle"), { newState: "closed" }));
+			await new Promise(resolve => setTimeout(resolve));
+
+			expect(actions.move).not.toHaveBeenCalled();
+		});
+
+		it("copies a worksheet and closes", () => {
+			choose("Forces", "copy");
+
+			expect(actions.copy).toHaveBeenCalledWith("Physics/forces.md");
+			expect(actions.open).not.toHaveBeenCalled();
+			expect(isLibraryOpen()).toBe(false);
+		});
+
+		it("deletes a worksheet and stays open", () => {
+			choose("Forces", "delete");
+
+			expect(actions.delete).toHaveBeenCalledWith("Physics/forces.md");
+			expect(actions.open).not.toHaveBeenCalled();
+			expect(isLibraryOpen()).toBe(true);
+		});
 	});
 
 	it("creates a new worksheet at the top when all worksheets are shown", () => {

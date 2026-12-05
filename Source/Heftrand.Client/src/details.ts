@@ -17,6 +17,8 @@ const folderNew = document.getElementById("folder-new")!;
 const newFolderName = document.getElementById("folder-new-name") as HTMLInputElement;
 let topics: string[] = [];
 let knownFolders: string[] = [];
+/** Set while the folder menu picks a folder for a worksheet in the library instead of the one in the panel. */
+let picking: { current: string; resolve: (folder: string | null) => void } | undefined;
 
 /** Turns any typed folder into the form used in paths: no empty, current or parent folders, `/` as separator. */
 export function normalizeFolder(folder: string): string {
@@ -112,6 +114,14 @@ export function applyDetail(meta: Record<string, unknown>, key: Exclude<DetailKe
 	}
 }
 
+/** Opens the folder menu for a worksheet in the library and resolves with the chosen folder, or null when it is closed without a choice. */
+export function chooseFolder(current: string): Promise<string | null> {
+	return new Promise(resolve => {
+		picking = { current, resolve };
+		folderMenu.showPopover();
+	});
+}
+
 export function setSuggestions(folders: string[], knownTopics: string[]) {
 	knownFolders = folders;
 	document.getElementById("topic-suggestions")!.replaceChildren(...knownTopics.map(value => new Option(value)));
@@ -132,7 +142,7 @@ function byPath(a: string, b: string): number {
 /** Shows the folders as a tree, or as full paths while searching, since a match may sit deep in another folder. */
 function showFolders() {
 	const query = folderSearch.value.trim().toLowerCase();
-	const current = field<HTMLInputElement>("folder").value;
+	const current = picking?.current ?? field<HTMLInputElement>("folder").value;
 	const folders = query
 		? knownFolders.filter(folder => folder.toLowerCase().includes(query))
 		: ["", ...knownFolders];
@@ -166,7 +176,13 @@ function showFolderName() {
 }
 
 function pickFolder(folder: string) {
+	const library = picking;
+	picking = undefined;
 	folderMenu.hidePopover();
+	if (library) {
+		library.resolve(folder);
+		return;
+	}
 	if (folder === field<HTMLInputElement>("folder").value) {
 		return;
 	}
@@ -179,7 +195,7 @@ function showNewFolder(shown: boolean) {
 	folderNew.hidden = shown;
 	newFolderName.hidden = !shown;
 	if (shown) {
-		const current = field<HTMLInputElement>("folder").value;
+		const current = picking?.current ?? field<HTMLInputElement>("folder").value;
 		newFolderName.value = current ? `${current}/` : "";
 		newFolderName.focus();
 	}
@@ -258,6 +274,9 @@ folderMenu.addEventListener("toggle", event => {
 		showNewFolder(false);
 		showFolders();
 		folderSearch.focus();
+	} else {
+		picking?.resolve(null);
+		picking = undefined;
 	}
 });
 folderSearch.addEventListener("input", showFolders);

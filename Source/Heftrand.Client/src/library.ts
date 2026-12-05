@@ -1,4 +1,4 @@
-import { folderOf } from "./details";
+import { chooseFolder, folderOf } from "./details";
 import { shortDate, t } from "./i18n";
 
 export interface Entry {
@@ -26,17 +26,22 @@ const folders = document.getElementById("library-folders")!;
 const list = document.getElementById("library-list")!;
 const newButton = document.getElementById("library-new")!;
 const newLabel = document.getElementById("library-new-label")!;
+const entryMenu = document.getElementById("library-entry-menu")!;
 const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
 const values: Record<Facet, [string, string][]> = { grade: [], difficulty: [], topic: [] };
 let entries: Entry[] = [];
 let current: string | undefined;
 let folder = "";
-let actions: LibraryActions = { open: () => undefined, create: () => undefined, copy: () => undefined, delete: () => undefined };
+/** The worksheet whose menu is open. */
+let menuEntry: Entry | undefined;
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined };
 
 export interface LibraryActions {
 	open(file: string): void;
 	/** Creates a worksheet in the folder selected in the library, or at the top when all worksheets are shown. */
 	create(folder: string): void;
+	rename(file: string): void;
+	move(file: string, folder: string): void;
 	copy(file: string): void;
 	delete(file: string): void;
 }
@@ -231,10 +236,10 @@ function row(entry: Entry): HTMLLIElement {
 		open.textContent = t("Open");
 		title.after(open);
 	}
-	if (entry.description) {
+	if (entry.description || entry.topics.length > 0) {
 		const description = document.createElement("span");
 		description.className = "entry-description";
-		description.textContent = entry.description;
+		description.textContent = entry.description || entry.topics.join(", ");
 		text.append(description);
 	}
 	main.append(color, text);
@@ -260,21 +265,19 @@ function row(entry: Entry): HTMLLIElement {
 		hideLibrary();
 		actions.open(entry.file);
 	});
-	const copy = document.createElement("button");
-	copy.className = "entry-copy";
-	copy.title = t("Copy {title} under a new name", { title: entry.title });
-	copy.innerHTML = `<svg class="icon"><use href="#i-copy"/></svg>`;
-	copy.addEventListener("click", () => {
-		hideLibrary();
-		actions.copy(entry.file);
+	const more = document.createElement("button");
+	more.className = "entry-more";
+	more.title = t("Rename, move, copy or delete {title}", { title: entry.title });
+	more.innerHTML = `<svg class="icon"><use href="#i-more"/></svg>`;
+	more.addEventListener("click", () => {
+		document.getElementById("library-entry-anchor")?.removeAttribute("id");
+		more.id = "library-entry-anchor";
+		menuEntry = entry;
+		entryMenu.hidePopover();
+		entryMenu.showPopover();
 	});
-	const remove = document.createElement("button");
-	remove.className = "entry-delete";
-	remove.title = t("Delete {title}", { title: entry.title });
-	remove.innerHTML = `<svg class="icon"><use href="#i-trash"/></svg>`;
-	remove.addEventListener("click", () => actions.delete(entry.file));
 	const item = document.createElement("li");
-	item.append(button, copy, remove);
+	item.append(button, more);
 	return item;
 }
 
@@ -322,9 +325,28 @@ newButton.addEventListener("click", () => {
 	hideLibrary();
 	actions.create(folder);
 });
+entryMenu.addEventListener("click", async event => {
+	const action = (event.target as HTMLElement).closest("button")?.dataset.action;
+	const entry = menuEntry;
+	if (!action || !entry) {
+		return;
+	}
+	entryMenu.hidePopover();
+	if (action === "move") {
+		const target = await chooseFolder(entry.folder);
+		if (target !== null && target !== entry.folder) {
+			actions.move(entry.file, target);
+		}
+	} else if (action === "copy") {
+		hideLibrary();
+		actions.copy(entry.file);
+	} else {
+		actions[action as "rename" | "delete"](entry.file);
+	}
+});
 document.getElementById("library-close")!.addEventListener("click", hideLibrary);
 library.addEventListener("keydown", event => {
-	if (event.key === "Escape" && !document.querySelector(".filter-menu:popover-open")) {
+	if (event.key === "Escape" && !document.querySelector(".filter-menu:popover-open, .entry-menu:popover-open")) {
 		hideLibrary();
 	}
 });

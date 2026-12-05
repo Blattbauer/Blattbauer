@@ -166,6 +166,12 @@
 		<div id="library-grade-menu" class="menu filter-menu" popover></div>
 		<div id="library-difficulty-menu" class="menu filter-menu" popover></div>
 		<div id="library-topic-menu" class="menu filter-menu" popover></div>
+		<div id="library-entry-menu" class="menu entry-menu" popover data-anchor="library-entry-anchor">
+			<button data-action="rename"><svg class="icon"><use href="#i-edit"/></svg>Rename</button>
+			<button data-action="move"><svg class="icon"><use href="#i-folder"/></svg>Move</button>
+			<button data-action="copy"><svg class="icon"><use href="#i-copy"/></svg>Copy</button>
+			<button data-action="delete"><svg class="icon"><use href="#i-trash"/></svg>Delete</button>
+		</div>
 		<div class="library-body">
 			<nav id="library-folders" class="library-folders" aria-label="Folders"></nav>
 			<ul id="library-list" class="library-list"></ul>
@@ -197,6 +203,13 @@
 	<div id="undo-toast" class="toast" role="status" hidden>
 		<span id="undo-text"></span>
 		<button id="undo-button" class="link-button">Undo</button>
+	</div>
+	<div id="folder-menu" class="menu folder-menu" popover data-anchor="library-entry-anchor">
+		<input id="folder-search" type="search" placeholder="Search folders" aria-label="Search folders" autocomplete="off">
+		<ul id="folder-list" class="folder-list"></ul>
+		<button type="button" id="folder-new" class="folder-new"><svg class="icon"><use href="#i-folder-plus"/></svg>New folder…</button>
+		<input id="folder-new-name" aria-label="Path of the new folder, subfolders separated by /" autocomplete="off" hidden>
+		<p class="hint">Moving a worksheet starts a new version history.</p>
 	</div>
 	<div class="layout">
 		<aside class="palette">
@@ -344,13 +357,6 @@
 						<span id="folder-label" class="field-label">Folder</span>
 						<button type="button" id="folder-button" class="folder-button" popovertarget="folder-menu" aria-labelledby="folder-label folder-name"><svg class="icon"><use href="#i-folder"/></svg><span id="folder-name"></span><svg class="icon small"><use href="#i-chevron"/></svg></button>
 						<input type="hidden" id="folder" name="folder">
-					</div>
-					<div id="folder-menu" class="menu folder-menu" popover>
-						<input id="folder-search" type="search" placeholder="Search folders" aria-label="Search folders" autocomplete="off">
-						<ul id="folder-list" class="folder-list"></ul>
-						<button type="button" id="folder-new" class="folder-new"><svg class="icon"><use href="#i-folder-plus"/></svg>New folder…</button>
-						<input id="folder-new-name" aria-label="Path of the new folder, subfolders separated by /" autocomplete="off" hidden>
-						<p class="hint">Moving a worksheet starts a new version history.</p>
 					</div>
 				</details>
 				<details data-section="classification" open>

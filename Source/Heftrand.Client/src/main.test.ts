@@ -68,6 +68,16 @@ async function openLibrary() {
 	element("library-reset").click();
 }
 
+/** Opens the library and chooses an action in the menu of a worksheet, or of the open one without a title. */
+async function chooseInMenu(title: string | undefined, action: string) {
+	await openLibrary();
+	document.querySelector<HTMLButtonElement>("#library-folders button")!.click();
+	const entry = [...document.querySelectorAll("#library-list li")]
+		.find(item => title === undefined ? item.querySelector(".active") : item.querySelector("strong")?.textContent === title)!;
+	entry.querySelector<HTMLButtonElement>(".entry-more")!.click();
+	element("library-entry-menu").querySelector<HTMLButtonElement>(`[data-action=${action}]`)!.click();
+}
+
 function type(input: HTMLElement, text: string) {
 	if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) {
 		throw new Error("Only text fields can be typed into.");
@@ -257,10 +267,7 @@ describe("library", () => {
 
 describe("copying", () => {
 	async function copy(title: string | undefined, name: string | false): Promise<string | undefined> {
-		await openLibrary();
-		const entry = [...document.querySelectorAll("#library-list li")]
-			.find(item => title === undefined ? item.querySelector(".active") : item.querySelector("strong")?.textContent === title)!;
-		entry.querySelector<HTMLButtonElement>(".entry-copy")!.click();
+		await chooseInMenu(title, "copy");
 		const { suggested } = await answer(name);
 		return await new Promise(resolve => setTimeout(() => resolve(suggested), 100));
 	}
@@ -304,11 +311,60 @@ describe("copying", () => {
 	});
 });
 
+describe("renaming and moving", () => {
+	const titles = () => [...document.querySelectorAll("#library-list strong")].map(title => title.textContent);
+
+	it("renames the title and the file of a worksheet that is not open and keeps the library open", async () => {
+		expect(element("file-name").textContent).toBe("Revised copy");
+		await chooseInMenu("Forces for grade 7", "rename");
+		const { question, suggested } = await answer("Forces in grade 7");
+		await until(() => server.show(repository, "Physics/forces-in-grade-7.md") !== undefined, "the rename");
+
+		expect(question).toBe("New name of the worksheet");
+		expect(suggested).toBe("Forces for grade 7");
+		expect(server.show(repository, "Physics/forces-in-grade-7.md")).toBe("---\ntitle: Forces in grade 7\ngrade: 8\n---\n\nPush and pull.\n");
+		expect(server.show(repository, "Physics/forces-for-grade-7.md")).toBeUndefined();
+		expect(element("library").hidden).toBe(false);
+		await until(() => titles().includes("Forces in grade 7"), "the renamed entry");
+		expect(element("file-name").textContent).toBe("Revised copy");
+	});
+
+	it("moves a worksheet that is not open into the folder chosen in the folder menu", async () => {
+		await chooseInMenu("Forces in grade 7", "move");
+		type(element("folder-search"), "grade 7");
+		element("folder-menu").querySelector<HTMLButtonElement>("[data-folder='Mathematics/Grade 7']")!.click();
+		await until(() => server.show(repository, "Mathematics/Grade 7/forces-in-grade-7.md") !== undefined, "the move");
+
+		expect(server.show(repository, "Physics/forces-in-grade-7.md")).toBeUndefined();
+		expect(element("file-name").textContent).toBe("Revised copy");
+		expect(details.folder.value).toBe("Physics");
+	});
+
+	it("renames the open worksheet in the header, the title field and the address", async () => {
+		const openEntry = async (title: string) => {
+			await openLibrary();
+			document.querySelector<HTMLButtonElement>("#library-folders button")!.click();
+			[...document.querySelectorAll<HTMLButtonElement>("#library-list .entry")].find(button => button.querySelector("strong")!.textContent === title)!.click();
+			await until(() => element("file-name").textContent === title, `opening ${title}`);
+		};
+		await openEntry("Forces in grade 7");
+		await chooseInMenu(undefined, "rename");
+		await answer("Forces seven");
+		await until(() => server.show(repository, "Mathematics/Grade 7/forces-seven.md") !== undefined, "the rename");
+
+		expect(server.show(repository, "Mathematics/Grade 7/forces-seven.md")).toContain("title: Forces seven\n");
+		expect(server.show(repository, "Mathematics/Grade 7/forces-in-grade-7.md")).toBeUndefined();
+		expect(element<HTMLInputElement>("title").value).toBe("Forces seven");
+		expect(element("file-name").textContent).toBe("Forces seven");
+		expect(location.pathname).toBe("/library/Mathematics/Grade%207/forces-seven");
+
+		await openEntry("Revised copy");
+	}, 20000);
+});
+
 describe("deleting", () => {
 	async function remove(title: string, confirmed: boolean): Promise<string | undefined> {
-		await openLibrary();
-		const entry = [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")?.textContent === title)!;
-		entry.querySelector<HTMLButtonElement>(".entry-delete")!.click();
+		await chooseInMenu(title, "delete");
 		const { question } = await answer(confirmed);
 		return await new Promise(resolve => setTimeout(() => resolve(question), 100));
 	}

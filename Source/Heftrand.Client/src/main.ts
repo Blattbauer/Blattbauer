@@ -323,6 +323,18 @@ async function moveTo(folder: string) {
 	await commitAndSync();
 }
 
+/** The open worksheet moves as from the details, which also fills its subject and grade from the folder. */
+async function moveWorksheet(file: string, folder: string) {
+	if (file === currentFile) {
+		await moveTo(folder);
+		return;
+	}
+	const to = await unusedFileName(folder, fileName(file));
+	await queue(() => repository!.move(file, to));
+	await showFiles();
+	await commitAndSync();
+}
+
 async function showHistory() {
 	const list = element("history");
 	list.replaceChildren();
@@ -575,6 +587,39 @@ async function copyWorksheet(file: string) {
 	const copy = await unusedFileName(folderOf(file), slug);
 	await queue(() => repository!.write(copy, serializeWorksheet({ ...original, meta: { ...original.meta, title: name.trim() } })));
 	await open(copy);
+	await commitAndSync();
+}
+
+/** Renames the file along with the title, as new worksheets and copies are named after their title. */
+async function renameWorksheet(file: string) {
+	const isOpen = file === currentFile;
+	if (isOpen && saveTimer !== undefined) {
+		await save();
+	}
+	const worksheet = parseWorksheet(await queue(() => repository!.read(file)));
+	const before = String(worksheet.meta.title ?? fileName(file));
+	const name = (await promptDialog(t("New name of the worksheet"), t("Rename"), before))?.trim();
+	const slug = slugify(name ?? "");
+	if (!name || !slug || name === before) {
+		return;
+	}
+	if (isOpen) {
+		title.value = name;
+		await save();
+	} else {
+		await queue(() => repository!.write(file, serializeWorksheet({ ...worksheet, meta: { ...worksheet.meta, title: name } })));
+	}
+	const to = slug === fileName(file) ? file : await unusedFileName(folderOf(file), slug);
+	if (to !== file) {
+		await queue(() => repository!.move(file, to));
+		if (isOpen) {
+			currentFile = to;
+		}
+	}
+	await showFiles();
+	if (isOpen) {
+		await showHistory();
+	}
 	await commitAndSync();
 }
 
@@ -1173,7 +1218,8 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 			return;
 		}
 		// In a narrow window the menu's own button may sit in the closed "More" menu, so the menu opens under the button that is visible.
-		const anchor = menu === figureMenu && figureAnchor ? figureAnchor : [...document.querySelectorAll(`[popovertarget="${menu.id}"]`), ...(menu.dataset.anchor ? [element(menu.dataset.anchor)] : []), element("more-button")]
+		// A visible anchor comes first, so the folder menu opens under the library row whose worksheet it moves.
+		const anchor = menu === figureMenu && figureAnchor ? figureAnchor : [...(menu.dataset.anchor && element(menu.dataset.anchor) ? [element(menu.dataset.anchor)] : []), ...document.querySelectorAll(`[popovertarget="${menu.id}"]`), element("more-button")]
 			.find(button => button.getClientRects().length > 0)!.getBoundingClientRect();
 		menu.style.top = `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - menu.offsetHeight - 8))}px`;
 		menu.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
@@ -1210,6 +1256,8 @@ element("undo-button").addEventListener("click", () => void undoDelete());elemen
 		showLibrary(await catalog(), currentFile, {
 			open: file => void open(file),
 			create: folder => void newWorksheet(folder),
+			rename: file => void renameWorksheet(file),
+			move: (file, folder) => void moveWorksheet(file, folder),
 			copy: file => void copyWorksheet(file),
 			delete: file => void deleteWorksheet(file),
 		});
