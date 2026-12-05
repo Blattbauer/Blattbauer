@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { addLines, angleAt, editLine, figureTemplates, inUnits, linesOf, movePoint, nextPointName, parseFigure, renderFigure, turnRay, withOption, withQuoted } from "./figure";
+import { addLines, angleAt, editLine, figureTemplates, inUnits, linesOf, movePoint, nextPointName, parseFigure, renderFigure, stretchSegment, turnRay, withOption, withQuoted } from "./figure";
 
 const texts = (svg: string, className: string) => [...svg.matchAll(new RegExp(`class="${className}"[^>]*>([^<]*)<`, "g"))].map(match => match[1]);
 const place = (svg: string, className: string, text: string) => {
@@ -99,6 +99,16 @@ describe("figures", () => {
 		const source = "A = (0, 0)\n  B=(2, 1) hidden\nsegment A B";
 
 		expect(movePoint(source, "B", 2.54, -1.06)).toBe("A = (0, 0)\n  B=(2.5, -1.1) hidden\nsegment A B");
+	});
+
+	it("sets the length of a segment by moving its end along it", () => {
+		const source = "A = (1, 1)\nB = (4, 5)\nsegment A B";
+		const figure = parseFigure(source);
+
+		expect(stretchSegment(source, figure, 2, 10)).toBe("A = (1, 1)\nB = (7, 9)\nsegment A B");
+		const scaled = "axes x=0..10 y=0..10 xunit=0.5\nA = (0, 0)\nB = (2, 0)\nsegment A B";
+
+		expect(stretchSegment(scaled, parseFigure(scaled), 3, 3)).toBe("axes x=0..10 y=0..10 xunit=0.5\nA = (0, 0)\nB = (6, 0)\nsegment A B");
 	});
 
 	it("draws every template without errors", () => {

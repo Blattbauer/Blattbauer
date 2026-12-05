@@ -1,7 +1,7 @@
 import { Node, type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
-import { addLines, angleAt, angleSpan, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
+import { addLines, angleAt, angleSpan, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import type { ChartType } from "./chart";
 import { editValue } from "./popover";
 
@@ -423,6 +423,11 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				select.addEventListener("change", () => change(tokens => withOption(tokens, "label", select.value || undefined)));
 			}
 		} else if (shape?.kind === "segment" || shape?.kind === "vector") {
+			if (shape.kind === "segment") {
+				const from = figure.points.get(shape.from)!;
+				const to = figure.points.get(shape.to)!;
+				box.append(field(t("Length in cm"), String(round(Math.hypot(to.x - from.x, to.y - from.y))), value => Number(value) > 0 && commit(stretchSegment(source, figure, line, Number(value))), { type: "number" }));
+			}
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
 		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {
 			const pair = box.appendChild(element("div", "pair"));

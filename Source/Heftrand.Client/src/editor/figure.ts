@@ -480,6 +480,20 @@ export function turnRay(source: string, figure: Figure, line: number, degrees: n
 	return result;
 }
 
+/** Sets the length of a segment by moving its end, so it keeps its start and direction. */
+export function stretchSegment(source: string, figure: Figure, line: number, length: number): string {
+	const segment = figure.shapes.find(shape => shape.line === line);
+	if (segment?.kind !== "segment") {
+		return source;
+	}
+	const from = figure.points.get(segment.from)!;
+	const to = figure.points.get(segment.to)!;
+	const current = Math.hypot(to.x - from.x, to.y - from.y);
+	const [dx, dy] = current ? [(to.x - from.x) / current, (to.y - from.y) / current] : [1, 0];
+	const end = inUnits(figure, { x: from.x + dx * length, y: from.y + dy * length });
+	return movePoint(source, segment.to, end.x, end.y);
+}
+
 /** Where an angle starts and how wide it is, in degrees counterclockwise. */
 export function angleSpan(figure: Figure, shape: Extract<Shape, { kind: "angle" }>): { from: number; span: number } {
 	const vertex = figure.points.get(shape.vertex)!;
@@ -1288,6 +1302,7 @@ function shared(a: Box, b: Box) {
 }
 
 export const figureTemplates: { name: string; source: string }[] = [
+	{ name: "Segment", source: "A = (0, 0)\nB = (5, 0)\nsegment A B" },
 	{ name: "Triangle", source: "A = (0, 0)\nB = (4, 0)\nC = (1.5, 3)\ntriangle A B C sides" },
 	{ name: "Right triangle", source: "A = (0, 0)\nB = (3, 0)\nC = (0, 4)\ntriangle A B C sides\nright-angle A" },
 	{ name: "Quadrilateral", source: "A = (0, 0)\nB = (4, 0)\nC = (4.5, 2.5)\nD = (0.5, 2.5)\npolygon A B C D sides" },
