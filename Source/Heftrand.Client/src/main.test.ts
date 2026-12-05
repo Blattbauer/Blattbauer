@@ -920,6 +920,20 @@ describe("blocks menu", () => {
 		expect(rest.map(block => block.type)).toEqual(["task", "paragraph"]);
 	});
 
+	it("adds a multiple choice into the box the cursor is in, without a task, and starts typing at its first answer", () => {
+		editor.commands.setContent([
+			{ type: "box", attrs: { border: "line" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Tick." }] }] },
+		]);
+		editor.commands.setTextSelection(3);
+		click("[data-command=choice]");
+		editor.commands.insertContent("15 cm");
+
+		const [box, ...rest] = editor.getJSON().content!;
+		expect(box.content!.map(block => block.type)).toEqual(["paragraph", "choice"]);
+		expect(box.content![1]).toMatchObject({ content: [{ content: [{ type: "text", text: "15 cm" }] }] });
+		expect(rest.map(block => block.type)).not.toContain("task");
+	});
+
 	it("puts a QR code in place of the empty paragraph the cursor is in", async () => {
 		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
 		editor.commands.setTextSelection(editor.state.doc.content.size - 1);

@@ -931,6 +931,7 @@ export const TextSize = Mark.create({
 
 export const Choice = Node.create({
 	name: "choice",
+	group: "block",
 	content: "choiceItem+",
 	parseHTML() {
 		return [{ tag: "ul.choice" }];

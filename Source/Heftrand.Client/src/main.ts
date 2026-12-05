@@ -834,7 +834,10 @@ const insertAfterCurrentBlock = (content: JSONContent) => {
 	editor.chain().insertContentAt(position, content).focus().run();
 };
 
-/** Choices and subtasks join the task the cursor is in, after a selected block instead of in its place. Outside of tasks they start a new task, typed into at its question. */
+/**
+ * Choices and subtasks join the task the cursor is in, after a selected block instead of in its place. Outside of tasks they start a new task, typed into at its question.
+ * A choice in styled text stays in it, without a task and so without a number.
+ */
 const insertTaskPart = (template: JSONContent) => {
 	const { selection } = editor.state;
 	const part = template.content![1];
@@ -842,6 +845,10 @@ const insertTaskPart = (template: JSONContent) => {
 		const chain = editor.chain().focus();
 		const after = selection instanceof NodeSelection ? selection.to : selection.$from.parent.type.name === "taskTitle" ? selection.$from.after() : undefined;
 		(after === undefined ? chain.insertContent(part) : chain.insertContentAt(after, part)).run();
+		return;
+	}
+	if (boxBlocks.includes(part.type!) && editor.isActive("box")) {
+		insertAfterCurrentBlock(part);
 		return;
 	}
 	insertAfterCurrentBlock(template);

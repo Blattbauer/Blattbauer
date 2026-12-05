@@ -241,7 +241,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 		case "table":
 			return tableOf(node, source, true);
 		case "list":
-			if (inTask && isChoiceList(node)) {
+			if (isChoiceList(node)) {
 				return {
 					type: "choice",
 					content: (node.children ?? []).map(item => withContent(
@@ -482,7 +482,7 @@ export const styleKeys = ["border", "background", "pattern", "icon", "align"] as
 export type BlockStyle = Record<typeof styleKeys[number], string | null>;
 
 /** The blocks a styled box can hold. */
-export const boxBlocks = ["paragraph", "heading", "table", "image", "lines"];
+export const boxBlocks = ["paragraph", "heading", "table", "image", "lines", "choice"];
 
 /** The blocks of a worked solution. Other blocks are kept as source inside it, so they still show only in the solution. */
 export const solutionBlocks = ["paragraph", "bulletList", "table", "image", "figure", "raw"];

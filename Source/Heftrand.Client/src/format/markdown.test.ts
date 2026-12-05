@@ -339,6 +339,17 @@ Watch the video first.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes multiple choice outside of tasks, on its own and inside a styled box", () => {
+		const source = "Pick one.\n\n- [x] Right\n- [ ] Wrong\n\n:::block{border=line}\nLength of a pencil\n\n- [ ] 15mm\n- [x] 15cm\n:::\n";
+
+		const [, choice, box] = parseWorksheet(source).content.content!;
+
+		expect(choice).toMatchObject({ type: "choice", content: [{ attrs: { correct: true } }, { attrs: { correct: false } }] });
+		expect(box.type).toBe("box");
+		expect(box.content!.map(block => block.type)).toEqual(["paragraph", "choice"]);
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("reads and writes tables, images and writing lines inside a styled box", () => {
 		const source = `::::block{border=line background=yellow}
 ## Vocabulary
