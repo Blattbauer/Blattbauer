@@ -177,7 +177,7 @@ describe("first worksheet", () => {
 
 		expect(server.show(repository, "adding-fractions.md")).toBeUndefined();
 		expect(details.folder.value).toBe("Mathematics/Grade 6");
-		expect(location.search).toBe("?file=Mathematics/Grade%206/adding-fractions.md");
+		expect(location.pathname).toBe("/library/Mathematics/Grade%206/adding-fractions");
 	});
 });
 
@@ -201,6 +201,20 @@ describe("library", () => {
 		expect(details.folder.value).toBe("Physics");
 		expect(details.grade.value).toBe("8");
 		expect(document.querySelector(".ProseMirror")!.textContent).toBe("Push and pull.");
+		expect(location.pathname).toBe("/library/Physics/forces");
+	});
+
+	it("goes back to the worksheet open before with the browser's back button and forward again", async () => {
+		history.back();
+		await until(() => element("file-name").textContent !== "Forces", "going back");
+
+		expect(location.pathname).toBe("/library/Mathematics/Grade%206/adding-fractions");
+		expect(details.folder.value).toBe("Mathematics/Grade 6");
+
+		history.forward();
+		await until(() => element("file-name").textContent === "Forces", "going forward");
+
+		expect(location.pathname).toBe("/library/Physics/forces");
 	});
 
 	it("creates a new worksheet in the folder selected in the library", async () => {
@@ -245,6 +259,7 @@ describe("copying", () => {
 		expect(server.show(repository, "Physics/forces.md")).toBe("---\ntitle: Forces\ngrade: 8\n---\n\nPush and pull.\n");
 		expect(element("file-name").textContent).toBe("Forces for grade 7");
 		expect(document.querySelector(".ProseMirror")!.textContent).toBe("Push and pull.");
+		expect(location.pathname).toBe("/library/Physics/forces-for-grade-7");
 	});
 
 	it("does not overwrite a worksheet that already has the name of the copy", async () => {
@@ -314,6 +329,7 @@ describe("deleting", () => {
 
 		expect(titles()).not.toContain("Revised copy");
 		expect(element("file-name").textContent).not.toBe("Revised copy");
+		expect(location.pathname).toMatch(/^\/library\/(?!Physics\/revised-copy$)/);
 		expect(server.show(repository, "Physics/revised-copy.md")).toBeUndefined();
 
 		[...document.querySelectorAll<HTMLButtonElement>("#library-list li > button:first-child")].find(button => button.querySelector("strong")!.textContent === "Forces")!.click();

@@ -14,5 +14,6 @@ var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGitProxy();
+app.MapFallbackToFile("library/{**path}", "index.html");
 
 app.Run();

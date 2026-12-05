@@ -11,6 +11,7 @@ import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { imagePath, setImagePicker, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { showTableTools } from "./editor/table";
+import { addressOf, fileInAddress } from "./address";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { showFooter } from "./print";
@@ -208,11 +209,13 @@ function showPrintDetails() {
 	}
 }
 
-async function open(file: string) {
+/** Opening another worksheet adds a step to the browser's history, so going back returns to the one before. */
+async function open(file: string, step = true) {
 	if (saveTimer !== undefined || commitTimer !== undefined) {
 		await commitAndSync();
 	}
 	currentFile = file;
+	showInAddress(file, step);
 	load(await repository!.read(file));
 	await showFiles();
 	await showHistory();
@@ -244,11 +247,14 @@ async function catalog(): Promise<Entry[]> {
 	return entries;
 }
 
-/** Keeps the worksheet in the address, so reloading the page opens it again; the slashes of its folders stay readable. */
-function showInAddress(file: string | undefined) {
-	const address = new URL(location.href);
-	address.search = file ? `?file=${encodeURIComponent(file).replaceAll("%2F", "/")}` : "";
-	history.replaceState(history.state, "", address);
+/** Keeps the worksheet in the address, so reloading the page opens it again. */
+function showInAddress(file: string | undefined, step = false) {
+	const address = addressOf(file);
+	if (step && address !== location.pathname) {
+		history.pushState(null, "", address);
+	} else {
+		history.replaceState(history.state, "", address);
+	}
 }
 
 const positionKey = "heftrand.position";
@@ -546,7 +552,7 @@ async function deleteWorksheet(file: string) {
 		currentFile = undefined;
 		const [next] = await repository!.listWorksheets();
 		if (next) {
-			await open(next);
+			await open(next, false);
 		} else {
 			load("");
 			await showFiles();
@@ -560,7 +566,7 @@ async function deleteWorksheet(file: string) {
 
 async function connect(settings: Settings) {
 	// Read before the sync below shows the files and with them the address.
-	const shown = new URLSearchParams(location.search).get("file");
+	const shown = fileInAddress(location.pathname);
 	setStatus(t("Opening repository…"), "busy");
 	try {
 		repository = await Repository.open(settings);
@@ -569,10 +575,10 @@ async function connect(settings: Settings) {
 		const synced = navigator.onLine && await sync();
 		const files = await repository.listWorksheets();
 		if (shown && files.includes(shown)) {
-			await open(shown);
+			await open(shown, false);
 			restorePosition(shown);
 		} else if (files.length > 0) {
-			await open(files[0]);
+			await open(files[0], false);
 		} else {
 			await showFiles();
 			if (synced) {
@@ -1041,6 +1047,14 @@ moreMenu.addEventListener("click", event => {
 	}
 });
 window.addEventListener("beforeprint", showPrintDetails);
+window.addEventListener("popstate", async () => {
+	const file = fileInAddress(location.pathname);
+	if (repository && file && file !== currentFile && (await repository.listWorksheets()).includes(file)) {
+		await open(file, false);
+	} else {
+		showInAddress(currentFile);
+	}
+});
 element("sync").addEventListener("click", () => void commitAndSync());
 element("file-button").addEventListener("click", async () => {
 	if (isLibraryOpen()) {

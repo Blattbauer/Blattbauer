@@ -2,6 +2,7 @@
 import "fake-indexeddb/auto";
 import type { Editor } from "@tiptap/core";
 import { afterAll, expect, it } from "vitest";
+import { addressOf, fileInAddress } from "./address";
 import { GitServer, token } from "./test/git-server";
 import { addMissingBrowserApis, loadPage } from "./test/page";
 
@@ -13,7 +14,7 @@ const repository = "reloaded";
 const url = server.createRepository(repository);
 server.commit(repository, "Physics/forces.md", "---\ntitle: Forces\n---\n\nPush and pull.\n");
 server.commit(repository, "Physics/Grade 8/levers.md", "---\ntitle: Levers\n---\n\nLift the stone.\n");
-jsdom.reconfigure({ url: `${server.origin}/?file=Physics/Grade%208/levers.md` });
+jsdom.reconfigure({ url: `${server.origin}/library/Physics/Grade%208/levers` });
 loadPage();
 addMissingBrowserApis();
 sessionStorage.setItem("heftrand.position", JSON.stringify({ file: "Physics/Grade 8/levers.md", scroll: 120, from: 6, to: 9 }));
@@ -29,7 +30,20 @@ it("opens the worksheet named in the address again after a reload, with the curs
 	}
 
 	expect(title.value).toBe("Levers");
-	expect(location.search).toBe("?file=Physics/Grade%208/levers.md");
+	expect(location.pathname).toBe("/library/Physics/Grade%208/levers");
 	const { state } = (document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
 	expect(state.doc.textBetween(state.selection.from, state.selection.to)).toBe("the");
 }, 30000);
+
+it("keeps the worksheet in the path, without its .md and with each folder encoded on its own", () => {
+	expect(addressOf("Mathematik/Klasse 6/lp4-geometrie-m6-gn.md")).toBe("/library/Mathematik/Klasse%206/lp4-geometrie-m6-gn");
+	expect(addressOf("Bruch & Zahl/50%.md")).toBe("/library/Bruch%20%26%20Zahl/50%25");
+	expect(addressOf(undefined)).toBe("/");
+});
+
+it("reads the worksheet back from the path", () => {
+	expect(fileInAddress(addressOf("Bruch & Zahl/Übung 1.md"))).toBe("Bruch & Zahl/Übung 1.md");
+	expect(fileInAddress("/")).toBeUndefined();
+	expect(fileInAddress("/library/")).toBeUndefined();
+	expect(fileInAddress("/library/50%")).toBeUndefined();
+});
