@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl, pickImageFor } from "./images";
@@ -1276,11 +1276,62 @@ export const AnswerLine = Node.create({
 	group: "inline",
 	inline: true,
 	atom: true,
+	addAttributes() {
+		return {
+			/** A width in cm for a line that should not reach the end of the text line, such as in a timeline. */
+			width: {
+				default: null,
+				parseHTML: element => Number(element.dataset.width) || null,
+				renderHTML: attributes => attributes.width ? { "data-width": attributes.width, style: `width: ${attributes.width}cm` } : {},
+			},
+		};
+	},
 	parseHTML() {
 		return [{ tag: "span.answer-line" }];
 	},
-	renderHTML() {
-		return ["span", { class: "answer-line" }];
+	renderHTML({ HTMLAttributes }) {
+		return ["span", mergeAttributes(HTMLAttributes, { class: "answer-line" })];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("span");
+			dom.className = "answer-line";
+			const show = (current: PmNode) => {
+				const { width } = current.attrs;
+				if (width) {
+					dom.dataset.width = String(width);
+					dom.style.width = `${width}cm`;
+				} else {
+					delete dom.dataset.width;
+					dom.style.width = "";
+				}
+			};
+			show(node);
+			dom.addEventListener("click", async () => {
+				const value = await editValue(editor, dom.getBoundingClientRect(), {
+					label: t("Width in cm"),
+					value: node.attrs.width ? String(node.attrs.width) : "",
+					placeholder: t("To the end of the line"),
+					hint: t("Leave empty for a line to the end of the line."),
+					optional: true,
+				});
+				if (value !== null) {
+					const cm = Number(value.replace(",", "."));
+					setAttrs(editor, getPos, { width: cm > 0 ? Math.min(maxGapWidth, Math.max(minGapWidth, Math.round(cm * 2) / 2)) : null });
+				}
+			});
+			return {
+				dom,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					node = updated;
+					show(updated);
+					return true;
+				},
+			};
+		};
 	},
 });
 

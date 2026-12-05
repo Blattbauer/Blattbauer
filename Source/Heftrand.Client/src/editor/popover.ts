@@ -10,6 +10,8 @@ export interface EditOptions {
 	preview?: (element: HTMLElement, value: string) => void;
 	/** Offers a width in cm as well, or none when left out. */
 	width?: number | null;
+	/** Resolves with an empty value instead of null, so emptying the field can remove a setting. */
+	optional?: boolean;
 }
 
 /** Shows a small editing popover for a value alone, see {@link editValueAndWidth}. */
@@ -20,7 +22,7 @@ export async function editValue(editor: Editor, anchor: DOMRect, options: EditOp
 /**
  * Shows a small editing popover next to the anchor. Resolves with the trimmed value and the width when the
  * teacher presses Enter or clicks elsewhere, so typing is never lost, and with null on Escape
- * or when the field is left empty.
+ * or when the field is left empty and not optional.
  */
 export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<{ value: string; width: number | null } | null> {
 	const popover = document.createElement("form");
@@ -74,7 +76,7 @@ export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: Edit
 	const edited = () => {
 		const value = input.value.trim();
 		const cm = Number(width.value);
-		return value ? { value, width: width.value && cm ? Math.min(maxGapWidth, Math.max(minGapWidth, Math.round(cm * 2) / 2)) : null } : null;
+		return value || options.optional ? { value, width: width.value && cm ? Math.min(maxGapWidth, Math.max(minGapWidth, Math.round(cm * 2) / 2)) : null } : null;
 	};
 	/**
 	 * Settles before the asynchronous toggle event, so the caller edits the document before any further keystroke.

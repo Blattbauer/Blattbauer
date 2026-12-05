@@ -45,7 +45,7 @@ export const maxRows = 40;
 /** Writing space as ruled lines, squares, millimetre paper or empty space, each written as a directive of its name. */
 export const lineKinds = ["lines", "grid", "mm", "space"] as const;
 
-/** Fixed widths of gaps in cm, up to the width of the printed sheet. */
+/** Fixed widths of gaps and answer lines in cm, up to the width of the printed sheet. */
 export const minGapWidth = 1;
 export const maxGapWidth = 18;
 
@@ -408,8 +408,14 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = fal
 					result.push(withMarks({ type: "circle" }, marks));
 					break;
 				}
-				if (node.name === "line" && sourceOf(node, source) === ":line[]") {
-					result.push(withMarks({ type: "answerLine" }, marks));
+				const line = node.name === "line" ? /^:line\[\](?:\{width=([\d.]+)\})?$/.exec(sourceOf(node, source)) : null;
+				const lineWidth = gapWidth(line?.[1]);
+				if (line && (!line[1] || lineWidth)) {
+					result.push(withMarks({ type: "answerLine", ...lineWidth ? { attrs: { width: lineWidth } } : {} }, marks));
+					break;
+				}
+				if (node.name === "line" && sourceOf(node, source).startsWith(":line[]{")) {
+					result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
 					break;
 				}
 				const kind = score ? scoreElements[sourceOf(node, source).replace(/\{\}$/, "")] : undefined;
@@ -799,7 +805,7 @@ function serializeInlineNode(node: JSONContent): string {
 			return `[[${answer}]]${node.attrs?.width ? `{width=${node.attrs.width}}` : ""}`;
 		}
 		case "answerLine":
-			return ":line[]";
+			return `:line[]${node.attrs?.width ? `{width=${node.attrs.width}}` : ""}`;
 		case "hardBreak":
 			return "<br>";
 		case "circle":

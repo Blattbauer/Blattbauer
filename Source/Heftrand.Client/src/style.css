@@ -1980,6 +1980,10 @@ button.primary:hover {
 	border-bottom: 1px solid var(--ink);
 }
 
+.answer-line[data-width] {
+	flex: none;
+}
+
 .answer-line.ProseMirror-selectednode {
 	outline: 2px solid var(--accent);
 	outline-offset: 1px;

@@ -127,6 +127,27 @@ describe("editor schema", () => {
 		expect([plain.textContent, plain.dataset.width]).toEqual(["x", undefined]);
 	});
 
+	it("sets and removes the width of an answer line in its popover", async () => {
+		load(":::timeline\n- **1914** :line[]\n:::\n");
+		const line = editor!.view.dom.querySelector<HTMLElement>(".answer-line")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+		const edit = async (width: string) => {
+			line.click();
+			const input = [...document.querySelectorAll(".value-popover")].at(-1)!.querySelector("input")!;
+			input.value = width;
+			input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+			await new Promise(resolve => setTimeout(resolve));
+		};
+
+		await edit("4,3");
+		expect(markdown()).toBe(":::timeline\n- **1914** :line[]{width=4.5}\n:::\n");
+		expect([line.dataset.width, line.style.width]).toEqual(["4.5", "4.5cm"]);
+
+		await edit("");
+		expect(markdown()).toBe(":::timeline\n- **1914** :line[]\n:::\n");
+		expect(line.dataset.width).toBeUndefined();
+	});
+
 	it("changes the answer and the width of a gap in its popover", async () => {
 		load("Capital: [[Berlin]].\n");
 		const gap = editor!.view.dom.querySelector<HTMLElement>(".gap")!;

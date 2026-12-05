@@ -104,7 +104,7 @@ Backgrounds, patterns and icons are printed even when the browser leaves out bac
 | Size | `:small[text]`, `:large[text]` | |
 | Formula | `$\frac{1}{2}$` | LaTeX, rendered with KaTeX. |
 | Gap | `[[answer]]` | A blank on the worksheet, filled with the answer on the solution sheet. Formulas in the answer stand between `$` signs, for example `[[$\frac{5}{6}$]]`. `[[answer]]{width=4}` gives the blank a fixed width of 1 to 18 cm in steps of 0.5, so it does not give away the length of the answer. |
-| Answer line | `:line[]` | A line to write on from where it stands to the end of the line, for example `Name: :line[]` or alone in a table cell. |
+| Answer line | `:line[]` | A line to write on from where it stands to the end of the line, for example `Name: :line[]` or alone in a table cell. `:line[]{width=4}` gives it a fixed width of 1 to 18 cm in steps of 0.5 instead, for example in a timeline. Answer lines with other attributes are kept as they are. |
 
 Styles can be combined. Heftrand writes them from the outside in as color, size, highlight, underline, then bold and italic, for example `:color[:u[**important**]]{c=red}`. A `{` in text is written as `\{`, so it is not read as the attributes of a style before it.
 

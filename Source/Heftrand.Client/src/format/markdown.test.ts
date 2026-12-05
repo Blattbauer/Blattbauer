@@ -420,6 +420,21 @@ Watch the video first.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes the width of an answer line in cm, also in a timeline", () => {
+		const source = "Name: :line[]{width=4} Class: **:line[]{width=2.5}**\n\n:::timeline\n- **1914** :line[]{width=6}\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0].content!.filter(node => node.type === "answerLine")).toEqual([
+			{ type: "answerLine", attrs: { width: 4 } },
+			{ type: "answerLine", attrs: { width: 2.5 }, marks: [{ type: "bold" }] },
+		]);
+	});
+
+	it.each([":line[]{width=0}", ":line[]{width=19}", ":line[]{width=2.3}", ":line[]{size=2}"])("keeps %j as text without an answer line", source => {
+		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("answerLine");
+		expect(roundTrip(source + "\n")).toBe(source + "\n");
+	});
+
 	it("reads and writes the width of a gap in cm", () => {
 		const source = "Fill in [[Berlin]]{width=4} and **[[Paris]]{width=2.5}** {width=3}.\n";
 

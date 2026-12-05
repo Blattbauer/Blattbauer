@@ -329,6 +329,8 @@ const german: Record<string, string> = {
 	"Answer for the gap": "Antwort für die Lücke",
 	"Students see a blank line. The answer appears on the solution sheet. Formulas go between $ signs.": "Die Schülerinnen und Schüler sehen eine leere Linie. Die Antwort steht auf dem Lösungsblatt. Formeln stehen zwischen $-Zeichen.",
 	"Width in cm": "Breite in cm",
+	"To the end of the line": "Bis zum Zeilenende",
+	"Leave empty for a line to the end of the line.": "Leer lassen für eine Linie bis zum Zeilenende.",
 	"Not supported by Heftrand yet, kept as it is": "Wird von Heftrand noch nicht unterstützt und bleibt unverändert",
 	"Preview": "Vorschau",
 	"Done": "Fertig",
