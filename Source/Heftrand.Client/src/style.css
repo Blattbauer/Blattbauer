@@ -1659,6 +1659,10 @@ button.primary:hover {
 	print-color-adjust: exact;
 }
 
+.score-element:is([data-kind="total"], [data-kind="pass"]) {
+	vertical-align: baseline;
+}
+
 .score-element:is([data-kind="total"], [data-kind="pass"])::after {
 	content: attr(data-value);
 }
