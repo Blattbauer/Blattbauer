@@ -141,6 +141,11 @@ export function toggleBlockPoints(editor: Editor, block: Block) {
 	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, block.pos)));
 }
 
+export function toggleTaskRestart(editor: Editor, block: Block) {
+	const tr = editor.state.tr.setNodeAttribute(block.pos, "restart", !block.node.attrs.restart);
+	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, block.pos)));
+}
+
 export function duplicateBlock(editor: Editor, block: Block) {
 	const after = block.pos + block.node.nodeSize;
 	const tr = editor.state.tr.insert(after, block.node);

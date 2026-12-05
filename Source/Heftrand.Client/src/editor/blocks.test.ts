@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { alignBlock, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, type Block } from "./blocks";
+import { alignBlock, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, toggleTaskRestart, type Block } from "./blocks";
 import { canPutBesidePrevious, putBesidePrevious } from "./drag";
 import { extensions } from "./extensions";
 
@@ -124,6 +124,25 @@ describe("block tools", () => {
 		toggleBlockPoints(editor, selectFirst());
 		expect(markdown()).toBe(":::task{border=line}\nDo it.\n:::\n");
 		expect(selectedBlock(editor)?.node.type.name).toBe("task");
+	});
+
+	it("restarts the numbering at a task and keeps it through the Markdown", () => {
+		load(":::task\nFirst.\n:::\n\n:::task{points=2 label=P}\nSecond.\n:::\n");
+		const second = () => editor.view.dom.querySelectorAll<HTMLElement>(".task")[1];
+		const block = () => {
+			editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
+			return selectedBlock(editor)!;
+		};
+
+		toggleTaskRestart(editor, block());
+		expect(markdown()).toBe(":::task\nFirst.\n:::\n\n:::task{restart points=2 label=P}\nSecond.\n:::\n");
+		expect(second().hasAttribute("data-restart")).toBe(true);
+		expect(parseWorksheet(markdown()).content.content![1].attrs!.restart).toBe(true);
+		expect(selectedBlock(editor)?.node.attrs.restart).toBe(true);
+
+		toggleTaskRestart(editor, block());
+		expect(markdown()).toBe(":::task\nFirst.\n:::\n\n:::task{points=2 label=P}\nSecond.\n:::\n");
+		expect(second().hasAttribute("data-restart")).toBe(false);
 	});
 
 	it("starts the points of the next task with the text typed last after the points", () => {

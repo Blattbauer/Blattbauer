@@ -623,6 +623,20 @@ describe("blocks menu", () => {
 		expect(element("block-points").hidden).toBe(true);
 	});
 
+	it("restarts the numbering at a task from the block tools", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=task]");
+
+		editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
+		expect(element("block-restart").hidden).toBe(false);
+		click("#block-restart");
+		expect(element("block-restart").getAttribute("aria-pressed")).toBe("true");
+		expect(editor.getJSON().content![1].attrs!.restart).toBe(true);
+		editor.commands.setNodeSelection(0);
+		expect(element("block-restart").hidden).toBe(true);
+	});
+
 	it("puts a selected block of a task beside the previous one from the block tools", () => {
 		editor.commands.setContent([{ type: "task", content: [
 			{ type: "paragraph", content: [{ type: "text", text: "Look." }] },

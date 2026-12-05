@@ -35,7 +35,7 @@ describe("worksheet markdown", () => {
 		expect(worksheet.meta).toEqual({ title: "Adding fractions", subject: "Mathematics" });
 		expect(worksheet.content.content?.map(block => block.type)).toEqual(["heading", "paragraph", "task", "task"]);
 		const [, , gapTask, choiceTask] = worksheet.content.content!;
-		expect(gapTask.attrs).toEqual({ points: 2, label: "", border: null, background: null, pattern: null, icon: null, align: null });
+		expect(gapTask.attrs).toEqual({ points: 2, label: "", restart: false, border: null, background: null, pattern: null, icon: null, align: null });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "gap", attrs: { answer: "5/6" } });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "math", attrs: { latex: "\\frac{1}{2} + \\frac{1}{3} =" } });
 		expect(choiceTask.content?.[1]).toMatchObject({
@@ -258,7 +258,7 @@ Striped.
 		expect(box).toMatchObject({ type: "box", attrs: { border: "line", background: "yellow" } });
 		expect(box.content?.map(block => block.type)).toEqual(["heading", "paragraph"]);
 		expect(columns.content?.map(block => block.type)).toEqual(["task", "paragraph"]);
-		expect(task.attrs).toEqual({ points: 0, label: "", border: null, background: "blue", pattern: null, icon: null, align: null });
+		expect(task.attrs).toEqual({ points: 0, label: "", restart: false, border: null, background: "blue", pattern: null, icon: null, align: null });
 	});
 
 	it("keeps columns inside columns and blocks with unsupported content as they are", () => {

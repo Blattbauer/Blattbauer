@@ -215,6 +215,7 @@ const german: Record<string, string> = {
 	"Border and background": "Rahmen und Hintergrund",
 	"Points": "Punkte",
 	"Put beside the previous block": "Neben den vorherigen Block stellen",
+	"Start the numbering again at 1": "Nummerierung wieder bei 1 beginnen",
 	"Text after the points": "Text nach den Punkten",
 	"Duplicate": "Duplizieren",
 	"Delete": "Löschen",

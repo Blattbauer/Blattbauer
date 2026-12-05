@@ -117,7 +117,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 				const content = (node.children ?? []).map(child => parseBlock(child, source, "task"));
 				return {
 					type: "task",
-					attrs: { points: Number(node.attributes?.points ?? 0) || 0, label: node.attributes?.label ?? "", ...styleOf(node) },
+					attrs: { points: Number(node.attributes?.points ?? 0) || 0, label: node.attributes?.label ?? "", restart: node.attributes?.restart === "", ...styleOf(node) },
 					content: content.length > 0 ? content : [{ type: "paragraph" }],
 				};
 			}
@@ -545,7 +545,7 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		case "task": {
 			const points = Number(node.attrs?.points ?? 0);
 			const label = node.attrs?.label ? `label=${attributeValue(String(node.attrs.label))}` : "";
-			return container("task", [points > 0 ? `points=${points}` : "", label, ...styleAttributes(node)], serializeBlocks(node.content ?? []));
+			return container("task", [node.attrs?.restart ? "restart" : "", points > 0 ? `points=${points}` : "", label, ...styleAttributes(node)], serializeBlocks(node.content ?? []));
 		}
 		case "box":
 			return container("block", styleAttributes(node), serializeBlocks(node.content ?? []));

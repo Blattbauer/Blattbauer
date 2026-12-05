@@ -1339,6 +1339,10 @@ button.primary:hover {
 	counter-increment: task;
 }
 
+.task[data-restart] {
+	counter-reset: task;
+}
+
 .task::before {
 	content: counter(task);
 	position: absolute;

@@ -36,7 +36,16 @@ export const Task = Node.create({
 	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|figure|columns)+",
 	defining: true,
 	addAttributes() {
-		return { points: { default: 0 }, label: { default: "" }, ...styleAttributes() };
+		return {
+			points: { default: 0 },
+			label: { default: "" },
+			restart: {
+				default: false,
+				parseHTML: (element: HTMLElement) => element.hasAttribute("data-restart"),
+				renderHTML: (attributes: Record<string, unknown>) => attributes.restart ? { "data-restart": "" } : {},
+			},
+			...styleAttributes(),
+		};
 	},
 	parseHTML() {
 		return [{ tag: "section.task" }];
@@ -79,6 +88,7 @@ export const Task = Node.create({
 				label.value = current.attrs.label;
 				printed.textContent = `${current.attrs.points} ${current.attrs.label}`.trim();
 				dom.dataset.points = String(current.attrs.points);
+				dom.toggleAttribute("data-restart", current.attrs.restart);
 				for (const key of styleKeys) {
 					if (current.attrs[key]) {
 						dom.dataset[key] = current.attrs[key];

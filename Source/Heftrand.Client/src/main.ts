@@ -4,7 +4,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
 import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
-import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints } from "./editor/blocks";
+import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { imagePath, setImageSource } from "./editor/images";
@@ -725,6 +725,8 @@ showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"
 	element("block-beside").hidden = !block || !canPutBesidePrevious(editor, block);
 	element("block-points").hidden = block?.node.type.name !== "task";
 	element("block-points").setAttribute("aria-pressed", String(!!block && hasPoints(block)));
+	element("block-restart").hidden = block?.node.type.name !== "task";
+	element("block-restart").setAttribute("aria-pressed", String(!!block?.node.attrs.restart));
 	showBlockStyle();
 });
 for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
@@ -743,10 +745,11 @@ editor.view.dom.addEventListener("keydown", event => {
 		}
 	}
 });
-for (const id of ["block-style", "block-points", "block-beside", "block-duplicate", "block-delete"]) {
+for (const id of ["block-style", "block-points", "block-restart", "block-beside", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }
 element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
+element("block-restart").addEventListener("click", () => selected && toggleTaskRestart(editor, selected));
 element("block-beside").addEventListener("click", () => selected && putBesidePrevious(editor, selected));
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
