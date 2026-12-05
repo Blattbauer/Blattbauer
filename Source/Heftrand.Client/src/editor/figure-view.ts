@@ -366,14 +366,19 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				field("x", String(x), value => commit(movePoint(source, name, Number(value) || 0, y)), { type: "number" }),
 				field("y", String(y), value => commit(movePoint(source, name, x, Number(value) || 0)), { type: "number" }),
 			);
-			box.append(checkbox(t("Hidden"), hidden, on => change(tokens => on ? [...tokens, "hidden"] : tokens.filter(token => token !== "hidden"))));
-			box.append(field(t("Text below the point"), below ?? "", value => change(tokens => withOption(tokens, "value", value || undefined))));
-			const position = box.appendChild(element("label", "", t("Position of the name")));
-			const select = position.appendChild(element("select"));
-			for (const [value, text] of [["", t("Automatic")], ["above", t("Above")], ["below", t("Below")], ["left", t("Left")], ["right", t("Right")], ["above-left", t("Above left")], ["above-right", t("Above right")], ["below-left", t("Below left")], ["below-right", t("Below right")]]) {
-				select.append(Object.assign(element("option", "", text), { value, selected: value === (label ?? "") }));
+			const toggle = button("figure-remove", t("Hidden: helper point, not drawn"), () => change(tokens => hidden ? tokens.filter(token => token !== "hidden") : [...tokens, "hidden"]));
+			toggle.setAttribute("aria-pressed", String(hidden));
+			toggle.append(icon(hidden ? "hidden" : "visible"));
+			head.insertBefore(toggle, head.lastElementChild);
+			if (!hidden) {
+				box.append(field(t("Text below the point"), below ?? "", value => change(tokens => withOption(tokens, "value", value || undefined))));
+				const position = box.appendChild(element("label", "", t("Position of the name")));
+				const select = position.appendChild(element("select"));
+				for (const [value, text] of [["", t("Automatic")], ["above", t("Above")], ["below", t("Below")], ["left", t("Left")], ["right", t("Right")], ["above-left", t("Above left")], ["above-right", t("Above right")], ["below-left", t("Below left")], ["below-right", t("Below right")]]) {
+					select.append(Object.assign(element("option", "", text), { value, selected: value === (label ?? "") }));
+				}
+				select.addEventListener("change", () => change(tokens => withOption(tokens, "label", select.value || undefined)));
 			}
-			select.addEventListener("change", () => change(tokens => withOption(tokens, "label", select.value || undefined)));
 		} else if (shape?.kind === "segment") {
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
 		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {
@@ -434,7 +439,9 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				}
 			}));
 		}
-		box.append(checkbox(t("Only in the solution"), (point?.[1] ?? shape!).solutionOnly, on => change(tokens => on ? [...tokens, "solution"] : tokens.filter(token => token !== "solution"))));
+		if (!point?.[1].hidden) {
+			box.append(checkbox(t("Only in the solution"), (point?.[1] ?? shape!).solutionOnly, on => change(tokens => on ? [...tokens, "solution"] : tokens.filter(token => token !== "solution"))));
+		}
 		if (shape) {
 			box.append(colorChoice(t("Color"), "figure-color", shape.color, color => change(tokens => withOption(tokens, "color", color))));
 		}

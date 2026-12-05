@@ -256,6 +256,16 @@ describe("figures", () => {
 		expect(parseFigure("numberline x=3").errors[0].message).toBe("Write the number line like numberline x=0..10");
 	});
 
+	it("draws nothing of a hidden point, and places the name of a number line mark where it is asked for", () => {
+		const svg = renderFigure(parseFigure("numberline x=0..4\nA = (1, 0) label=below value=\"a\"\nB = (3, 0) hidden value=\"3\""));
+
+		expect(texts(svg, "figure-label")).toEqual(["a"]);
+		expect(texts(svg, "figure-point")).toEqual(["A"]);
+		expect(place(svg, "figure-point", "A")).toMatchObject({ x: 1 });
+		expect(place(svg, "figure-point", "A").y).toBeLessThan(-0.55);
+		expect(place(svg, "figure-label", "a").y).toBeLessThan(place(svg, "figure-point", "A").y);
+	});
+
 	it("draws gaps, formulas and answer lines in labels as on the sheet, larger and scaled down so thin lines stay", () => {
 		const figure = parseFigure("numberline x=0..1 xunit=10\nxtick 0.5 \"$\\frac{1}{2}$\"\nxtick 1 \"[[1]]\"\nA = (0.3, 0) value=\":line[]\"\ntext (0.8, 1) \"x = [[$\\sqrt{2}$]] & <b>\"");
 		const svg = renderFigure(figure);

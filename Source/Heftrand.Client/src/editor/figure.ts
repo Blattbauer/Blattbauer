@@ -783,21 +783,25 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		} else if (!used.has(name) && !point.hidden) {
 			parts.push(`<circle class="figure-dot${solution}" cx="${n(point.x)}" cy="${n(-point.y)}" r="0.05"/>`);
 		}
+		if (point.hidden) {
+			continue;
+		}
+		const nameBelow = point.label?.startsWith("below") ?? false;
 		if (point.value !== undefined) {
-			text(point.value, "figure-label", (w, h) => [{ x: point.x, y: point.y - (marked ? 0.55 : 0.15) - labelGap - h }]);
+			text(point.value, "figure-label", (w, h) => [{ x: point.x, y: point.y - (marked ? 0.55 : 0.15) - labelGap - h - (nameBelow ? h + labelGap : 0) }]);
 		}
-		if (!point.hidden) {
-			const sum = away.get(name)!;
-			const directions = point.label !== undefined
-				? [labelPositions.indexOf(point.label) * 45]
-				: [...Math.hypot(sum.x, sum.y) < 0.01 ? [] : [directionOf(sum, { x: 0, y: 0 })], ...[0, 45, 90, 135, 180, 225, 270, 315]
-					.sort((a, b) => preference(a, sum) - preference(b, sum))];
-			text(name, "figure-point", (w, h) => marked ? [{ x: point.x, y: point.y + 0.2 + labelGap + h }] : directions.map(degrees => {
-				const direction = unit(degrees);
-				const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap) / Math.abs(direction.y));
-				return { x: point.x + direction.x * distance, y: point.y + direction.y * distance };
-			}));
-		}
+		const sum = away.get(name)!;
+		const directions = point.label !== undefined
+			? [labelPositions.indexOf(point.label) * 45]
+			: marked ? [90] : [...Math.hypot(sum.x, sum.y) < 0.01 ? [] : [directionOf(sum, { x: 0, y: 0 })], ...[0, 45, 90, 135, 180, 225, 270, 315]
+				.sort((a, b) => preference(a, sum) - preference(b, sum))];
+		/** Above a number line the name clears the mark, below it also the numbers. */
+		const reach = !marked ? 0 : nameBelow ? 0.55 : 0.2;
+		text(name, "figure-point", (w, h) => directions.map(degrees => {
+			const direction = unit(degrees);
+			const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap + reach) / Math.abs(direction.y));
+			return { x: point.x + direction.x * distance, y: point.y + direction.y * distance };
+		}));
 	}
 
 	const placed: Box[] = [];
