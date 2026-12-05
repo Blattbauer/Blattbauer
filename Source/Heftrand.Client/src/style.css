@@ -1674,6 +1674,10 @@ button.primary:hover {
 	font-weight: 700;
 }
 
+[data-mode="worksheet"] .choice-item input:checked::after {
+	color: var(--muted);
+}
+
 .choice-item > span {
 	flex: 1;
 }
