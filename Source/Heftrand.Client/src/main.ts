@@ -938,11 +938,7 @@ const commands: Record<string, () => void> = {
 		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "note")!;
 		editor.commands.setTextSelection($from.start(depth) + 1);
 	},
-	/** The solution switch goes on, as the steps would vanish from the sheet without it. */
 	solution: () => {
-		if (!solutionSwitch.checked) {
-			solutionSwitch.click();
-		}
 		insertInTaskOrAfter(blockTemplates.solution);
 		const { $from } = editor.state.selection;
 		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "solution")!;
@@ -1559,8 +1555,6 @@ title.addEventListener("input", () => changed());
 subject.addEventListener("input", () => changed());
 subtitle.addEventListener("input", () => changed());
 window.addEventListener("beforeprint", () => Object.assign(element("sheet-header").dataset, { title: title.value, subtitle: subtitle.value }));
-const solutionSwitch = element<HTMLInputElement>("solution-switch");
-solutionSwitch.addEventListener("change", () => document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet");
 for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 	menu.addEventListener("toggle", event => {
 		if ((event as ToggleEvent).newState !== "open") {
@@ -1579,7 +1573,6 @@ const printVersion = (value?: string) => printMenu.querySelector<HTMLInputElemen
 const printGroups = element<HTMLInputElement>("print-groups");
 /** The "More" menu opens the print menu by clicking this button too. Groups differ only in their exercise sets, so they are offered only with one. */
 element("print").addEventListener("click", () => {
-	printVersion(solutionSwitch.checked ? "solution" : "worksheet").checked = true;
 	printMenu.querySelector<HTMLInputElement>("[name=print-difficulty][value='3']")!.checked = true;
 	let rated = false;
 	let exercises = false;
@@ -1591,7 +1584,7 @@ element("print").addEventListener("click", () => {
 	printGroups.parentElement!.hidden = !exercises;
 	printGroups.checked &&= exercises;
 });
-/** The version chosen in the print menu, while that print runs; printing with the browser's own command follows the solution switch. */
+/** The version chosen in the print menu, while that print runs; printing with the browser's own command takes the version last chosen there. */
 let printing: string | undefined;
 element("print-now").addEventListener("click", () => {
 	printing = printVersion().value;
@@ -1612,7 +1605,7 @@ window.addEventListener("afterprint", () => {
 	document.querySelectorAll(".hint-cards").forEach(cards => cards.remove());
 	delete openSheet().dataset.mode;
 	delete openSheet().dataset.group;
-	document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet";
+	document.body.dataset.mode = "solution";
 });
 const moreMenu = element("more-menu");
 moreMenu.addEventListener("click", event => {
@@ -1627,10 +1620,11 @@ moreMenu.addEventListener("click", event => {
 window.addEventListener("beforeprint", showPrintDetails);
 /** Registered after the header is filled in, so the copy for "Both" carries the title. The mode moves from the body onto each sheet there, as `[data-mode]` rules match any ancestor. */
 window.addEventListener("beforeprint", () => {
+	const version = printingPackage ? undefined : printing ?? printVersion().value;
 	const groups = printing && printGroups.checked ? ["A", "B"] : [""];
-	if (printing === "both" || groups.length > 1) {
+	if (version === "both" || groups.length > 1) {
 		const sheet = openSheet();
-		const modes = printing === "both" ? ["worksheet", "solution"] : [printing!];
+		const modes = version === "both" ? ["worksheet", "solution"] : [version!];
 		const to = sheetLanguage(meta.language);
 		delete document.body.dataset.mode;
 		sheet.dataset.mode = modes[0];
@@ -1647,8 +1641,8 @@ window.addEventListener("beforeprint", () => {
 			return copy;
 		})).slice(1);
 		sheet.after(...copies);
-	} else if (printing) {
-		document.body.dataset.mode = printing;
+	} else if (version) {
+		document.body.dataset.mode = version;
 	}
 	if (printingPackage) {
 		delete document.body.dataset.mode;

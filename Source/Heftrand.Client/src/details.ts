@@ -16,6 +16,7 @@ const folderSearch = document.getElementById("folder-search") as HTMLInputElemen
 const folderList = document.getElementById("folder-list")!;
 const folderNew = document.getElementById("folder-new")!;
 const newFolderName = document.getElementById("folder-new-name") as HTMLInputElement;
+const showFooter = footerField(field<HTMLInputElement>("footer"), pageBlocks());
 let topics: string[] = [];
 let knownFolders: string[] = [];
 /** Set while the folder menu picks a folder for a worksheet in the library instead of the one in the panel. */
@@ -71,6 +72,7 @@ export function showDetails(meta: Record<string, unknown>, folder: string) {
 	language.value = worksheetLanguage;
 	(form.elements.namedItem("color") as RadioNodeList).value = typeof meta.color === "string" ? meta.color : "";
 	field<HTMLInputElement>("footer").value = typeof meta.footer === "string" ? meta.footer : "";
+	showFooter();
 	showTopics();
 }
 
@@ -87,6 +89,11 @@ function showSummaries() {
 			...topics,
 		],
 		library: [field<HTMLTextAreaElement>("description").value],
+		printout: [
+			language.value && language.selectedOptions[0].textContent,
+			checked("color")?.value && checked("color")!.parentElement!.title,
+			field<HTMLInputElement>("footer").value && t("Footer"),
+		],
 	};
 	for (const section of form.querySelectorAll<HTMLDetailsElement>("details[data-section]")) {
 		section.querySelector(".summary")!.textContent = summaries[section.dataset.section!].map(part => part && part.trim()).filter(Boolean).join(" · ");
@@ -258,18 +265,14 @@ topicInput.addEventListener("keydown", event => {
 	}
 });
 topicInput.addEventListener("change", addTopic);
-/** The print settings belong to the form but sit in the print menu, so their changes do not bubble through it. */
-for (const target of [form, document.getElementById("print-menu")!]) {
-	target.addEventListener("change", event => {
-		const name = (event.target as HTMLInputElement).name;
-		if (name === "folder" || name === "grade" || name === "difficulty" || name === "language" || name === "color") {
-			changed(name);
-		}
-	});
-}
+form.addEventListener("change", event => {
+	const name = (event.target as HTMLInputElement).name;
+	if (name === "folder" || name === "grade" || name === "difficulty" || name === "language" || name === "color") {
+		changed(name);
+	}
+});
 field<HTMLTextAreaElement>("description").addEventListener("input", () => changed("description"));
 field<HTMLInputElement>("footer").addEventListener("input", () => changed("footer"));
-footerField(field<HTMLInputElement>("footer"), pageBlocks());
 folderMenu.addEventListener("toggle", event => {
 	if ((event as ToggleEvent).newState === "open") {
 		folderSearch.value = "";

@@ -1702,17 +1702,13 @@ describe("blocks menu", () => {
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n:::note\nDenk an die Einheiten!\n:::\n");
 	});
 
-	it("adds solution steps into the task the cursor is in with the solution switched on, and a table into the steps", () => {
-		const solutionSwitch = element<HTMLInputElement>("solution-switch");
+	it("adds solution steps into the task the cursor is in, and a table into the steps", () => {
 		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Solve." }] }] }]);
 		editor.commands.setTextSelection(3);
 		click("[data-command=solution]");
 		editor.commands.insertContent("x = 3");
 		click("[data-command=table]");
-		const mode = document.body.dataset.mode;
-		solutionSwitch.click();
 
-		expect(mode).toBe("solution");
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toMatch(/^::::task\nSolve\.\n\n:::solution\nx = 3\n\n\| .*\|\n(.*\n){3}:::\n::::\n$/);
 	});
 
@@ -2037,6 +2033,7 @@ describe("header and footer", () => {
 		type(element("subtitle"), "Mathematics · Grade 6");
 
 		window.dispatchEvent(new Event("beforeprint"));
+		window.dispatchEvent(new Event("afterprint"));
 
 		expect(header.dataset).toMatchObject({ title: "Fractions", subtitle: "Mathematics · Grade 6" });
 	});
@@ -2045,8 +2042,8 @@ describe("header and footer", () => {
 		const menu = element("print-menu");
 		const print = vi.spyOn(window, "print").mockImplementation(() => {});
 		expect(element("print").getAttribute("popovertarget")).toBe("print-menu");
-		expect(menu.querySelector("[name=language]")).toBe(form.elements.namedItem("language"));
-		expect(element("details-panel").querySelector("[name=footer], [name=color]")).toBeNull();
+		expect(menu.querySelector("[name=language], [name=color], [name=footer]")).toBeNull();
+		expect(element("details-panel").querySelectorAll("[name=language], [name=color], [name=footer]").length).toBe(9);
 		menu.showPopover();
 
 		element("print-now").click();
@@ -2058,7 +2055,6 @@ describe("header and footer", () => {
 
 	describe("printed version", () => {
 		const menu = element("print-menu");
-		const solutionSwitch = element<HTMLInputElement>("solution-switch");
 		const version = (value: string) => menu.querySelector<HTMLInputElement>(`[name=print-version][value=${value}]`)!;
 		const sheet = () => document.querySelector<HTMLElement>(".sheet")!;
 		/** Prints with the given version chosen and returns what the page looked like while printing. */
@@ -2077,31 +2073,22 @@ describe("header and footer", () => {
 			return during;
 		};
 
-		afterEach(() => {
-			if (solutionSwitch.checked) {
-				solutionSwitch.click();
-			}
-		});
+		it("prints the chosen version and shows the solutions on the sheet again afterwards", () => {
+			expect(document.body.dataset.mode).toBe("solution");
 
-		it("starts with the state of the solution switch when the print menu opens", () => {
-			version("both").click();
-			solutionSwitch.click();
-
-			element("print").click();
-
-			expect(version("solution").checked).toBe(true);
-			solutionSwitch.click();
-			document.querySelector<HTMLElement>("#more-menu [data-click=print]")!.click();
-			expect(version("worksheet").checked).toBe(true);
-			menu.hidePopover();
-		});
-
-		it("prints the chosen version whatever the switch shows, and keeps the switch afterwards", () => {
-			expect(printAs("solution").body).toBe("solution");
-			expect(document.body.dataset.mode).toBe("worksheet");
-
-			solutionSwitch.click();
 			expect(printAs("worksheet").body).toBe("worksheet");
+			expect(document.body.dataset.mode).toBe("solution");
+			expect(printAs("solution").body).toBe("solution");
+		});
+
+		it("prints the version last chosen in the print menu with the browser's own print command", () => {
+			version("worksheet").click();
+
+			window.dispatchEvent(new Event("beforeprint"));
+			const during = document.body.dataset.mode;
+			window.dispatchEvent(new Event("afterprint"));
+
+			expect(during).toBe("worksheet");
 			expect(document.body.dataset.mode).toBe("solution");
 		});
 
@@ -2148,7 +2135,7 @@ describe("header and footer", () => {
 			expect([during.body, during.sheet, during.copy?.dataset.mode]).toEqual([undefined, "worksheet", "solution"]);
 			expect(during.copy!.querySelector<HTMLElement>(".sheet-header")!.dataset.title).toBe("Fractions");
 			expect(during.copy!.querySelector("[id]")).toBeNull();
-			expect([document.querySelector(".print-copy"), sheet().dataset.mode, document.body.dataset.mode]).toEqual([null, undefined, "worksheet"]);
+			expect([document.querySelector(".print-copy"), sheet().dataset.mode, document.body.dataset.mode]).toEqual([null, undefined, "solution"]);
 		});
 
 		it("repeats the header of each sheet on its own pages, with the solution label only on the solution", () => {
@@ -2204,6 +2191,7 @@ describe("header and footer", () => {
 			const label = header.querySelector(".solution-label")!;
 			const language = form.elements.namedItem("language") as HTMLSelectElement;
 			window.dispatchEvent(new Event("beforeprint"));
+			window.dispatchEvent(new Event("afterprint"));
 			expect(label.textContent).toBe("Solution");
 
 			language.value = "de";
@@ -2239,6 +2227,7 @@ describe("header and footer", () => {
 		expect(server.show("other", "number-line.md")).toBe("---\ntitle: Number line\ncolor: blue\n---\n\n\n");
 		expect(header.dataset.color).toBe("blue");
 		expect(pageRules()).not.toContain("@bottom-center");
+		expect(element("details-panel").querySelector(".footer-field")!.textContent).toBe("");
 		expect(element<HTMLInputElement>("subtitle").value).toBe("");
 	});
 

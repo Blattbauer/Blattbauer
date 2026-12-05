@@ -151,76 +151,6 @@ button:hover {
 	font-weight: 600;
 }
 
-.switch {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0.25rem 0.4rem;
-	font-size: 0.9rem;
-	cursor: pointer;
-}
-
-.switch input {
-	position: absolute;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.track {
-	position: relative;
-	width: 2rem;
-	height: 1.15rem;
-	border-radius: 999px;
-	background: #c3c9d0;
-	transition: background 0.15s;
-}
-
-.track::after {
-	content: "";
-	position: absolute;
-	top: 0.15rem;
-	left: 0.15rem;
-	width: 0.85rem;
-	height: 0.85rem;
-	border-radius: 50%;
-	background: white;
-	box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-	transition: translate 0.15s;
-}
-
-.switch:has(:checked) {
-	color: var(--solution);
-	font-weight: 500;
-}
-
-/* A hidden bold copy keeps the label as wide as when it turns bold, so the toolbar does not shift. */
-.switch-label {
-	display: grid;
-}
-
-.switch-label > * {
-	grid-area: 1 / 1;
-}
-
-.switch-label > [aria-hidden] {
-	visibility: hidden;
-	font-weight: 500;
-}
-
-.switch:has(:checked) .track {
-	background: var(--solution);
-}
-
-.switch:has(:checked) .track::after {
-	translate: 0.85rem 0;
-}
-
-.switch:has(:focus-visible) .track {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
-}
-
 .more-menu,
 .table-menu {
 	width: 15rem;
@@ -1954,6 +1884,7 @@ button.primary:hover {
 	color: rgb(255 255 255 / 0.85);
 }
 
+.details .header-colors label,
 .print-menu .header-colors label {
 	flex: 1;
 	flex-direction: row;
