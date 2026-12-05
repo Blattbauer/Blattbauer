@@ -741,6 +741,35 @@ describe("blocks menu", () => {
 		expect(editor.state.selection.toJSON()).toEqual({ type: "node", anchor: 8 });
 	});
 
+	it("puts a removed image back into the repository when a version with it is restored", async () => {
+		editor.commands.setContent("<p>With a crane.</p>");
+		const input = element<HTMLInputElement>("image-input");
+		Object.defineProperty(input, "files", { configurable: true, value: [new File(["crane bytes"], "Crane.png", { type: "image/png" })] });
+		fire(input, "change");
+		await until(() => editor.getJSON().content!.some(block => block.type === "image"), "the image");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+		const src = String(editor.getJSON().content![1].attrs!.src);
+		const versions = () => document.querySelectorAll<HTMLButtonElement>("#history .history-auto, #history .history-named");
+		await until(() => versions().length > 0, "the history");
+		const withImage = versions().length;
+
+		editor.commands.setContent("<p>Without a crane.</p>");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+		await until(() => versions().length > withImage, "the version without the image");
+		expect(server.show("other", src.slice(1))).toBeUndefined();
+
+		const confirm = window.confirm;
+		window.confirm = () => true;
+		versions()[1].click();
+		window.confirm = confirm;
+		await until(() => editor.getJSON().content!.some(block => block.type === "image"), "the restored image");
+		await saveAndSync();
+
+		expect(server.show("other", src.slice(1))).toBe("crane bytes");
+	});
+
 	it("adds a placeholder with the image button whose button chooses the image", async () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 30 } }]);
 		editor.commands.setNodeSelection(0);

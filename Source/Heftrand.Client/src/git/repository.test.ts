@@ -189,6 +189,25 @@ describe("images", () => {
 		expect(server.show(name, "images/lever.png")).toBe("lever");
 		await expect(repository.readBinary("images/never.png")).rejects.toThrow();
 	});
+
+	it("puts a removed image back with the commit of a worksheet that uses it again, also after a reload without showing it", async () => {
+		const { name, settings } = newRepository();
+		const repository = await Repository.open(settings);
+		await repository.write("images/lever.png", bytes("lever"));
+		await repository.write("fractions.md", "![](/images/lever.png)\n");
+		await repository.commit("Update fractions.md");
+		await repository.write("fractions.md", "No images.\n");
+		await repository.commit("Update fractions.md");
+		await repository.sync();
+		expect(server.show(name, "images/lever.png")).toBeUndefined();
+
+		await repository.write("fractions.md", "![](/images/lever.png)\n");
+		const reloaded = await Repository.open(settings);
+		await reloaded.commit("Update fractions.md");
+		await reloaded.sync();
+
+		expect(server.show(name, "images/lever.png")).toBe("lever");
+	});
 });
 
 it("keeps every saved version of a worksheet", async () => {
