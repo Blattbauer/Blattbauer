@@ -2945,6 +2945,49 @@ body.dragging {
 	font-size: 0.3px;
 }
 
+/* Gaps, formulas and answer lines in labels, laid out 100 times larger than the figure as figure.ts scales them down. */
+.figure-drawing foreignObject {
+	overflow: visible;
+}
+
+.figure-rich {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	font-size: 42px;
+	line-height: 1;
+	white-space: nowrap;
+	color: var(--ink);
+}
+
+.figure-number .figure-rich {
+	font-size: 30px;
+}
+
+.figure-drawing [data-color] .figure-rich {
+	color: var(--text-color);
+}
+
+.figure-drawing .figure-solution:not([data-color]) .figure-rich {
+	color: var(--solution);
+}
+
+.figure-rich .gap {
+	padding: 0 8px;
+	border-bottom-width: 3px;
+	cursor: inherit;
+}
+
+.figure-rich .answer-line {
+	flex: none;
+	width: 2.5em;
+	min-width: 0;
+	height: 1em;
+	border-bottom-width: 3px;
+}
+
 .figure-drawing .figure-solution {
 	display: none;
 }

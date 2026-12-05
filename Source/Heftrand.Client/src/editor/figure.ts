@@ -1,3 +1,4 @@
+import katex from "katex";
 import { language, t } from "../i18n";
 import { parseFormula } from "./formula";
 
@@ -440,6 +441,56 @@ const unit = (degrees: number) => ({ x: Math.cos(degrees * Math.PI / 180), y: Ma
 export const directionOf = (from: { x: number; y: number }, to: { x: number; y: number }) => (Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI + 360) % 360;
 const directionTo = (figure: Figure, from: { x: number; y: number }, toward: Direction) => "degrees" in toward ? toward.degrees : directionOf(from, figure.points.get(toward.point)!);
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+/** Gaps, formulas and answer lines, written in labels as in the text of the sheet. */
+const richPattern = /\[\[.*?\]\]|\$[^$]+\$|:line\[\]/;
+const richParts = /\[\[(.*?)\]\]|\$([^$]+)\$|(:line\[\])/g;
+
+/**
+ * HTML is laid out this many times larger than the figure and scaled down, since browsers round thin borders,
+ * like those of fractions, to whole pixels before they scale.
+ */
+const htmlScale = 100;
+
+/** Text with formulas between `$` signs as HTML, as in the answers of gaps. */
+function withFormulas(text: string) {
+	return text.split(/\$([^$]+)\$/).map((part, index) => index % 2 ? katex.renderToString(part, { throwOnError: false }) : escape(part)).join("");
+}
+
+/** A label with gaps, formulas and answer lines as HTML in the classes of the sheet, so they show and print as there. */
+function richHtml(content: string) {
+	let html = "";
+	let last = 0;
+	for (const match of content.matchAll(richParts)) {
+		const [whole, answer, formula] = match;
+		html += escape(content.slice(last, match.index));
+		html += answer !== undefined
+			? `<span class="gap" style="--gap-length: ${Math.max(3, visibleLength(answer) + 1)}">${withFormulas(answer)}</span>`
+			: formula !== undefined ? katex.renderToString(formula, { throwOnError: false }) : `<span class="answer-line"></span>`;
+		last = match.index + whole.length;
+	}
+	return html + escape(content.slice(last));
+}
+
+/** About how many characters wide a text with formulas looks, counting a LaTeX command as one. */
+function visibleLength(text: string) {
+	return text.replace(/\\[a-zA-Z]+/g, "x").replace(/[{}^_$\\]/g, "").length;
+}
+
+/** Half the width and height of a label with gaps, formulas and answer lines, estimated as jsdom measures nothing. */
+function richSize(content: string, font: number) {
+	let width = 0;
+	let last = 0;
+	for (const match of content.matchAll(richParts)) {
+		const [whole, answer, formula] = match;
+		width += content.slice(last, match.index).length * 0.5;
+		width += answer !== undefined ? Math.max(3, visibleLength(answer) + 1) * 0.6 + 0.4 : formula !== undefined ? visibleLength(formula) * 0.6 : 2.5;
+		last = match.index + whole.length;
+	}
+	width += content.slice(last).length * 0.5;
+	const tall = /\\frac|\\dfrac/.test(content);
+	return { w: width * font / 2, h: (tall ? 1.3 : 0.7) * font };
+}
 const n = (value: number) => String(Math.round(value * 1000) / 1000);
 const number = (value: number) => value.toLocaleString(language);
 
@@ -474,19 +525,19 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	let current: number | undefined;
 	let color: string | undefined;
 	let solutionOnly = false;
-	const pending: { candidates: Box[]; content: string; attributes: string }[] = [];
+	const pending: { candidates: Box[]; content: string; className: string; attributes: string; last: boolean }[] = [];
 	/**
 	 * Queues a label with the places it may go, best first, given half the width and height of its text. jsdom
 	 * measures no text, so the size is estimated from the font sizes of the style sheet and an average glyph width.
 	 */
-	const text = (content: string, className: string, places: (w: number, h: number) => { x: number; y: number }[]) => {
+	const text = (content: string, className: string, places: (w: number, h: number) => { x: number; y: number }[], last = false) => {
 		const font = className === "figure-point" ? 0.36 : className === "figure-number" ? 0.3 : 0.42;
-		const w = content.length * font * 0.3;
-		const h = font / 2;
+		const rich = className !== "figure-point" && richPattern.test(content);
+		const { w, h } = rich ? richSize(content, font) : { w: content.length * font * 0.3, h: font / 2 };
 		const selected = (current !== undefined && current === options.selected ? " figure-selected" : "") + (solutionOnly ? " figure-solution" : "");
 		const data = current !== undefined ? ` data-line="${current}"` : "";
 		const tint = color && className !== "figure-answer" ? ` data-color="${color}"` : "";
-		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, attributes: `class="${className}${selected}"${data}${tint}` });
+		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, className, attributes: `class="${className}${selected}"${data}${tint}`, last });
 	};
 	/** A tick on an axis with its number or label, below the x axis and left of the y axis, or both at the corner where they cross. */
 	const tick = (axes: Axes, axis: "x" | "y", value: number, label: string, onlyInSolution: boolean, corner = false) => {
@@ -675,10 +726,10 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 					tick(shape, "x", 0, "0", across.numbersOnlyInSolution || up.numbersOnlyInSolution, true);
 				}
 				if (across.name) {
-					text(across.name, "figure-label", (w, h) => [{ x: xEnd.x - Math.max(0, w - 0.15), y: origin.y - 0.15 - labelGap - h }]);
+					text(across.name, "figure-label", (w, h) => [-1, 1].map(side => ({ x: xEnd.x - Math.max(0, w - 0.15), y: origin.y + side * (0.15 + labelGap + h) })), true);
 				}
 				if (!shape.numberLine) {
-					text(up.name, "figure-label", w => [{ x: origin.x - 0.15 - labelGap - w, y: yEnd.y }]);
+					text(up.name, "figure-label", w => [-1, 1].map(side => ({ x: origin.x + side * (0.15 + labelGap + w), y: yEnd.y })), true);
 				}
 				break;
 			}
@@ -750,13 +801,16 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	}
 
 	const placed: Box[] = [];
-	for (const label of pending) {
+	/** The names of axes go last, so they make way for the numbers of ticks listed after the axes. */
+	for (const label of [...pending.filter(candidate => !candidate.last), ...pending.filter(candidate => candidate.last)]) {
 		const overlap = (box: Box) => strokes.reduce((sum, [a, b]) => sum + crossing(a, b, box), 0) + placed.reduce((sum, other) => sum + 20 * shared(box, other), 0);
 		const box = label.candidates.reduce((best, candidate) => overlap(candidate) < overlap(best) - 1e-6 ? candidate : best);
 		placed.push(box);
 		extend({ x: box.x - box.w, y: box.y - box.h });
 		extend({ x: box.x + box.w, y: box.y + box.h });
-		labels.push(`<text x="${n(box.x)}" y="${n(-box.y)}" ${label.attributes}>${escape(label.content)}</text>`);
+		labels.push(label.className !== "figure-point" && richPattern.test(label.content)
+			? `<g transform="translate(${n(box.x)} ${n(-box.y)}) scale(${n(1 / htmlScale)})" ${label.attributes}><foreignObject x="${n(-box.w * htmlScale)}" y="${n(-box.h * htmlScale)}" width="${n(2 * box.w * htmlScale)}" height="${n(2 * box.h * htmlScale)}"><div class="figure-rich"><span>${richHtml(label.content)}</span></div></foreignObject></g>`
+			: `<text x="${n(box.x)}" y="${n(-box.y)}" ${label.attributes}>${escape(label.content)}</text>`);
 	}
 
 	if (xs.length === 0 && !options.handles) {
@@ -893,5 +947,5 @@ export const figureTemplates: { name: string; source: string }[] = [
 	{ name: "Coordinate system", source: "grid\naxes x=-4..4 y=-3..3" },
 	{ name: "Linear function", source: "grid\naxes x=-4..4 y=-3..4\ngraph y = 0.5x + 1 color=blue" },
 	{ name: "Parabola", source: "grid\naxes x=-4..4 y=-2..5\ngraph y = 0.5x^2 - 1 color=blue" },
-	{ name: "Number line", source: "numberline x=0..10\nA = (3, 0)\nB = (7.5, 0) value=\"7.5\" solution" },
+	{ name: "Number line", source: "numberline x=0..10\nA = (3, 0) value=\"[[3]]\"\nB = (7.5, 0) value=\"7.5\" solution" },
 ];
