@@ -37,6 +37,8 @@ const settingsKey = "heftrand.settings";
 declare const __VERSION__: string;
 
 let repository: Repository | undefined;
+/** Whether the teacher chose to try Heftrand first, so the worksheets are only in this browser until GitHub is connected. */
+let browserOnly = false;
 let currentFile: string | undefined;
 let meta: Record<string, unknown> = {};
 let loading = false;
@@ -77,9 +79,15 @@ function setStatus(text: string, tone: Tone) {
 	status.textContent = text;
 	document.body.dataset.sync = tone;
 	element("history-button").title = text;
-	element("status-hint").textContent = tone === "none" ? t("Connect a storage location") : tone === "error" ? t("Not saved on GitHub") : "";
-	element("sync").lastChild!.nodeValue = tone === "error" ? t("Try again") : t("Update now");
+	element("status-hint").textContent = tone === "none" ? t("Connect a storage location") : tone === "error" ? browserOnly ? t("Not saved") : t("Not saved on GitHub") : browserOnly ? t("Only in this browser") : "";
+	element("sync").lastChild!.nodeValue = browserOnly ? t("Connect GitHub") : tone === "error" ? t("Try again") : t("Update now");
+	element("sync").title = browserOnly ? t("Opens the form to connect GitHub, which keeps your worksheets safe and brings them to your other devices") : syncTitle;
 }
+
+/** The tooltip of the page, already translated, for when GitHub is connected. */
+const syncTitle = element("sync").title;
+
+const onlyInThisBrowser = "Your worksheets are only in this browser. Connect GitHub to keep them safe and use them on other devices.";
 
 /** Runs repository work one after another, so a sync never races a save. */
 function queue<T>(work: () => Promise<T>): Promise<T> {
@@ -145,7 +153,9 @@ async function commitAndSync(name = ""): Promise<void> {
 			setStatus(t("Saved as a new version"), "local");
 			await showHistory();
 		}
-		if (navigator.onLine) {
+		if (browserOnly) {
+			setStatus(t(onlyInThisBrowser), "local");
+		} else if (navigator.onLine) {
 			await sync();
 		} else {
 			setStatus(t("Offline: changes will be saved on GitHub later"), "local");
@@ -157,7 +167,7 @@ async function commitAndSync(name = ""): Promise<void> {
 
 /** Returns whether the sync succeeded. */
 async function sync(): Promise<boolean> {
-	if (!repository) {
+	if (!repository || browserOnly) {
 		return false;
 	}
 	setStatus(t("Updating…"), "busy");
@@ -529,7 +539,7 @@ async function unusedFileName(folder: string, name: string): Promise<string> {
 
 async function newWorksheet(folder: string) {
 	if (!repository) {
-		openSettings(true);
+		openSettings(!!readSettings());
 		return;
 	}
 	const name = await promptDialog(folder ? t("Name of the new worksheet in {folder}", { folder }) : t("Name of the new worksheet"), t("Create"));
@@ -647,6 +657,7 @@ async function connect(settings: Settings) {
 	// Read before the sync below shows the files and with them the address.
 	const shown = fileInAddress(location.pathname);
 	document.body.dataset.opening = "";
+	browserOnly = !settings.url;
 	setStatus(t("Opening the storage location…"), "busy");
 	try {
 		repository = await Repository.open(settings);
@@ -664,6 +675,9 @@ async function connect(settings: Settings) {
 			if (synced) {
 				setStatus(t("Connected. Start writing your first worksheet"), "synced");
 			}
+		}
+		if (browserOnly) {
+			setStatus(t(onlyInThisBrowser), "local");
 		}
 	} catch (error) {
 		setStatus(t("Could not open the storage location: {error}", { error: describe(error) }), "error");
@@ -1188,7 +1202,7 @@ window.addEventListener("popstate", async () => {
 		showInAddress(currentFile);
 	}
 });
-element("sync").addEventListener("click", () => void commitAndSync());
+element("sync").addEventListener("click", () => browserOnly ? openSettings(true) : void commitAndSync());
 element("undo-button").addEventListener("click", () => void undoDelete());element("file-button").addEventListener("click", async () => {
 	if (isLibraryOpen()) {
 		hideLibrary();
@@ -1213,20 +1227,23 @@ for (const radio of settingsPanel.querySelectorAll<HTMLInputElement>("[name=inte
 }
 element("version").textContent = __VERSION__;
 
-/** Shows the stored connection, or the form to change it, which is all there is before the first connection. */
+/** Shows the stored connection, the note that the worksheets are only in this browser, or the choice how to start, or else the form to connect GitHub. */
 function editConnection(editing: boolean) {
 	const settings = readSettings();
-	element("connection").hidden = editing || !settings;
-	settingsForm.hidden = !element("connection").hidden;
+	const connected = !!settings?.url;
+	element("connection").hidden = editing || !connected;
+	element("browser-only").hidden = editing || !settings || connected;
+	element("first-start").hidden = editing || !!settings;
+	settingsForm.hidden = !editing;
 	element("settings-error").textContent = "";
-	if (settings) {
+	if (connected) {
 		const link = element<HTMLAnchorElement>("connection-url");
 		link.href = settings.url;
 		link.textContent = settings.url.replace("https://github.com/", "");
 		element("connection-author").textContent = `${settings.name} · ${settings.email}`;
-	}
-	for (const [key, value] of Object.entries(settings ?? {})) {
-		(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
+		for (const [key, value] of Object.entries(settings)) {
+			(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
+		}
 	}
 }
 
@@ -1237,17 +1254,22 @@ function openSettings(editing = false) {
 }
 
 element("open-settings").addEventListener("click", () => openSettings());
-element("edit-connection").addEventListener("click", () => {
-	editConnection(true);
-	(settingsForm.elements[0] as HTMLInputElement).focus();
-});
+for (const id of ["edit-connection", "connect-github", "connect-later"]) {
+	element(id).addEventListener("click", () => {
+		editConnection(true);
+		(settingsForm.elements[0] as HTMLInputElement).focus();
+	});
+}
 element("connection-cancel").addEventListener("click", () => {
-	if (readSettings()) {
-		editConnection(false);
-		element("edit-connection").focus();
-	} else {
-		settingsPanel.hidePopover();
-	}
+	const settings = readSettings();
+	editConnection(false);
+	element(settings?.url ? "edit-connection" : settings ? "connect-later" : "connect-github").focus();
+});
+element("try-first").addEventListener("click", () => {
+	const settings: Settings = { url: "", token: "", name: "Heftrand", email: "" };
+	localStorage.setItem(settingsKey, JSON.stringify(settings));
+	settingsPanel.hidePopover();
+	void connect(settings);
 });
 element("show-licenses").addEventListener("click", () => void showLicenses());
 element("licenses-close").addEventListener("click", () => element<HTMLDialogElement>("licenses").close());
@@ -1272,7 +1294,7 @@ versionDialog.addEventListener("close", () => {
 element("history-button").addEventListener("click", event => {
 	if (!repository) {
 		event.preventDefault();
-		openSettings(true);
+		openSettings(!!readSettings());
 	}
 });
 settingsForm.addEventListener("submit", async event => {
@@ -1283,6 +1305,10 @@ settingsForm.addEventListener("submit", async event => {
 	settingsForm.inert = true;
 	try {
 		await Repository.check(settings);
+		if (browserOnly && (await repository!.listWorksheets()).length > 0 && !await Repository.isEmpty(settings)) {
+			error.textContent = t("This storage location already has content. Heftrand can only move the worksheets from this browser into an empty one, so create a new, empty storage location on GitHub.");
+			return;
+		}
 	} catch (failure) {
 		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location.");
 		return;
@@ -1290,6 +1316,9 @@ settingsForm.addEventListener("submit", async event => {
 		settingsForm.inert = false;
 	}
 	error.textContent = "";
+	if (saveTimer !== undefined) {
+		await save();
+	}
 	localStorage.setItem(settingsKey, JSON.stringify(settings));
 	settingsPanel.hidePopover();
 	void connect(settings);
@@ -1365,5 +1394,5 @@ if (settings) {
 	void connect(settings);
 } else {
 	setStatus(t("Connect a storage location to start"), "none");
-	openSettings(true);
+	openSettings();
 }

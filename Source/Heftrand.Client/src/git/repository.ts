@@ -26,6 +26,8 @@ const namedTrailer = "Heftrand-Version";
 const namedFile = (message: string) => new RegExp(`^${namedTrailer}: (.+)$`, "m").exec(message)?.[1];
 
 const dir = "/repo";
+/** Stands for the repository address while the worksheets are kept only in this browser, which settings without an address ask for. */
+const browserOnly = "browser-only";
 const corsProxy = `${location.origin}/git-proxy`;
 
 const authorization = (token: string): Record<string, string> =>
@@ -57,6 +59,12 @@ export class Repository {
 		await git.getRemoteInfo2({ http, corsProxy, url: settings.url, headers: authorization(settings.token), forPush: true });
 	}
 
+	/** Tells whether the repository has no commits yet, the only kind the worksheets kept in this browser can move into, as their history is unrelated to any other. */
+	static async isEmpty(settings: Settings): Promise<boolean> {
+		const refs = await git.listServerRefs({ http, corsProxy, url: settings.url, headers: authorization(settings.token), forPush: true });
+		return refs.length === 0;
+	}
+
 	private get author() {
 		return { name: this.settings.name, email: this.settings.email };
 	}
@@ -65,11 +73,18 @@ export class Repository {
 	 * Reuses the local clone when it belongs to the same repository, so offline work survives a reload.
 	 * A clone counts only once it is complete: a failed clone leaves a repository on `master` behind,
 	 * because the browser file system cannot remove it, and work committed there would go to the wrong branch.
+	 * Settings without an address keep the worksheets only in this browser; connecting an empty repository later keeps them and their history.
 	 */
 	static async open(settings: Settings): Promise<Repository> {
 		const fs = new LightningFS("heftrand");
 		const repository = new Repository(fs, settings);
-		if (await repository.config("heftrand.url") === settings.url) {
+		const url = await repository.config("heftrand.url");
+		if (url === (settings.url || browserOnly)) {
+			return repository;
+		}
+		if (url === browserOnly && await Repository.isEmpty(settings)) {
+			await git.addRemote({ fs, dir, remote: "origin", url: settings.url, force: true });
+			await git.setConfig({ fs, dir, path: "heftrand.url", value: settings.url });
 			return repository;
 		}
 		const wipe = async () => {
@@ -77,6 +92,11 @@ export class Repository {
 			await repository.pfs.mkdir(dir).catch(() => undefined);
 		};
 		await wipe();
+		if (!settings.url) {
+			await git.init({ fs, dir, defaultBranch: "main" });
+			await git.setConfig({ fs, dir, path: "heftrand.url", value: browserOnly });
+			return repository;
+		}
 		try {
 			await git.clone({ ...repository.remote, url: settings.url, singleBranch: true });
 		} catch (error) {

@@ -404,6 +404,17 @@
 			</span>
 		</fieldset>
 		<h3>Storage location</h3>
+		<div id="first-start" class="start-choice">
+			<p>Heftrand keeps your worksheets in a storage location of your own on GitHub. You can also try it first without one.</p>
+			<button id="try-first" class="primary">Try it first</button>
+			<p class="hint">Your worksheets stay only in this browser. You can connect GitHub later.</p>
+			<button id="connect-github"><svg class="icon"><use href="#i-github"/></svg>Connect with GitHub</button>
+		</div>
+		<div id="browser-only" class="start-choice">
+			<p>Your worksheets are only in this browser. Connect GitHub to keep them safe and use them on other devices.</p>
+			<button id="connect-later"><svg class="icon"><use href="#i-github"/></svg>Connect with GitHub</button>
+			<p class="hint">Heftrand moves your worksheets into the storage location if it is still empty.</p>
+		</div>
 		<div id="connection" class="connection">
 			<svg class="icon github" aria-label="GitHub" role="img"><use href="#i-github"/></svg>
 			<div>
@@ -416,7 +427,14 @@
 			<p>Heftrand keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
 			<label>Address of the storage location<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of the storage location on GitHub, for example https://github.com/you/worksheets" required></label>
 			<label>Access token<input name="token" type="password" required></label>
-			<p class="hint">A fine-grained personal access token with read and write access to the contents of this repository only.</p>
+			<p class="hint">How to get an access token on GitHub:</p>
+			<ol class="hint token-steps">
+				<li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Open the page for a new token on GitHub</a></li>
+				<li>Enter Heftrand as “Token name” and choose an “Expiration” date.</li>
+				<li>Under “Repository access”, choose “Only select repositories” and select your storage location.</li>
+				<li>Under “Permissions”, add “Contents” and set its access to “Read and write”.</li>
+				<li>Click “Generate token”, copy the token and paste it as the access token. GitHub shows it only once.</li>
+			</ol>
 			<label>Your name<input name="name" required></label>
 			<label>Your email<input name="email" type="email" required></label>
 			<p id="settings-error" class="settings-error" role="alert"></p>

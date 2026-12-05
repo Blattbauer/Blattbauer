@@ -3589,8 +3589,22 @@ dialog {
 	font-size: 0.85rem;
 }
 
-#connection-form p:first-child {
+#connection-form p:first-child,
+.start-choice > p:first-child {
 	margin-top: 0;
+}
+
+.start-choice > .hint {
+	margin-top: 0.4rem;
+}
+
+.token-steps {
+	margin-top: 0;
+	padding-left: 1.25rem;
+}
+
+.token-steps a {
+	color: var(--accent);
 }
 
 .about {

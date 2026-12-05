@@ -51,6 +51,29 @@ describe("connecting", () => {
 		expect(await other.listWorksheets()).toEqual([]);
 	});
 
+	it("keeps worksheets only in this browser without an address and moves them with their history into an empty repository later", async () => {
+		const local = await Repository.open({ url: "", token: "", name: "Heftrand", email: "" });
+		await local.write("tried.md", "# Tried\n");
+		await local.commit("Update tried.md");
+		expect(await (await Repository.open({ url: "", token: "", name: "Heftrand", email: "" })).listWorksheets()).toEqual(["tried.md"]);
+		const { name, settings } = newRepository();
+
+		const connected = await Repository.open(settings);
+		await connected.sync();
+
+		expect(server.show(name, "tried.md")).toBe("# Tried\n");
+		expect((await connected.history("tried.md")).map(version => version.message)).toEqual(["Update tried.md"]);
+	});
+
+	it("tells whether a repository has no commits yet", async () => {
+		const { name, settings } = newRepository();
+		expect(await Repository.isEmpty(settings)).toBe(true);
+
+		server.commit(name, "other.md", "# Other\n");
+
+		expect(await Repository.isEmpty(settings)).toBe(false);
+	});
+
 	it("never reuses a clone that failed, so work is not committed to a wrong branch", async () => {
 		const { name, settings } = newRepository();
 		const missing = { ...settings, url: "https://github.com/test/created-later" };
