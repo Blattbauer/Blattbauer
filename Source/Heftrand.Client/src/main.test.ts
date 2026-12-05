@@ -526,6 +526,16 @@ describe("text format", () => {
 			"Name: :line[]\n\n| :line[] |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
 		expect(document.querySelectorAll(".ProseMirror .answer-line")).toHaveLength(2);
 	});
+
+	it("disables inserting into the text while a whole block is selected", () => {
+		const insertButtons = ["link", "math", "gap", "circle", "answerLine"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
+		editor.commands.setContent("<p>Name:</p>");
+		editor.commands.setNodeSelection(0);
+
+		expect(insertButtons.map(button => button.disabled)).toEqual([true, true, true, true, true]);
+		editor.commands.setTextSelection(3);
+		expect(insertButtons.map(button => button.disabled)).toEqual([false, false, false, false, false]);
+	});
 });
 
 describe("blocks menu", () => {

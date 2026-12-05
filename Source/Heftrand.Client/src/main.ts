@@ -812,7 +812,16 @@ function showTextStyle() {
 		button.disabled = !align;
 		button.setAttribute("aria-pressed", String(button.dataset.textAlign === align));
 	}
+	const { $from, $to } = editor.state.selection;
+	for (const button of insertButtons) {
+		const command = button.dataset.command!;
+		const [type, marks] = command === "link" ? [editor.schema.nodes.text, [editor.schema.marks.link.create()]] : [editor.schema.nodes[command], undefined];
+		button.disabled = !(command === "link" && editor.isActive("link"))
+			&& !($from.sameParent($to) && $from.parent.canReplaceWith($from.index(), $to.index(), type, marks));
+	}
 }
+/** Disabled where the schema does not allow the inline content, for example when a whole block is selected. */
+const insertButtons = ["link", "math", "gap", "circle", "answerLine"].map(command => document.querySelector<HTMLButtonElement>(`.palette [data-command=${command}]`)!);
 const alignButtons = document.querySelectorAll<HTMLButtonElement>("[data-text-align]");
 for (const button of alignButtons) {
 	button.addEventListener("mousedown", event => event.preventDefault());

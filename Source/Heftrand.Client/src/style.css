@@ -680,6 +680,12 @@ button:hover {
 	color: var(--ink);
 }
 
+.palette button:disabled {
+	opacity: 0.4;
+	background: transparent;
+	cursor: default;
+}
+
 .palette button .icon {
 	color: var(--ink);
 }

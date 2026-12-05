@@ -82,6 +82,7 @@ const german: Record<string, string> = {
 	"Color": "Farbe",
 	"Fill": "Füllung",
 	"Default": "Standard",
+	"Insert in text": "In den Text einfügen",
 	"Formula": "Formel",
 	"Address of the link": "Adresse des Links",
 	"The link can be clicked in the PDF.": "Der Link lässt sich im PDF anklicken.",
