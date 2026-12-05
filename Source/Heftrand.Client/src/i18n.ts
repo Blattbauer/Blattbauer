@@ -43,7 +43,7 @@ const german: Record<string, string> = {
 	"Delete {title}? Heftrand cannot restore it; only the history of the repository on GitHub keeps it.": "{title} löschen? Heftrand kann es nicht wiederherstellen; nur der Verlauf des Repositorys auf GitHub behält es.",
 	"Save a new version without a name and sync it; Ctrl+S saves one with a name": "Neue Version ohne Namen speichern und synchronisieren; Strg+S speichert eine mit Namen",
 	"Save a version": "Version speichern",
-	"Save with a name…": "Mit Namen speichern…",
+	"Save a named version…": "Benannte Version speichern…",
 	"Save a version with a name (Ctrl+S)": "Eine Version mit Namen speichern (Strg+S)",
 	"Ctrl+S": "Strg+S",
 	"What did you change?": "Was hast du geändert?",
