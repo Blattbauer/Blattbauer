@@ -2986,6 +2986,63 @@ body.dragging {
 	opacity: 1;
 }
 
+/* No gap, as the free square around each exercise separates them and keeps the grid going like on a page of an exercise book. */
+.arithmetic {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	margin: 0.5rem 0 1rem;
+	cursor: pointer;
+	break-inside: avoid;
+}
+
+.arithmetic-exercise {
+	display: block;
+	flex-shrink: 0;
+}
+
+.arithmetic-grid {
+	fill: none;
+	stroke: #b8c4d0;
+	stroke-width: 0.025;
+	print-color-adjust: exact;
+}
+
+.arithmetic-rule {
+	stroke: var(--ink);
+	stroke-width: 0.07;
+}
+
+.arithmetic-exercise text {
+	font-size: 0.7px;
+	text-anchor: middle;
+	fill: var(--ink);
+}
+
+.arithmetic-exercise .arithmetic-carry {
+	font-size: 0.4px;
+}
+
+.arithmetic-exercise .arithmetic-solution {
+	display: none;
+}
+
+.arithmetic-exercise text.arithmetic-solution {
+	fill: var(--solution);
+}
+
+.arithmetic-exercise line.arithmetic-solution {
+	stroke: var(--solution);
+}
+
+:is([data-mode="solution"], .value-preview) .arithmetic-exercise .arithmetic-solution {
+	display: inline;
+}
+
+.arithmetic-error {
+	color: var(--solution);
+}
+
 .qr {
 	position: relative;
 	display: flex;

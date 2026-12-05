@@ -10,6 +10,7 @@ import { renderSVG } from "uqr";
 import { boxBlocks, columnWidths, defaultPassMark, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
+import { renderArithmetic } from "./arithmetic";
 import { imageUrl, pickImageFor } from "./images";
 import { Figure } from "./figure-view";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
@@ -33,7 +34,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|figure|columns)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|figure|arithmetic|columns)+",
 	defining: true,
 	addAttributes() {
 		return {
@@ -578,6 +579,59 @@ export const Qr = Node.create({
 				},
 				stopEvent: event => tools.contains(event.target as globalThis.Node),
 				ignoreMutation: mutation => tools.contains(mutation.target),
+			};
+		};
+	},
+});
+
+/** The exercises stand one per line in the Markdown, but the popover has a single line, so they are separated by semicolons there. */
+export const arithmeticOptions = {
+	label: t("Exercises"),
+	placeholder: "347 + 285; 936 : 4",
+	hint: t("Separate several exercises with ;. Students see empty squares, the results appear on the solution sheet."),
+	preview: (element: HTMLElement, value: string) => element.innerHTML = renderArithmetic(arithmeticSource(value)),
+};
+
+export const arithmeticSource = (value: string) => value.split(/[;\n]/).map(exercise => exercise.trim()).filter(Boolean).join("\n");
+
+/** Written calculation in squares, as in an exercise book. */
+export const Arithmetic = Node.create({
+	name: "arithmetic",
+	group: "block",
+	atom: true,
+	addAttributes() {
+		return { source: { default: "" } };
+	},
+	parseHTML() {
+		return [{ tag: "div.arithmetic", getAttrs: element => ({ source: element.dataset.source ?? "" }) }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "arithmetic", "data-source": node.attrs.source }];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "arithmetic";
+			dom.innerHTML = renderArithmetic(node.attrs.source);
+			dom.addEventListener("click", async () => {
+				const value = await editValue(editor, dom.getBoundingClientRect(), { ...arithmeticOptions, value: node.attrs.source.split("\n").join("; ") });
+				if (value) {
+					setAttrs(editor, getPos, { source: arithmeticSource(value) });
+				}
+			});
+			return {
+				dom,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					if (updated.attrs.source !== node.attrs.source) {
+						dom.innerHTML = renderArithmetic(updated.attrs.source);
+					}
+					node = updated;
+					return true;
+				},
+				ignoreMutation: () => true,
 			};
 		};
 	},
@@ -1723,6 +1777,7 @@ export const extensions = [
 	TableCell.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
 	Circle,
 	Qr,
+	Arithmetic,
 	Figure,
 	Image,
 	Choice,

@@ -797,6 +797,14 @@ Watch the video first.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes written calculations one exercise per line, also inside tasks", () => {
+		const source = ":::arithmetic\n347 + 285\n802 - 469\n:::\n\n::::task\nCalculate.\n\n:::arithmetic\n56 · 34\n936 : 4\n:::\n::::\n";
+
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "arithmetic", attrs: { source: "347 + 285\n802 - 469" } });
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(":::arithmetic{size=large}\n1 + 1\n:::\n").content.content![0].type).toBe("raw");
+	});
+
 	it("keeps a figure with options as it is", () => {
 		expect(parseWorksheet(":::figure{width=4}\nray S 0°\n:::\n").content.content![0].type).toBe("raw");
 	});

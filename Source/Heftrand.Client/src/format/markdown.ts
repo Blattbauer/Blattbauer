@@ -153,6 +153,9 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (node.name === "figure" && Object.keys(node.attributes ?? {}).length === 0) {
 				return { type: "figure", attrs: { source: figureSourceOf(sourceOf(node, source)) } };
 			}
+			if (node.name === "arithmetic" && Object.keys(node.attributes ?? {}).length === 0) {
+				return { type: "arithmetic", attrs: { source: figureSourceOf(sourceOf(node, source)).split("\n").map(line => line.trim()).filter(Boolean).join("\n") } };
+			}
 			if (node.name === "timeline") {
 				const timeline = timelineOf(node, source);
 				if (timeline) {
@@ -584,6 +587,8 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		}
 		case "figure":
 			return container("figure", [], String(node.attrs?.source ?? "").trimEnd());
+		case "arithmetic":
+			return node.attrs?.source ? container("arithmetic", [], String(node.attrs.source)) : "";
 		case "qr": {
 			if (!node.attrs?.url) {
 				return "";

@@ -769,6 +769,18 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "qr"]);
 	});
 
+	it("adds written calculations typed in one line, separated by semicolons", async () => {
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }]);
+		click("[data-command=arithmetic]");
+		const input = [...document.querySelectorAll<HTMLInputElement>(".value-popover input")].at(-1)!;
+		input.value = "347 + 285;  936 : 4 ;";
+		press(input, "Enter");
+		await until(() => editor.getJSON().content!.length > 1, "the calculations");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n:::arithmetic\n347 + 285\n936 : 4\n:::\n");
+		expect(document.querySelectorAll(".ProseMirror .arithmetic svg")).toHaveLength(2);
+	});
+
 	it("opens the blocks at the cursor when a slash starts an empty paragraph and filters them by the text after it", () => {
 		const menu = document.querySelector<HTMLElement>(".slash-menu")!;
 		const shown = () => [...menu.querySelectorAll<HTMLButtonElement>("button:not([hidden])")].map(button => button.textContent);
@@ -777,7 +789,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Point summary", "Bullet list", "Timeline", "Sticky note", "Writing space", "Table", "Figure", "QR code", "Image", "Page break",
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Point summary", "Bullet list", "Timeline", "Sticky note", "Writing space", "Table", "Figure", "Written calculation", "QR code", "Image", "Page break",
 			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");

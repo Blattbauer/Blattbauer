@@ -37,6 +37,10 @@ describe("editor schema", () => {
 			":::block{border=line}\n| x | y |\n| --- | --- |\n| 1 | 2 |\n\n![A](/images/a.png)\n\n::lines{rows=2}\n:::\n",
 		],
 		[
+			"written calculations, also inside tasks and columns",
+			":::arithmetic\n347 + 285\n936 : 4\n:::\n\n:::::task\nCalculate.\n\n::::columns\n:::arithmetic\n56 · 34\n:::\n\nInfo.\n::::\n:::::\n",
+		],
+		[
 			"page breaks",
 			"Page one.\n\n::pagebreak\n\nPage two.\n",
 		],
