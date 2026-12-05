@@ -123,8 +123,40 @@ export class Repository {
 		return await this.pfs.readFile(`${dir}/${file}`, { encoding: "utf8" }) as string;
 	}
 
+	/** An image removed as unused comes back from the history when a worksheet uses it again, as after restoring a version; its name stands for its content. */
 	async readBinary(file: string): Promise<Uint8Array> {
-		return await this.pfs.readFile(`${dir}/${file}`) as Uint8Array;
+		try {
+			return await this.pfs.readFile(`${dir}/${file}`) as Uint8Array;
+		} catch (error) {
+			for (const { oid } of await git.log({ fs: this.fs, dir, filepath: file, force: true }).catch(() => [])) {
+				const blob = await git.readBlob({ fs: this.fs, dir, oid, filepath: file }).then(({ blob }) => blob, () => undefined);
+				if (blob) {
+					await this.write(file, blob);
+					return blob;
+				}
+			}
+			throw error;
+		}
+	}
+
+	/**
+	 * Removes the committed images that no worksheet uses any more, so they leave the repository with the change that stopped using them.
+	 * Images not committed yet stay, as an upload writes the file before the worksheet uses it.
+	 */
+	private async removeUnusedImages() {
+		const images = (await git.listFiles({ fs: this.fs, dir, ref: "HEAD" }).catch(() => [])).filter(file => file.startsWith("images/"));
+		if (images.length === 0) {
+			return;
+		}
+		const used = new Set<string>();
+		for (const worksheet of await this.listWorksheets()) {
+			for (const [, image] of (await this.read(worksheet)).matchAll(/\(\/(images\/[^\s()<>]+)\)/g)) {
+				used.add(image);
+			}
+		}
+		for (const image of images.filter(image => !used.has(image))) {
+			await this.pfs.unlink(`${dir}/${image}`).catch(() => undefined);
+		}
 	}
 
 	async write(file: string, content: string | Uint8Array): Promise<void> {
@@ -147,6 +179,7 @@ export class Repository {
 
 	/** Returns whether there was anything to commit. A version named for a worksheet is committed even without changes. */
 	async commit(message: string, namedFor?: string): Promise<boolean> {
+		await this.removeUnusedImages();
 		const changed = (await git.statusMatrix({ fs: this.fs, dir }))
 			.filter(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
 		if (changed.length === 0 && !namedFor) {

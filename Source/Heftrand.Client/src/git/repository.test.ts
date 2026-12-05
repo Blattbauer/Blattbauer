@@ -144,6 +144,53 @@ describe("folders", () => {
 	});
 });
 
+describe("images", () => {
+	const bytes = (text: string) => new TextEncoder().encode(text);
+
+	it("removes committed images once no worksheet uses them, and keeps images in use or not committed yet", async () => {
+		const { name, settings } = newRepository();
+		const repository = await Repository.open(settings);
+		await repository.write("images/shared.png", bytes("shared"));
+		await repository.write("images/lever.png", bytes("lever"));
+		await repository.write("fractions.md", "![](/images/shared.png)\n\n![](/images/lever.png){width=50}\n");
+		await repository.write("copy.md", "![](/images/shared.png)\n");
+		await repository.commit("Update fractions.md");
+
+		await repository.write("fractions.md", "No images.\n");
+		await repository.write("images/uploading.png", bytes("uploading"));
+		await repository.commit("Update fractions.md");
+		await repository.sync();
+
+		expect(server.show(name, "images/shared.png")).toBe("shared");
+		expect(server.show(name, "images/lever.png")).toBeUndefined();
+		expect(server.show(name, "images/uploading.png")).toBe("uploading");
+
+		await repository.remove("copy.md");
+		await repository.commit("Delete copy.md");
+		await repository.sync();
+
+		expect(server.show(name, "images/shared.png")).toBeUndefined();
+	});
+
+	it("brings a removed image back from the history once a worksheet uses it again", async () => {
+		const { name, settings } = newRepository();
+		const repository = await Repository.open(settings);
+		await repository.write("images/lever.png", bytes("lever"));
+		await repository.write("fractions.md", "![](/images/lever.png)\n");
+		await repository.commit("Update fractions.md");
+		await repository.write("fractions.md", "No images.\n");
+		await repository.commit("Update fractions.md");
+
+		await repository.write("fractions.md", "![](/images/lever.png)\n");
+		expect(new TextDecoder().decode(await repository.readBinary("images/lever.png"))).toBe("lever");
+		await repository.commit("Update fractions.md");
+		await repository.sync();
+
+		expect(server.show(name, "images/lever.png")).toBe("lever");
+		await expect(repository.readBinary("images/never.png")).rejects.toThrow();
+	});
+});
+
 it("keeps every saved version of a worksheet", async () => {
 	const repository = await Repository.open(newRepository().settings);
 	for (const text of ["First", "Second"]) {
