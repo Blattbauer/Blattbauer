@@ -331,21 +331,27 @@ describe("package of a folder", () => {
 		expect(actions.savePackage).toHaveBeenCalledTimes(2);
 	});
 
-	it("prints the worksheets of the package in their order as the chosen version, with the footer saved in the package", () => {
-		const menu = document.getElementById("package-print-menu")!;
+	it("saves the language and the color of the cover page and the footer with the folder, outside the print menu", () => {
+		const settings = document.getElementById("library-package")!;
 		const footer = document.getElementById("package-footer") as HTMLInputElement;
-		document.getElementById("package-print")!.click();
+		const language = document.getElementById("package-language") as HTMLSelectElement;
 		footer.value = "Blatt {worksheet}";
 		fire(footer, "change");
-		menu.querySelector<HTMLInputElement>("[name=package-version][value=both]")!.click();
-		const language = document.getElementById("package-language") as HTMLSelectElement;
 		language.value = "en";
 		fire(language, "change");
-		menu.querySelector<HTMLInputElement>("[name=package-color][value=green]")!.click();
+		settings.querySelector<HTMLInputElement>("[name=package-color][value=green]")!.click();
+
+		expect(actions.savePackage).toHaveBeenLastCalledWith("Fractions", { ...pack, footer: "Blatt {worksheet}", language: "en", color: "green" });
+		expect([settings.contains(footer), settings.contains(language), settings.contains(settings.querySelector(".footer-field"))]).toEqual([true, true, true]);
+	});
+
+	it("prints the worksheets of the package in their order as the chosen version", () => {
+		const menu = document.getElementById("package-print-menu")!;
+		document.getElementById("package-print")!.click();
+		menu.querySelector<HTMLInputElement>("[name=package-version][value=both]")!.click();
 
 		document.getElementById("package-print-now")!.click();
 
-		expect(actions.savePackage).toHaveBeenLastCalledWith("Fractions", { ...pack, footer: "Blatt {worksheet}", language: "en", color: "green" });
 		expect(actions.print).toHaveBeenCalledWith("Fractions", ["Fractions/test.md", "Fractions/adding.md", "Fractions/basics.md"], "both");
 		expect("popoverOpen" in menu.dataset).toBe(false);
 	});
@@ -370,6 +376,7 @@ describe("package of a folder", () => {
 		const topic = (name: string) => [...document.querySelectorAll<HTMLLabelElement>("#package-topic-list label")].find(label => label.textContent === name)!.querySelector("input")!;
 		const excluded = () => [...document.querySelectorAll("#library-list li.excluded strong")].map(title => title.textContent);
 		expect([...document.querySelectorAll("#package-topic-list label")].map(label => label.textContent)).toEqual(["Addition", "Basics", "Test"]);
+		expect(document.getElementById("package-print-menu")!.contains(document.getElementById("package-topic-list"))).toBe(true);
 
 		topic("Test").click();
 		expect(excluded()).toEqual(["Test"]);

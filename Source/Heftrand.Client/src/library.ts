@@ -36,9 +36,10 @@ const packageFooter = document.getElementById("package-footer") as HTMLInputElem
 const packagePrint = document.getElementById("package-print") as HTMLButtonElement;
 const packagePrintMenu = document.getElementById("package-print-menu")!;
 const packageLanguage = document.getElementById("package-language") as HTMLSelectElement;
-const packageColors = [...packagePrintMenu.querySelectorAll<HTMLInputElement>("[name=package-color]")];
+const packageColors = [...packageBox.querySelectorAll<HTMLInputElement>("[name=package-color]")];
 const packageTopics = document.getElementById("package-topics")!;
 const packageTopicList = document.getElementById("package-topic-list")!;
+const showPackageFooter = footerField(packageFooter, packageBlocks());
 /** Topics whose worksheets are left out of the printout of the selected package, not saved. */
 const excluded = new Set<string>();
 const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
@@ -146,6 +147,7 @@ function showPackage() {
 	for (const radio of packageColors) {
 		radio.checked = radio.value === pack.color;
 	}
+	showPackageFooter();
 	const topics =unique(packageEntries().flatMap(entry => entry.topics)).sort((a, b) => a.localeCompare(b));
 	packageTopics.hidden = topics.length === 0;
 	packageTopicList.replaceChildren(...topics.map(topic => {
@@ -472,9 +474,7 @@ function unique(values: string[]): string[] {
 
 packageTitle.addEventListener("change", () => savePackage({ title: packageTitle.value.trim() }));
 packageDescription.addEventListener("change", () => savePackage({ description: packageDescription.value.trim() }));
-packageFooter.addEventListener("change", () => savePackage({ footer: packageFooter.value.trim() }));
-footerField(packageFooter, packageBlocks());
-packageLanguage.addEventListener("change", () => savePackage({ language: packageLanguage.value }));
+packageFooter.addEventListener("change", () => savePackage({ footer: packageFooter.value.trim() }));packageLanguage.addEventListener("change", () => savePackage({ language: packageLanguage.value }));
 for (const radio of packageColors) {
 	radio.addEventListener("change", () => savePackage({ color: radio.value }));
 }

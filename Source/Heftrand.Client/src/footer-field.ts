@@ -24,8 +24,9 @@ export function packageBlocks(): FooterBlock[] {
 /**
  * Shows the footer text of the input with its blocks as labeled marks instead of codes, with buttons that insert them and a preview of the bottom of a page.
  * The hidden input keeps the text and gets its `input` and `change` events, so the code that reads and saves it stays the same.
+ * Returns how to show the text again after it was set from outside, which a popover around the field does by itself when it opens.
  */
-export function footerField(input: HTMLInputElement, blocks: FooterBlock[]) {
+export function footerField(input: HTMLInputElement, blocks: FooterBlock[]): () => void {
 	const field = document.createElement("div");
 	field.className = "footer-field";
 	field.contentEditable = "true";
@@ -56,6 +57,9 @@ export function footerField(input: HTMLInputElement, blocks: FooterBlock[]) {
 		previewText.textContent = input.value.replace(/\{(\w+)\}/g, (code, name: string) => blocks.find(block => block.name === name)?.example ?? code);
 	};
 	const show = () => {
+		if (document.activeElement === field) {
+			return;
+		}
 		field.replaceChildren(...input.value.split(/(\{\w+\})/).filter(Boolean).map(part => {
 			const block = blocks.find(known => `{${known.name}}` === part);
 			return block ? mark(block) : document.createTextNode(part);
@@ -116,4 +120,5 @@ export function footerField(input: HTMLInputElement, blocks: FooterBlock[]) {
 		}
 	});
 	show();
+	return show;
 }

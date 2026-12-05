@@ -310,7 +310,7 @@ describe("library", () => {
 		const language = element<HTMLSelectElement>("package-language");
 		language.value = "de";
 		fire(language, "change");
-		element("package-print-menu").querySelector<HTMLInputElement>("[name=package-color][value=blue]")!.click();
+		element("library-package").querySelector<HTMLInputElement>("[name=package-color][value=blue]")!.click();
 		let during: { cover?: string; look?: (string | undefined)[]; sheets?: (string | undefined)[][]; rules?: string; body?: boolean } = {};
 		const print = vi.spyOn(window, "print").mockImplementation(() => {
 			window.dispatchEvent(new Event("beforeprint"));

@@ -183,24 +183,10 @@
 					<label><input type="radio" name="package-version" value="both">Both</label>
 				</span>
 			</fieldset>
-			<label>Language of the cover page<select id="package-language">
-				<option value="">Like the worksheets</option>
-				<option value="de" lang="de">Deutsch</option>
-				<option value="en" lang="en">English</option>
-			</select></label>
-			<fieldset>
-				<legend>Color of the cover page</legend>
-				<span class="segmented header-colors">
-					<label title="No color"><input type="radio" name="package-color" value="" checked>None</label>
-					<label title="Blue"><input type="radio" name="package-color" value="blue"><span class="swatch" data-color="blue"></span></label>
-					<label title="Green"><input type="radio" name="package-color" value="green"><span class="swatch" data-color="green"></span></label>
-					<label title="Red"><input type="radio" name="package-color" value="red"><span class="swatch" data-color="red"></span></label>
-					<label title="Orange"><input type="radio" name="package-color" value="orange"><span class="swatch" data-color="orange"></span></label>
-					<label title="Purple"><input type="radio" name="package-color" value="purple"><span class="swatch" data-color="purple"></span></label>
-					<label title="Gray"><input type="radio" name="package-color" value="gray"><span class="swatch" data-color="gray"></span></label>
-				</span>
+			<fieldset id="package-topics" class="package-topics" hidden>
+				<legend>Topics in the printout</legend>
+				<span id="package-topic-list"></span>
 			</fieldset>
-			<div class="field"><span id="package-footer-label" class="field-label">Footer</span><input id="package-footer" aria-labelledby="package-footer-label"></div>
 			<button id="package-print-now" class="primary"><svg class="icon"><use href="#i-print"/></svg>Print or save as PDF</button>
 		</div>
 		<div id="library-grade-menu" class="menu filter-menu" popover></div>
@@ -218,7 +204,26 @@
 				<div id="library-package" class="library-package" hidden>
 					<input id="package-title" aria-label="Title of the package" autocomplete="off">
 					<textarea id="package-description" rows="2" placeholder="Description for the cover page" aria-label="Description for the cover page"></textarea>
-					<div id="package-topics" class="package-topics" hidden><span class="hint">Topics in the printout</span><span id="package-topic-list"></span></div>
+					<div class="print-menu package-settings">
+						<label>Language of the cover page<select id="package-language">
+							<option value="">Like the worksheets</option>
+							<option value="de" lang="de">Deutsch</option>
+							<option value="en" lang="en">English</option>
+						</select></label>
+						<fieldset>
+							<legend>Color of the cover page</legend>
+							<span class="segmented header-colors">
+								<label title="No color"><input type="radio" name="package-color" value="" checked>None</label>
+								<label title="Blue"><input type="radio" name="package-color" value="blue"><span class="swatch" data-color="blue"></span></label>
+								<label title="Green"><input type="radio" name="package-color" value="green"><span class="swatch" data-color="green"></span></label>
+								<label title="Red"><input type="radio" name="package-color" value="red"><span class="swatch" data-color="red"></span></label>
+								<label title="Orange"><input type="radio" name="package-color" value="orange"><span class="swatch" data-color="orange"></span></label>
+								<label title="Purple"><input type="radio" name="package-color" value="purple"><span class="swatch" data-color="purple"></span></label>
+								<label title="Gray"><input type="radio" name="package-color" value="gray"><span class="swatch" data-color="gray"></span></label>
+							</span>
+						</fieldset>
+						<div class="field package-footer"><span id="package-footer-label" class="field-label">Footer</span><input id="package-footer" aria-labelledby="package-footer-label"></div>
+					</div>
 					<div class="package-actions">
 						<p class="hint">Drag the worksheets into the order of the package.</p>
 						<button id="package-print" class="primary" popovertarget="package-print-menu"><svg class="icon"><use href="#i-print"/></svg>Print package</button>
