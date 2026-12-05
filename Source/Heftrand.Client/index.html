@@ -172,7 +172,7 @@
 	<div id="history-menu" class="menu" popover>
 		<div class="menu-header">
 			<span>Version history</span>
-			<button id="sync" title="Save a new version without a name and sync it; Ctrl+S saves one with a name"><svg class="icon"><use href="#i-sync"/></svg>Sync now</button>
+			<button id="sync" title="Save a new version without a name, put it on GitHub and get the changes from your other devices; Ctrl+S saves one with a name"><svg class="icon"><use href="#i-sync"/></svg>Update now</button>
 		</div>
 		<p class="status-line"><span class="dot"></span><span id="status"></span></p>
 		<button id="save-named" class="save-named" title="Save a version with a name (Ctrl+S)" hidden>Save a named version…</button>
@@ -382,7 +382,7 @@
 				<label lang="en"><input type="radio" name="interface-language" value="en">English</label>
 			</span>
 		</fieldset>
-		<h3>Repository</h3>
+		<h3>Storage location</h3>
 		<div id="connection" class="connection">
 			<svg class="icon github" aria-label="GitHub" role="img"><use href="#i-github"/></svg>
 			<div>
@@ -392,8 +392,8 @@
 			<button id="edit-connection"><svg class="icon"><use href="#i-edit"/></svg>Edit</button>
 		</div>
 		<form id="connection-form">
-			<p>Heftrand keeps your worksheets in a GitHub repository of your own and a copy of it in this browser.</p>
-			<label>Repository address<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of a repository on GitHub, for example https://github.com/you/worksheets" required></label>
+			<p>Heftrand keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
+			<label>Address of the storage location<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of the storage location on GitHub, for example https://github.com/you/worksheets" required></label>
 			<label>Access token<input name="token" type="password" required></label>
 			<p class="hint">A fine-grained personal access token with read and write access to the contents of this repository only.</p>
 			<label>Your name<input name="name" required></label>

@@ -64,7 +64,7 @@ function describe(error: unknown): string {
 		return t("GitHub refused access. Check that the token is valid and has Contents: Read and write on this repository.");
 	}
 	if (message.includes("404")) {
-		return t("GitHub knows no repository at this address, or the token has no access to it.");
+		return t("GitHub knows no storage location at this address, or the token has no access to it.");
 	}
 	return message;
 }
@@ -76,8 +76,8 @@ function setStatus(text: string, tone: Tone) {
 	status.textContent = text;
 	document.body.dataset.sync = tone;
 	element("history-button").title = text;
-	element("status-hint").textContent = tone === "none" ? t("Connect a repository") : tone === "error" ? t("Not synced") : "";
-	element("sync").lastChild!.nodeValue = tone === "error" ? t("Try again") : t("Sync now");
+	element("status-hint").textContent = tone === "none" ? t("Connect a storage location") : tone === "error" ? t("Not saved on GitHub") : "";
+	element("sync").lastChild!.nodeValue = tone === "error" ? t("Try again") : t("Update now");
 }
 
 /** Runs repository work one after another, so a sync never races a save. */
@@ -147,7 +147,7 @@ async function commitAndSync(name = ""): Promise<void> {
 		if (navigator.onLine) {
 			await sync();
 		} else {
-			setStatus(t("Offline: changes will sync later"), "local");
+			setStatus(t("Offline: changes will be saved on GitHub later"), "local");
 		}
 	} catch (error) {
 		setStatus(t("Saving failed: {error}", { error: (error as Error).message }), "error");
@@ -159,10 +159,10 @@ async function sync(): Promise<boolean> {
 	if (!repository) {
 		return false;
 	}
-	setStatus(t("Syncing…"), "busy");
+	setStatus(t("Updating…"), "busy");
 	try {
 		await queue(() => repository!.sync());
-		setStatus(t("Synced"), "synced");
+		setStatus(t("Saved on GitHub"), "synced");
 		await showFiles();
 		if (currentFile && saveTimer === undefined) {
 			// Typing during the read must not be replaced by the older file.
@@ -175,7 +175,7 @@ async function sync(): Promise<boolean> {
 		await showHistory();
 		return true;
 	} catch (error) {
-		setStatus(t("Sync failed: {error}", { error: describe(error) }), "error");
+		setStatus(t("Updating with GitHub failed: {error}", { error: describe(error) }), "error");
 		return false;
 	}
 }
@@ -548,7 +548,7 @@ async function copyWorksheet(file: string) {
 /** Asks first, because Heftrand cannot bring a deleted worksheet back; only the history of the repository still has it. */
 async function deleteWorksheet(file: string) {
 	const { title } = entryOf(file, readMeta(await queue(() => repository!.read(file))));
-	if (!confirm(t("Delete {title}? Heftrand cannot restore it; only the history of the repository on GitHub keeps it.", { title }))) {
+	if (!confirm(t("Delete {title}? Heftrand cannot restore it; only the history on GitHub keeps it.", { title }))) {
 		return;
 	}
 	if (file === currentFile) {
@@ -578,7 +578,7 @@ async function deleteWorksheet(file: string) {
 async function connect(settings: Settings) {
 	// Read before the sync below shows the files and with them the address.
 	const shown = fileInAddress(location.pathname);
-	setStatus(t("Opening repository…"), "busy");
+	setStatus(t("Opening the storage location…"), "busy");
 	try {
 		repository = await Repository.open(settings);
 		currentFile = undefined;
@@ -597,7 +597,7 @@ async function connect(settings: Settings) {
 			}
 		}
 	} catch (error) {
-		setStatus(t("Could not open the repository: {error}", { error: describe(error) }), "error");
+		setStatus(t("Could not open the storage location: {error}", { error: describe(error) }), "error");
 	}
 }
 
@@ -906,7 +906,7 @@ setImagePicker(pickImage);
 /** Writes the image file into the repository and returns its path, or tells that images need a repository. */
 async function storeImage(file: File): Promise<string | undefined> {
 	if (!repository) {
-		setStatus(t("Connect a repository to add images"), "none");
+		setStatus(t("Connect a storage location to add images"), "none");
 		return undefined;
 	}
 	const { path, bytes } = await imagePath(file);
@@ -1163,7 +1163,7 @@ settingsForm.addEventListener("submit", async event => {
 	try {
 		await Repository.check(settings);
 	} catch (failure) {
-		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the repository.");
+		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location.");
 		return;
 	} finally {
 		settingsForm.inert = false;
@@ -1243,6 +1243,6 @@ const settings = readSettings();
 if (settings) {
 	void connect(settings);
 } else {
-	setStatus(t("Connect a repository to start"), "none");
+	setStatus(t("Connect a storage location to start"), "none");
 	openSettings(true);
 }

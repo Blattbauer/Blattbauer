@@ -20,7 +20,7 @@ describe("translations", () => {
 	it("translates texts and fills in their values", () => {
 		setLanguage("de");
 
-		expect(t("Sync failed: {error}", { error: "offline" })).toBe("Synchronisieren fehlgeschlagen: offline");
+		expect(t("Updating with GitHub failed: {error}", { error: "offline" })).toBe("Abgleich mit GitHub fehlgeschlagen: offline");
 		expect(t("A text without translation")).toBe("A text without translation");
 		expect(t("Page {page} of {pages}")).toBe("Seite {page} von {pages}");
 	});

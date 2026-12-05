@@ -61,7 +61,7 @@ async function saveAndSync(name = "") {
 		type(nameInput, name);
 		press(nameInput, "s", { ctrlKey: true });
 	}
-	await until(() => status() === "Synced", "the sync");
+	await until(() => status() === "Saved on GitHub", "the sync");
 }
 
 async function openLibrary() {
@@ -315,7 +315,7 @@ describe("deleting", () => {
 	it("keeps the worksheet when the deletion is not confirmed", async () => {
 		const question = await remove("Levers", false);
 
-		expect(question).toBe("Delete Levers? Heftrand cannot restore it; only the history of the repository on GitHub keeps it.");
+		expect(question).toBe("Delete Levers? Heftrand cannot restore it; only the history on GitHub keeps it.");
 		expect(server.show(repository, "Physics/levers.md")).toBeDefined();
 		expect(titles()).toContain("Levers");
 	});
@@ -430,7 +430,7 @@ describe("about and settings menu", () => {
 
 	it("explains an address without a repository", async () => {
 		submit({ token, url: "https://github.com/test/missing" });
-		await until(() => error.textContent?.startsWith("GitHub knows no repository"), "the check");
+		await until(() => error.textContent?.startsWith("GitHub knows no storage location"), "the check");
 
 		expect(isOpen()).toBe(true);
 	});
