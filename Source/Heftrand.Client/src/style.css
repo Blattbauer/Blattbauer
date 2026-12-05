@@ -1167,7 +1167,11 @@ main {
 }
 
 .library-list {
-	--columns: minmax(0, 1fr) 5.5rem 7.5rem minmax(0, 11rem) 5.5rem 4.5rem;
+	--grade-column: 5.5rem;
+	--difficulty-column: 7.5rem;
+	--topics-column: minmax(0, 11rem);
+	--changed-column: 5.5rem;
+	--columns: minmax(0, 1fr) var(--grade-column) var(--difficulty-column) var(--topics-column) var(--changed-column) 4.5rem;
 	overflow-y: auto;
 	margin: 0;
 	padding: 0 1.5rem 1.5rem;
@@ -1184,6 +1188,25 @@ main {
 
 .library-list li {
 	position: relative;
+}
+
+/* An empty custom property drops the track from the grid, so the title takes its space. */
+.library-list.without-grade {
+	--grade-column: ;
+}
+
+.library-list.without-difficulty {
+	--difficulty-column: ;
+}
+
+.library-list.without-topics {
+	--topics-column: ;
+}
+
+.library-list.without-grade .entry-grade,
+.library-list.without-difficulty .entry-difficulty,
+.library-list.without-topics .entry-topics {
+	display: none;
 }
 
 .library-columns,
@@ -1355,7 +1378,7 @@ main {
 
 @media (max-width: 1100px) {
 	.library-list {
-		--columns: minmax(0, 1fr) 5.5rem 7.5rem 5.5rem 4.5rem;
+		--topics-column: ;
 	}
 
 	.library-list .entry-topics {
@@ -1369,7 +1392,9 @@ main {
 	}
 
 	.library-list {
-		--columns: minmax(0, 1fr) 4.5rem 4.5rem;
+		--grade-column: ;
+		--difficulty-column: ;
+		--changed-column: 4.5rem;
 		padding: 0 0.75rem 1rem;
 	}
 

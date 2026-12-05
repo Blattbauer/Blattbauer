@@ -67,6 +67,25 @@ describe("library", () => {
 		expect(text("loose", ".entry-changed")).toBe("");
 	});
 
+	it("hides the grade, difficulty and topics columns when no listed worksheet has a value for them", () => {
+		const list = document.getElementById("library-list")!;
+		expect([...list.classList]).toEqual(["library-list"]);
+
+		search.value = "loose";
+		fire(search, "input");
+
+		expect([...list.classList]).toEqual(["library-list", "without-grade", "without-difficulty", "without-topics"]);
+	});
+
+	it("shows a column when one listed worksheet has a value for it", () => {
+		const list = document.getElementById("library-list")!;
+		updateLibrary([entryOf("a.md", { title: "A" }), entryOf("b.md", { title: "B", difficulty: 2 })], undefined);
+
+		expect(list.classList.contains("without-difficulty")).toBe(false);
+		expect(list.classList.contains("without-grade")).toBe(true);
+		expect(list.classList.contains("without-topics")).toBe(true);
+	});
+
 	it("sorts by the last change with new worksheets first, or by title", () => {
 		updateLibrary([entryOf("b.md", { title: "B" }, new Date(2026, 0, 2)), entryOf("a.md", { title: "A" }, new Date(2026, 0, 3)), entryOf("c.md", { title: "C" })], undefined);
 		expect(groups()).toEqual([]);

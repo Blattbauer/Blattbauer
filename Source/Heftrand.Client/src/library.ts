@@ -171,6 +171,9 @@ function showEntries() {
 			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
 		.sort(sort.value === "title" ? byTitle : byChange);
 	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : t("No worksheet matches these filters.");
+	list.classList.toggle("without-grade", !matches.some(entry => entry.grade));
+	list.classList.toggle("without-difficulty", !matches.some(entry => entry.difficulty));
+	list.classList.toggle("without-topics", !matches.some(entry => entry.topics.length > 0));
 	const groups = [...new Set(matches.map(entry => entry.folder))].sort((a, b) => a.localeCompare(b));
 	list.replaceChildren(...matches.length === 0 ? [] : [
 		columns(),
