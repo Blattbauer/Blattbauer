@@ -16,7 +16,7 @@ import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
-import { showFooter, solutionCopy } from "./print";
+import { showFooter, showHeaders, solutionCopy } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
 import { type Comparison, compareVersions } from "./history";
@@ -1264,6 +1264,7 @@ window.addEventListener("beforeprint", () => {
 	} else if (printing) {
 		document.body.dataset.mode = printing;
 	}
+	showHeaders([...document.querySelectorAll<HTMLElement>("main .sheet")]);
 });
 window.addEventListener("popstate", async () => {
 	const file = fileInAddress(location.pathname);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { footerContent, showFooter, solutionCopy } from "./print";
+import { footerContent, headerPage, type HeaderLook, showFooter, solutionCopy } from "./print";
 
 describe("solution copy", () => {
 	it("copies the sheet in solution mode with the ticked answers and without its ids", () => {
@@ -14,6 +14,44 @@ describe("solution copy", () => {
 		expect([copy.className, copy.dataset.mode]).toEqual(["sheet print-copy", "solution"]);
 		expect([...copy.querySelectorAll("input")].map(input => input.checked)).toEqual([false, true]);
 		expect(copy.querySelector("header")!.outerHTML).toBe("<header data-title=\"Fractions\"></header>");
+	});
+});
+
+describe("header", () => {
+	const look: HeaderLook = { title: "Fractions", subtitle: "Grade 6", solution: "", fill: "", font: "system-ui, sans-serif", ink: "#1d2733", muted: "#6b7785", accent: "#2f6fdb" };
+	/** Ten pixels per character, so a line of 180mm holds 68 of them. */
+	const measure = (text: string) => text.length * 10;
+	const image = (rule: string) => new DOMParser().parseFromString(decodeURIComponent(rule.match(/data:image\/svg\+xml,([^"]*)/)![1]), "image/svg+xml").documentElement;
+	const texts = (rule: string) => [...image(rule).querySelectorAll("text")].map(text => text.textContent);
+
+	it("prints each sheet on pages of its own name, whose top margin shows its header", () => {
+		const rule = headerPage("sheet-2", look, measure);
+
+		expect(rule).toContain("[data-page=\"sheet-2\"] { page: sheet-2; }");
+		expect(rule).toContain("@page sheet-2 { margin-top: calc(15mm + 62px + 1rem); @top-center { content: url(\"data:image/svg+xml,");
+		expect(texts(rule)).toEqual(["Fractions", "Grade 6"]);
+		expect(image(rule).querySelector("rect")!.getAttribute("fill")).toBe("#2f6fdb");
+	});
+
+	it("draws a colored header as a band with white text", () => {
+		const rule = headerPage("sheet-1", { ...look, fill: "#2e7d32" }, measure);
+
+		expect(rule).toContain("margin-top: calc(15mm + 71.2px + 1rem)");
+		expect(image(rule).querySelector("rect")!.getAttribute("fill")).toBe("#2e7d32");
+		expect([...image(rule).querySelectorAll("text")].map(text => text.getAttribute("fill"))).toEqual(["white", "rgb(255 255 255 / 0.85)"]);
+	});
+
+	it("labels a solution and leaves room for the label", () => {
+		const title = "x".repeat(60);
+
+		const rule = headerPage("sheet-1", { ...look, title, solution: "Lösung" }, measure);
+
+		expect(texts(rule)).toEqual([`${"x".repeat(55)}…`, "Grade 6", "Lösung"]);
+		expect(texts(headerPage("sheet-1", { ...look, title }, measure))[0]).toBe(title);
+	});
+
+	it("keeps text that looks like markup as text", () => {
+		expect(texts(headerPage("sheet-1", { ...look, title: "<b>A & B</b>", subtitle: "\"quoted\"" }, measure))).toEqual(["<b>A & B</b>", "\"quoted\""]);
 	});
 });
 

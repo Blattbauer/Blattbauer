@@ -3815,94 +3815,21 @@ dialog {
 	}
 
 	.sheet {
-		--print-header-height: calc(3.75rem + 2px);
-		/* Chrome drops the cloned padding of a flex container on later pages, so content would slide under the header. */
 		display: block;
 		width: auto;
 		min-height: 0;
-		padding: calc(var(--print-header-height) + 1rem) 0 0;
-		box-decoration-break: clone;
+		padding: 0;
 		box-shadow: none;
 	}
 
-	.sheet[data-header-color] {
-		--print-header-height: 4.45rem;
-	}
-
-	/* Chrome repeats fixed elements on every printed page, but not the text of inputs in them, so the header shows its text from data attributes. */
+	/* The page margin repeats the header on every page of its sheet. */
 	.sheet-header {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		box-sizing: border-box;
-		height: var(--print-header-height);
-		margin: 0;
-	}
-
-	.sheet-header input {
 		display: none;
 	}
 
-	.sheet-header::before,
-	.sheet-header::after {
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-	}
-
-	.sheet-header::before {
-		content: attr(data-title);
-		font-size: 1.6rem;
-		font-weight: 600;
-		line-height: 2rem;
-	}
-
-	.sheet-header::after {
-		content: attr(data-subtitle);
-		min-height: 1.25rem;
-		line-height: 1.25rem;
-		color: var(--muted);
-	}
-
-	.sheet-header[data-color]::after {
-		color: rgb(255 255 255 / 0.85);
-	}
-
-	[data-mode="solution"] .sheet-header::before,
-	[data-mode="solution"] .sheet-header::after {
-		padding-right: 7rem;
-	}
-
-	[data-mode="solution"] .solution-label {
-		display: block;
-		position: absolute;
-		top: 50%;
-		right: 0;
-		transform: translateY(-50%);
-		padding: 0.15rem 0.6rem;
-		border: 2px solid currentColor;
-		border-radius: 6px;
-		font-weight: 600;
-	}
-
-	.sheet-header[data-color] .solution-label {
-		right: 1rem;
-	}
-
-	/* Fixed headers of both sheets would repeat on every page, so with the solution copy each header stays at the top of its own sheet. */
 	.sheet.print-copy {
 		display: block;
 		break-before: page;
-	}
-
-	body:has(.print-copy) .sheet {
-		padding-top: 0;
-	}
-
-	body:has(.print-copy) .sheet-header {
-		position: relative;
-		margin-bottom: 1rem;
 	}
 
 	.task-points,

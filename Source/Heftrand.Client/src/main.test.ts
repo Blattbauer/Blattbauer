@@ -1742,6 +1742,21 @@ describe("header and footer", () => {
 			expect([document.querySelector(".print-copy"), sheet().dataset.mode, document.body.dataset.mode]).toEqual([null, undefined, "worksheet"]);
 		});
 
+		it("repeats the header of each sheet on its own pages, with the solution label only on the solution", () => {
+			type(element("title"), "Fractions");
+
+			const during = printAs("both");
+
+			expect([sheet().dataset.page, during.copy!.dataset.page]).toEqual(["sheet-1", "sheet-2"]);
+			const rules = pageRules();
+			expect(rules).toContain("@page sheet-1 {");
+			expect(rules).toContain("@page sheet-2 {");
+			const pages = rules.split("@page sheet-2");
+			expect(decodeURIComponent(pages[0])).not.toContain(">Solution<");
+			expect(decodeURIComponent(pages[1])).toContain(">Solution<");
+			expect(decodeURIComponent(pages[1])).toContain(">Fractions<");
+		});
+
 		it("labels the solution in the printed header in the language of the worksheet", () => {
 			const label = header.querySelector(".solution-label")!;
 			const language = form.elements.namedItem("language") as HTMLSelectElement;
@@ -1780,7 +1795,7 @@ describe("header and footer", () => {
 
 		expect(server.show("other", "number-line.md")).toBe("---\ntitle: Number line\ncolor: blue\n---\n\n\n");
 		expect(header.dataset.color).toBe("blue");
-		expect(pageRules()).not.toContain("@page");
+		expect(pageRules()).not.toContain("@bottom-center");
 		expect(element<HTMLInputElement>("subtitle").value).toBe("");
 	});
 

@@ -23,3 +23,103 @@ const style =document.head.appendChild(document.createElement("style"));
 export function showFooter(text: string) {
 	style.textContent = text ? `@page { @bottom-center { content: ${footerContent(text)}; font: 9pt system-ui, sans-serif; color: #555; } }` : "";
 }
+
+/** What the printed header of a sheet shows, with the colors and the font of the page. */
+export interface HeaderLook {
+	title: string;
+	subtitle: string;
+	/** The label of a solution sheet, empty on a worksheet. */
+	solution: string;
+	/** The background of a colored header, empty for the plain header with a line below. */
+	fill: string;
+	font: string;
+	ink: string;
+	muted: string;
+	accent: string;
+}
+
+export type Measure = (text: string, font: string) => number;
+
+const rem = 16;
+/** A4 less the page margins of 15mm, in CSS pixels. */
+const width = 180 / 25.4 * 96;
+
+/** Shortens a text with an ellipsis like `text-overflow`, which an image does not have. */
+function fit(text: string, font: string, room: number, measure: Measure): string {
+	if (measure(text, font) <= room) {
+		return text;
+	}
+	let length = text.length;
+	while (length > 0 && measure(`${text.slice(0, length)}…`, font) > room) {
+		length--;
+	}
+	return `${text.slice(0, length)}…`;
+}
+
+const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+/** The page rule that draws the header of a sheet into the top margin of each of its pages, as an image that looks like the header on screen. */
+export function headerPage(name: string, look: HeaderLook, measure: Measure): string {
+	const colored = look.fill !== "";
+	const height = colored ? 4.45 * rem : 3.75 * rem + 2;
+	const inset = colored ? rem : 0;
+	const top = colored ? 0.6 * rem : 0;
+	const ink = colored ? "white" : look.ink;
+	const muted = colored ? "rgb(255 255 255 / 0.85)" : look.muted;
+	const room = width - 2 * inset - (look.solution ? 7 * rem : 0);
+	const titleFont = `600 ${1.6 * rem}px ${look.font}`;
+	const subtitleFont = `${rem}px ${look.font}`;
+	const parts = [
+		colored ? `<rect width="${width}" height="${height}" rx="8" fill="${escape(look.fill)}"/>` : `<rect y="${height - 2}" width="${width}" height="2" fill="${escape(look.accent)}"/>`,
+		`<text x="${inset}" y="${top + rem}" font-size="${1.6 * rem}" font-weight="600" fill="${ink}">${escape(fit(look.title, titleFont, room, measure))}</text>`,
+		`<text x="${inset}" y="${top + 2.625 * rem}" font-size="${rem}" fill="${muted}">${escape(fit(look.subtitle, subtitleFont, room, measure))}</text>`,
+	];
+	if (look.solution) {
+		const labelWidth = measure(look.solution, `600 ${rem}px ${look.font}`) + 1.2 * rem + 4;
+		const labelHeight = 1.33 * rem + 0.3 * rem + 4;
+		const middle = (colored ? height : height - 2) / 2;
+		const left = width - inset - labelWidth;
+		parts.push(
+			`<rect x="${left + 1}" y="${middle - labelHeight / 2 + 1}" width="${labelWidth - 2}" height="${labelHeight - 2}" rx="5" fill="none" stroke="${ink}" stroke-width="2"/>`,
+			`<text x="${left + labelWidth / 2}" y="${middle}" text-anchor="middle" font-size="${rem}" font-weight="600" fill="${ink}">${escape(look.solution)}</text>`,
+		);
+	}
+	const image = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="${escape(look.font)}" dominant-baseline="central">${parts.join("")}</svg>`;
+	return `[data-page="${name}"] { page: ${name}; }
+@page ${name} { margin-top: calc(15mm + ${height}px + 1rem); @top-center { content: url("data:image/svg+xml,${encodeURIComponent(image)}"); vertical-align: top; padding-top: 15mm; width: 180mm; } }`;
+}
+
+let context: CanvasRenderingContext2D | null | undefined;
+
+function measureText(text: string, font: string): number {
+	if (context === undefined) {
+		context = document.createElement("canvas").getContext("2d");
+	}
+	if (!context) {
+		return 0;
+	}
+	context.font = font;
+	return context.measureText(text).width;
+}
+
+const headers = document.head.appendChild(document.createElement("style"));
+
+/** Chrome repeats only one fixed element on all printed pages, so each sheet prints on pages of its own name, whose margin repeats its own header. */
+export function showHeaders(sheets: HTMLElement[]) {
+	const root = getComputedStyle(document.documentElement);
+	const variable = (name: string) => root.getPropertyValue(name).trim();
+	headers.textContent = sheets.map((sheet, index) => {
+		const header = sheet.querySelector<HTMLElement>(".sheet-header")!;
+		sheet.dataset.page = `sheet-${index + 1}`;
+		return headerPage(sheet.dataset.page, {
+			title: header.dataset.title ?? "",
+			subtitle: header.dataset.subtitle ?? "",
+			solution: sheet.closest<HTMLElement>("[data-mode]")?.dataset.mode === "solution" ? header.querySelector(".solution-label")?.textContent ?? "" : "",
+			fill: header.dataset.color ? getComputedStyle(header).getPropertyValue("--text-color").trim() : "",
+			font: getComputedStyle(header).fontFamily,
+			ink: variable("--ink"),
+			muted: variable("--muted"),
+			accent: variable("--accent"),
+		}, measureText);
+	}).join("\n");
+}
