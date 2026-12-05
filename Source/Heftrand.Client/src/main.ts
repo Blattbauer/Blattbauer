@@ -578,6 +578,7 @@ async function deleteWorksheet(file: string) {
 async function connect(settings: Settings) {
 	// Read before the sync below shows the files and with them the address.
 	const shown = fileInAddress(location.pathname);
+	document.body.dataset.opening = "";
 	setStatus(t("Opening the storage location…"), "busy");
 	try {
 		repository = await Repository.open(settings);
@@ -598,6 +599,8 @@ async function connect(settings: Settings) {
 		}
 	} catch (error) {
 		setStatus(t("Could not open the storage location: {error}", { error: describe(error) }), "error");
+	} finally {
+		delete document.body.dataset.opening;
 	}
 }
 
@@ -667,7 +670,7 @@ const blockTemplates: Record<string, JSONContent> = {
 		return {
 			type: "score",
 			content: [
-				t("You scored {field} out of {total} points (passed with {pass} points).", {}, to),
+				t("Points: {field} out of {total} (pass mark: {pass})", {}, to),
 				t("{circle} passed {circle} not passed Date/initials: {fill}", {}, to),
 			].map(line => ({
 				type: "scoreLine",

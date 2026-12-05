@@ -24,6 +24,7 @@ const repository = "worksheets";
 const url = server.createRepository(repository);
 localStorage.setItem("heftrand.settings", JSON.stringify({ url, token, name: "Teacher", email: "teacher@example.com" }));
 await import("./main");
+const openingAtStart = "opening" in document.body.dataset;
 afterAll(() => server.stop());
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -86,6 +87,11 @@ beforeAll(async () => {
 });
 
 describe("first worksheet", () => {
+	it("marks the page as opening until the storage location is open, so a reload shows no empty sheet in the meantime", () => {
+		expect(openingAtStart).toBe(true);
+		expect("opening" in document.body.dataset).toBe(false);
+	});
+
 	it("invites to start writing in an empty repository", () => {
 		expect(status()).toBe("Connected. Start writing your first worksheet");
 		expect(element("file-name").textContent).toBe("No worksheet");
@@ -902,7 +908,7 @@ describe("blocks menu", () => {
 		expect(images().map(block => block.attrs!.src)).toEqual(["/images/a.png", ""]);
 		const placeholder = document.querySelectorAll<HTMLElement>(".ProseMirror figure.image")[1];
 		await until(() => placeholder.classList.contains("missing"), "the placeholder");
-		expect(placeholder.querySelector(".image-missing")!.textContent).toBe("Image missingChoose image");
+		expect(placeholder.querySelector(".image-missing")!.textContent).toBe("Drop an image hereChoose image");
 
 		placeholder.querySelector<HTMLButtonElement>(".image-choose")!.click();
 		Object.defineProperty(input, "files", { configurable: true, value: [new File(["new bytes"], "Pulley.png", { type: "image/png" })] });
@@ -1116,10 +1122,10 @@ describe("blocks menu", () => {
 		click("[data-command=score]");
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
-			"Before.\n\n:::score\nYou scored :field out of :total points (passed with :pass points).\n\n:circle[] passed :circle[] not passed Date/initials: :field{fill}\n:::\n");
+			"Before.\n\n:::score\nPoints: :field out of :total (pass mark: :pass)\n\n:circle[] passed :circle[] not passed Date/initials: :field{fill}\n:::\n");
 	});
 
-	it("adds a point summary with texts in the language of the worksheet when it has one", () => {
+	it("adds a point summary with texts in the language of the worksheet when it has one, with no noun after a computed number that would need its singular for 1", () => {
 		const language = form.elements.namedItem("language") as HTMLSelectElement;
 		language.value = "de";
 		fire(language, "change");
@@ -1130,7 +1136,7 @@ describe("blocks menu", () => {
 		fire(language, "change");
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
-			"Before.\n\n:::score\nDu hast :field von :total Punkten erreicht (bestanden bei :pass Punkten).\n\n:circle[] bestanden :circle[] nicht bestanden Datum/Kürzel: :field{fill}\n:::\n");
+			"Before.\n\n:::score\nPunkte: :field von :total (bestanden ab :pass)\n\n:circle[] bestanden :circle[] nicht bestanden Datum/Kürzel: :field{fill}\n:::\n");
 	});
 
 	it("centers a point summary the cursor is in", () => {

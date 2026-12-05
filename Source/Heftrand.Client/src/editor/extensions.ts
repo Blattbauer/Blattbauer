@@ -381,7 +381,7 @@ export const Image = Node.create({
 				frame.style.width = cm ? "" : `${width}%`;
 				img.style.height = cm ? `${cm}cm` : "";
 				placeholder.style.height = cm ? `${cm}cm` : "";
-				missing.textContent = [t("Image missing"), current.attrs.src.split("/").pop()].filter(Boolean).join("\n");
+				missing.textContent = current.attrs.src ? [t("Image missing"), current.attrs.src.split("/").pop()].filter(Boolean).join("\n") : t("Drop an image here");
 				height.value = cm ? String(cm) : "";
 				if (align) {
 					dom.dataset.align = align;

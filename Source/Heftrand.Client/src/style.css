@@ -344,6 +344,15 @@ button:hover {
 	background: var(--solution);
 }
 
+/* While a reload opens the storage location again, an empty sheet and a warning color would look like lost work. */
+body[data-opening] .dot {
+	background: #9aa3ad;
+}
+
+body[data-opening] :is(.sheet, .file-title) {
+	visibility: hidden;
+}
+
 @keyframes pulse {
 	50% {
 		opacity: 0.3;
