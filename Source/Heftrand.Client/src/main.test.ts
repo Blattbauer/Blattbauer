@@ -171,13 +171,20 @@ describe("first worksheet", () => {
 	});
 
 	it("moves the worksheet into the folder typed in the details", async () => {
-		details.folder.value = "Mathematics / Grade 6";
+		details.folder.value = "Mathematics / Grade 7";
 		fire(details.folder, "change");
-		await until(() => server.show(repository, "Mathematics/Grade 6/adding-fractions.md") !== undefined, "the move");
+		await until(() => server.show(repository, "Mathematics/Grade 7/adding-fractions.md")?.includes("subject:"), "the move");
 
 		expect(server.show(repository, "adding-fractions.md")).toBeUndefined();
-		expect(details.folder.value).toBe("Mathematics/Grade 6");
-		expect(location.pathname).toBe("/library/Mathematics/Grade%206/adding-fractions");
+		expect(details.folder.value).toBe("Mathematics/Grade 7");
+		expect(location.pathname).toBe("/library/Mathematics/Grade%207/adding-fractions");
+	});
+
+	it("fills an empty subject from the folder but keeps the grade the teacher set", () => {
+		expect(element<HTMLInputElement>("subject").value).toBe("Mathematics");
+		expect(details.grade.value).toBe("6");
+		expect(server.show(repository, "Mathematics/Grade 7/adding-fractions.md")).toContain("grade: 6\n");
+		expect(server.show(repository, "Mathematics/Grade 7/adding-fractions.md")).toContain("subject: Mathematics\n");
 	});
 });
 
@@ -208,8 +215,8 @@ describe("library", () => {
 		history.back();
 		await until(() => element("file-name").textContent !== "Forces", "going back");
 
-		expect(location.pathname).toBe("/library/Mathematics/Grade%206/adding-fractions");
-		expect(details.folder.value).toBe("Mathematics/Grade 6");
+		expect(location.pathname).toBe("/library/Mathematics/Grade%207/adding-fractions");
+		expect(details.folder.value).toBe("Mathematics/Grade 7");
 
 		history.forward();
 		await until(() => element("file-name").textContent === "Forces", "going forward");
@@ -232,6 +239,8 @@ describe("library", () => {
 		expect(element("file-name").textContent).toBe("Levers");
 		expect(element("new-file")).toBeNull();
 		expect(server.show(repository, "Physics/levers.md")).not.toContain(":::task");
+		expect(server.show(repository, "Physics/levers.md")).toMatch(/^---\ntitle: Levers\nsubject: Physics\n/);
+		expect(server.show(repository, "Physics/levers.md")).not.toContain("grade:");
 		expect((document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor.getJSON().content).toEqual([{ type: "paragraph" }]);
 	});
 });

@@ -27,6 +27,21 @@ export function folderOf(file: string | undefined): string {
 	return file?.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
 }
 
+/**
+ * Reads the subject and grade a folder like "Mathematik/Klasse 6" already names, so the teacher does not type them twice.
+ * The subject is the first folder unless that one names the grade; a grade is only taken when the panel offers it.
+ */
+export function detailsOfFolder(folder: string): { subject?: string; grade?: number } {
+	const gradeOf = (name: string) => /^(?:(?:klasse|grade)\s*(\d+)|(\d+)\.?\s*klasse)$/i.exec(name)?.slice(1).find(Boolean);
+	const names = folder ? folder.split("/") : [];
+	const number = names.map(gradeOf).find(Boolean);
+	const valid = number && [...grade.options].some(option => option.value === String(Number(number)));
+	return {
+		...names.length > 0 && !gradeOf(names[0]) ? { subject: names[0] } : {},
+		...valid ? { grade: Number(number) } : {},
+	};
+}
+
 export function onDetailChange(listener: (key: DetailKey) => void) {
 	listeners.push(listener);
 }

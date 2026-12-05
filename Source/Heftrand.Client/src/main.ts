@@ -13,7 +13,7 @@ import { editValue, editValueAndWidth } from "./editor/popover";
 import { enableSlashMenu } from "./editor/slash-menu";
 import { showTableTools } from "./editor/table";
 import { addressOf, fileInAddress } from "./address";
-import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
+import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { showFooter } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
@@ -293,6 +293,15 @@ async function moveTo(folder: string) {
 	const to = await unusedFileName(folder, fileName(from));
 	await queue(() => repository!.move(from, to));
 	currentFile = to;
+	const named = detailsOfFolder(folder);
+	if (!subject.value.trim() && named.subject) {
+		subject.value = named.subject;
+		changed();
+	}
+	if ((meta.grade ?? "") === "" && named.grade !== undefined) {
+		meta.grade = named.grade;
+		changed();
+	}
 	showDetails(meta, folder);
 	await showFiles();
 	await showHistory();
@@ -511,7 +520,7 @@ async function newWorksheet(folder: string) {
 		return;
 	}
 	await queue(() => repository!.write(file, serializeWorksheet({
-		meta: { title: name.trim(), ...localStorage.getItem(headerColorKey) ? { color: localStorage.getItem(headerColorKey) } : {} },
+		meta: { title: name.trim(), ...detailsOfFolder(folder), ...localStorage.getItem(headerColorKey) ? { color: localStorage.getItem(headerColorKey) } : {} },
 		content: { type: "doc", content: [{ type: "paragraph" }] },
 	})));
 	await open(file);

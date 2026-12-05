@@ -37,6 +37,19 @@ describe("folders", () => {
 		expect(details.folderOf(file)).toBe(folder);
 	});
 
+	it.each([
+		["Mathematik/Klasse 6", { subject: "Mathematik", grade: 6 }],
+		["Mathematik/6. Klasse/Brüche", { subject: "Mathematik", grade: 6 }],
+		["Mathematics/Grade 10", { subject: "Mathematics", grade: 10 }],
+		["Klasse 5/Deutsch", { grade: 5 }],
+		["Physik", { subject: "Physik" }],
+		["Physik/Mechanik", { subject: "Physik" }],
+		["Mathematik/Klasse 14", { subject: "Mathematik" }],
+		["", {}],
+	])("reads the subject and grade of %j", (folder, named) => {
+		expect(details.detailsOfFolder(folder)).toEqual(named);
+	});
+
 	it("reports a changed folder in its normalized form", () => {
 		field<HTMLInputElement>("folder").value = "Physics / Grade 8 ";
 		fire(field("folder"), "change");
