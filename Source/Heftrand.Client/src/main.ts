@@ -20,6 +20,7 @@ import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, normalizeFolder, onDetailChange, setSuggestions, showDetails } from "./details";
 import { boxBlocks, parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
+import { gettingStarted } from "./getting-started";
 import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { inPackageOrder, type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
@@ -267,6 +268,7 @@ async function open(file: string, step = true) {
 async function showFiles() {
 	showInAddress(currentFile);
 	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : t("No worksheet");
+	element("start").hidden = currentFile !== undefined || !repository;
 	element("file-folder").textContent = folderOf(currentFile).split("/").join(" / ");
 	const entries = await catalog();
 	const packages = await packagesOf();
@@ -795,6 +797,11 @@ async function connect(settings: Settings) {
 	try {
 		repository = await Repository.open(settings);
 		currentFile = undefined;
+		if (!await repository.hasCommits() && (await repository.listWorksheets()).length === 0) {
+			const { file, markdown } = gettingStarted(language);
+			await queue(() => repository!.write(file, markdown));
+			await queue(() => repository!.commit("Add the getting started worksheet"));
+		}
 		await queue(() => repository!.commit("Update worksheets"));
 		const synced = navigator.onLine && await sync();
 		const files = await repository.listWorksheets();
@@ -1836,6 +1843,7 @@ window.addEventListener("popstate", async () => {
 	}
 });
 element("sync").addEventListener("click", () => browserOnly ? openSettings(true) : void commitAndSync());
+element("start-new").addEventListener("click", () => void newWorksheet(""));
 element("undo-button").addEventListener("click", () => void undoDelete());element("file-button").addEventListener("click", async () => {
 	if (isLibraryOpen()) {
 		hideLibrary();

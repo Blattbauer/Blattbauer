@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import type { Editor } from "@tiptap/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "./format/markdown";
+import { gettingStarted } from "./getting-started";
 import { GitServer, token } from "./test/git-server";
 import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
 
@@ -15,6 +16,8 @@ loadPage();
 addMissingBrowserApis();
 const repository = "worksheets";
 const url = server.createRepository(repository);
+// A repository with a commit starts without the getting started worksheet, so the tests begin with an empty library.
+server.commit(repository, "README.md", "Worksheets\n");
 localStorage.setItem("heftrand.settings", JSON.stringify({ url, token, name: "Teacher", email: "teacher@example.com" }));
 await import("./main");
 const openingAtStart = "opening" in document.body.dataset;
@@ -654,11 +657,14 @@ describe("about and settings menu", () => {
 
 	it("stores the settings and connects once the check passes", async () => {
 		const other = server.createRepository("other");
+		server.commit("other", "README.md", "Worksheets\n");
 		submit({ token, url: other });
 		await until(() => status() === "Connected. Start writing your first worksheet", "the new connection");
 
 		expect(isOpen()).toBe(false);
 		expect(JSON.parse(localStorage.getItem("heftrand.settings")!).url).toBe(other);
+		expect(element("start").hidden).toBe(false);
+		expect(element("start-new").textContent).toBe("Create first worksheet");
 	});
 });
 
@@ -2434,5 +2440,25 @@ describe("stamp card", () => {
 		print.mockRestore();
 
 		expect(printed).toEqual(["1 Compass work", "2 Coordinates", "3 Area"]);
+	});
+});
+
+describe("new storage location", () => {
+	it("starts a new, empty storage location with the getting started worksheet as its first commit", async () => {
+		if (!element("library").hidden) {
+			element("library-close").click();
+		}
+		const fresh = server.createRepository("fresh");
+		const form = element("settings").querySelector("form")!;
+		element("open-settings").click();
+		element("edit-connection").click();
+		(form.elements.namedItem("url") as HTMLInputElement).value = fresh;
+		form.requestSubmit(form.querySelector<HTMLButtonElement>("button.primary")!);
+		await until(() => server.show("fresh", "first-steps.md") !== undefined, "the getting started worksheet");
+		await until(() => element("file-name").textContent === "First Steps", "opening the getting started worksheet");
+
+		expect(server.show("fresh", "first-steps.md")).toBe(gettingStarted("en").markdown);
+		expect(document.querySelector("main .ProseMirror")!.textContent).toContain("This worksheet shows you how Heftrand works");
+		expect(element("start").hidden).toBe(true);
 	});
 });

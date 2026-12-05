@@ -263,6 +263,7 @@ it("keeps every saved version of a worksheet", async () => {
 
 	expect(versions.map(version => version.message)).toEqual(["Second version", "First version"]);
 	expect(await repository.readVersion(versions[1].oid, "fractions.md")).toBe("# First\n");
+	expect(await repository.readVersion(versions[1].oid, "forces.md")).toBe("");
 });
 
 it("names a version of a worksheet, also when autosave already committed all of it", async () => {
