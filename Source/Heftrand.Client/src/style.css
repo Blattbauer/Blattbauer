@@ -2605,6 +2605,13 @@ body.dragging {
 	stroke: none;
 }
 
+/** A light tint, so the outline, labels and what students draw in stay readable, also in black and white. */
+.figure-shapes :is(polygon, circle).figure-fill {
+	fill: color-mix(in srgb, var(--text-color) 35%, white);
+	stroke: none;
+	print-color-adjust: exact;
+}
+
 .figure-grid line {
 	stroke: #cfd6de;
 	stroke-width: 0.012;

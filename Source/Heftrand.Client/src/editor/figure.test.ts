@@ -163,6 +163,16 @@ describe("figures", () => {
 		expect(svg).toContain('class="figure-answer" data-line="3">0°<');
 	});
 
+	it("fills polygons and circles under their outline, and names an unknown fill", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C fill=green color=red\ncircle A 1 fill=blue\npolygon A B C fill=yellow");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([{ line: 6, message: "Unknown colour yellow" }]);
+		expect(svg).toContain('<g data-line="3" data-color="red"><polygon class="figure-fill" data-color="green" points="0,0 2,0 1,-2"/><polygon points="0,0 2,0 1,-2"/></g>');
+		expect(svg).toContain('<circle class="figure-fill" data-color="blue" cx="0" cy="0" r="1"/><circle cx="0" cy="0" r="1"/>');
+		expect(renderFigure(parseFigure("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C"))).not.toContain("figure-fill");
+	});
+
 	it("draws an empty figure as room to draw into only while editing", () => {
 		expect(renderFigure(parseFigure(""))).toBe("");
 		expect(renderFigure(parseFigure(""), { handles: true })).toContain('width="5.3cm"');

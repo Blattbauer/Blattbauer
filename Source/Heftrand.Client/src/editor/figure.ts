@@ -4,7 +4,8 @@ import { language, t } from "../i18n";
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
  * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"` and `grid`.
- * Elements other than points take a colour of the text colours, like `segment A B color=red`.
+ * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
+ * a light fill of one, like `triangle A B C fill=green`.
  */
 export interface Figure {
 	points: Map<string, Point>;
@@ -28,8 +29,8 @@ type Direction = { point: string } | { degrees: number };
 type ShapeData =
 	| { kind: "segment"; from: string; to: string; label: string }
 	| { kind: "ray" | "line"; from: string; toward: Direction; length: number }
-	| { kind: "polygon"; points: string[]; sides: boolean }
-	| { kind: "circle"; center: string; radius: number }
+	| { kind: "polygon"; points: string[]; sides: boolean; fill?: string }
+	| { kind: "circle"; center: string; radius: number; fill?: string }
 	| { kind: "arc"; center: string; radius: number; from: Direction; to: Direction }
 	| { kind: "angle"; vertex: string; from: Direction; to: Direction; reflex: boolean; right: boolean; corner: boolean; label?: string; solution?: string }
 	| { kind: "text"; at: { x: number; y: number } | string; text: string };
@@ -97,9 +98,11 @@ function readLine(figure: Figure, tokens: Token[], line: number) {
 		figure.points.set(command, { ...coordinates(tokens[2].pair), hidden: words.includes("hidden"), label, line });
 		return;
 	}
-	const color = option("color");
-	if (color !== undefined && !colors.includes(color)) {
-		throw new Error(t("Unknown colour {name}", { name: color }));
+	const [color, fill] = ["color", "fill"].map(option);
+	for (const value of [color, fill]) {
+		if (value !== undefined && !colors.includes(value)) {
+			throw new Error(t("Unknown colour {name}", { name: value }));
+		}
 	}
 	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color });
 	switch (command) {
@@ -116,11 +119,11 @@ function readLine(figure: Figure, tokens: Token[], line: number) {
 			if (names.length < 3 || (command === "triangle" && names.length !== 3)) {
 				throw new Error(command === "triangle" ? t("A triangle needs three points") : t("A polygon needs at least three points"));
 			}
-			add({ kind: "polygon", points: names, sides: rest.includes("sides") });
+			add({ kind: "polygon", points: names, sides: rest.includes("sides"), fill });
 			return;
 		}
 		case "circle":
-			add({ kind: "circle", center: point(rest[0]), radius: number(rest[1]) });
+			add({ kind: "circle", center: point(rest[0]), radius: number(rest[1]), fill });
 			return;
 		case "arc":
 			add({ kind: "arc", center: point(rest[0]), radius: number(rest[1]), from: direction(rest[2]), to: direction(rest[3]) });
@@ -452,7 +455,11 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 			case "polygon": {
 				const corners = shape.points.map(at);
 				corners.forEach(corner => extend(corner));
-				parts.push(`<polygon points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"/>`);
+				const outline = `points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"`;
+				if (shape.fill) {
+					parts.push(`<polygon class="figure-fill" data-color="${shape.fill}" ${outline}/>`);
+				}
+				parts.push(`<polygon ${outline}/>`);
 				const middle = { x: corners.reduce((sum, c) => sum + c.x, 0) / corners.length, y: corners.reduce((sum, c) => sum + c.y, 0) / corners.length };
 				const area = corners.reduce((sum, c, index) => sum + c.x * corners[(index + 1) % corners.length].y - corners[(index + 1) % corners.length].x * c.y, 0);
 				shape.points.forEach((name, index) => {
@@ -472,7 +479,11 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const centreOf = at(shape.center);
 				extend(centreOf, shape.radius);
 				curve(centreOf, shape.radius, 0, 360);
-				parts.push(`<circle cx="${n(centreOf.x)}" cy="${n(-centreOf.y)}" r="${n(shape.radius)}"/>`);
+				const disc = `cx="${n(centreOf.x)}" cy="${n(-centreOf.y)}" r="${n(shape.radius)}"`;
+				if (shape.fill) {
+					parts.push(`<circle class="figure-fill" data-color="${shape.fill}" ${disc}/>`);
+				}
+				parts.push(`<circle ${disc}/>`);
 				used.add(shape.center);
 				break;
 			}
