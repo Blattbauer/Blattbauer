@@ -2249,6 +2249,11 @@ button.primary:hover {
 	box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
 }
 
+/** A column of buttons fits into the right margin of the sheet, where it covers no block. */
+#block-tools {
+	flex-direction: column;
+}
+
 .drop-indicator {
 	position: absolute;
 	height: 3px;

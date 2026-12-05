@@ -959,6 +959,29 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content![0].content![0]).toEqual({ type: "paragraph", content: [{ type: "text", text: "DoX it." }] });
 	});
 
+	it("places the block tools in the right margin of the sheet at the top of the block, where they cover no block above", () => {
+		editor.commands.setContent([
+			{ type: "box", attrs: { border: "line" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Mindeststandard" }] }] },
+			{ type: "paragraph", content: [{ type: "text", text: "Below." }] },
+		]);
+		const sheet = document.querySelector<HTMLElement>(".sheet")!;
+		const block = editor.view.nodeDOM(editor.state.doc.child(0).nodeSize) as HTMLElement;
+		const stubs: [HTMLElement, DOMRect][] = [[sheet, new DOMRect(50, 20, 800, 1100)], [editor.view.dom, new DOMRect(107, 120, 680, 900)], [block, new DOMRect(107, 300, 300, 40)]];
+		for (const [stubbed, rect] of stubs) {
+			stubbed.getBoundingClientRect = () => rect;
+		}
+		try {
+			editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+
+			const tools = element("block-tools");
+			expect([tools.style.left, tools.style.top]).toEqual([`${107 + 680 - 50 + 6}px`, `${300 - 20}px`]);
+		} finally {
+			for (const [stubbed] of stubs) {
+				delete (stubbed as Partial<HTMLElement>).getBoundingClientRect;
+			}
+		}
+	});
+
 	it("puts a selected block of a task beside the previous one from the block tools", () => {
 		editor.commands.setContent([{ type: "task", content: [
 			{ type: "paragraph", content: [{ type: "text", text: "Look." }] },

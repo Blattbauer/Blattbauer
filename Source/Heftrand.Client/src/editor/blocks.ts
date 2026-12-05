@@ -193,8 +193,9 @@ export const ColumnsCleanup = Extension.create({
 
 /**
  * Shows a handle next to the block under the mouse, which selects the block on a click and moves it
- * on a drag, and a toolbar above the selected block or else the block the cursor is in, so its actions
- * are found without the handle. Both sit in the sheet, so they scroll with it.
+ * on a drag, and a toolbar for the selected block or else the block the cursor is in, so its actions
+ * are found without the handle. Both sit in the sheet, so they scroll with it, and in its margins
+ * beside the block's top, so they cover neither the block nor the one above it.
  */
 export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLElement, tools: HTMLElement, onSelect: (block: Block | undefined) => void) {
 	let hovered: Block | undefined;
@@ -234,7 +235,7 @@ export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLE
 		tools.hidden = !block;
 		if (block) {
 			const rect = block.dom.getBoundingClientRect();
-			place(tools, rect, rect.width - tools.offsetWidth, -tools.offsetHeight - 6);
+			place(tools, rect, editor.view.dom.getBoundingClientRect().right - rect.left + 6, 0);
 		}
 		onSelect(block);
 	};
