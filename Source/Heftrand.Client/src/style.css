@@ -674,6 +674,10 @@ button:hover {
 	color: var(--ink);
 }
 
+.palette .task-part {
+	margin-left: 1rem;
+}
+
 .palette button[aria-pressed="true"],
 .format-menu button[aria-pressed="true"] {
 	background: #dfe5ec;
@@ -1398,6 +1402,10 @@ button.primary:hover {
 
 	.palette h2 + * {
 		margin-top: 0.75rem;
+	}
+
+	.palette .task-part {
+		margin-left: 0;
 	}
 
 	.format-row {
