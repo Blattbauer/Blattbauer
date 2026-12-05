@@ -114,6 +114,26 @@ describe("figures", () => {
 		expect(addLines("A = (0, 0)\n\n", "B = (1, 1)")).toBe("A = (0, 0)\nB = (1, 1)");
 	});
 
+	it("draws an arc counterclockwise around its centre and only as wide as it reaches", () => {
+		const figure = parseFigure("M = (0, 0) hidden\nP = (0, 2)\narc M 2 -45° 45°\narc M 1 P 180°");
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[1]).toMatchObject({ kind: "arc", center: "M", radius: 1, from: { point: "P" }, to: { degrees: 180 } });
+		expect(renderFigure(parseFigure("M = (0, 0) hidden\narc M 2 -45° 45°"))).toContain('viewBox="-0.15 -1.564 2.3 3.128" width="2.3cm" height="3.128cm" role="img"><g class="figure-shapes"><g data-line="1"><path d="M1.414 1.414 A2 2 0 0 0 1.414 -1.414"/>');
+		expect(linesOf(figure, 1)).toEqual([1, 3]);
+	});
+
+	it("colours an element and its labels from the colours of the text, and names an unknown colour", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nsegment A B \"5 cm\" color=red\nangle B A B \"?\" solution=\"0°\" color=blue\narc A 1 0° 90° color=pink");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([{ line: 5, message: "Unknown colour pink" }]);
+		expect(svg).toContain('<g data-line="2" data-color="red">');
+		expect(svg).toContain('class="figure-label" data-line="2" data-color="red">5 cm<');
+		expect(svg).toContain('class="figure-ask" data-line="3" data-color="blue">?<');
+		expect(svg).toContain('class="figure-answer" data-line="3">0°<');
+	});
+
 	it("draws an empty figure as room to draw into only while editing", () => {
 		expect(renderFigure(parseFigure(""))).toBe("");
 		expect(renderFigure(parseFigure(""), { handles: true })).toContain('width="5.3cm"');

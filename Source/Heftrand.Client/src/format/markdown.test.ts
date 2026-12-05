@@ -768,7 +768,7 @@ Watch the video first.
 	});
 
 	it("reads and writes figures as their lines, also inside tasks", () => {
-		const figure = "A = (0, 0)\nB = (4, 0)\nC = (1.5, 3)\n\n- not a list *nor emphasis*\ntriangle A B C sides\nangle B A C \"?\" solution=\"60°\"";
+		const figure = "A = (0, 0)\nB = (4, 0)\nC = (1.5, 3)\n\n- not a list *nor emphasis*\ntriangle A B C sides\nangle B A C \"?\" solution=\"60°\"\narc A 2 -30° 60° color=red";
 		const source = `:::figure\n${figure}\n:::\n\n::::task\nName the triangle.\n\n:::figure\nray S 0°\n:::\n::::\n`;
 
 		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "figure", attrs: { source: figure } });

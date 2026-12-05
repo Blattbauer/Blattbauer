@@ -121,6 +121,8 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 			return { icon: "polygon", name: t(shape.points.length === 3 ? "Triangle {name}" : "Polygon {name}", { name: shape.points.join("") }), note: "" };
 		case "circle":
 			return { icon: "circle", name: t("Circle around {name}", { name: shape.center }), note: `r = ${number(shape.radius)} cm` };
+		case "arc":
+			return { icon: "arc", name: t("Arc around {name}", { name: shape.center }), note: `r = ${number(shape.radius)} cm` };
 		case "angle": {
 			const measured = degrees(angleSpan(figure, shape).span);
 			if (shape.right) {
@@ -344,7 +346,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				field(t("Direction in degrees"), String(shape.toward.degrees), value => commit(turnRay(source, figure, line, round(Number(value) || 0), shape.length)), { type: "number" }),
 				field(t("Length in cm"), String(shape.length), value => commit(turnRay(source, figure, line, (shape.toward as { degrees: number }).degrees, Math.max(0.5, round(Number(value) || 0)))), { type: "number" }),
 			);
-		} else if (shape?.kind === "circle") {
+		} else if (shape?.kind === "circle" || shape?.kind === "arc") {
 			box.append(field(t("Radius in centimetres"), String(shape.radius), value => change(tokens => tokens.map((token, index) => index === 2 && Number(value) > 0 ? String(round(Number(value))) : token)), { type: "number" }));
 		} else if (shape?.kind === "text") {
 			box.append(field(t("Free text"), shape.text, value => change(tokens => withQuoted(tokens, value))));

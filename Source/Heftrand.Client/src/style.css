@@ -2503,6 +2503,16 @@ body.dragging {
 	stroke: none;
 }
 
+.figure-shapes [data-color] :is(line, polygon, path, circle) {
+	stroke: var(--text-color);
+	print-color-adjust: exact;
+}
+
+.figure-shapes [data-color] .figure-dot {
+	fill: var(--text-color);
+	stroke: none;
+}
+
 .figure-grid line {
 	stroke: #cfd6de;
 	stroke-width: 0.012;
@@ -2518,6 +2528,11 @@ body.dragging {
 .figure-drawing .figure-point {
 	font-size: 0.36px;
 	fill: var(--accent);
+}
+
+.figure-drawing text[data-color] {
+	fill: var(--text-color);
+	print-color-adjust: exact;
 }
 
 .figure-drawing .figure-answer {

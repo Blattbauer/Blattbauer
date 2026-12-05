@@ -3,7 +3,8 @@ import { language, t } from "../i18n";
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
  * `A = (0, 0)`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
- * `circle M 2`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"` and `grid`.
+ * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"` and `grid`.
+ * Elements other than points take a colour of the text colours, like `segment A B color=red`.
  */
 export interface Figure {
 	points: Map<string, Point>;
@@ -27,12 +28,15 @@ type ShapeData =
 	| { kind: "ray" | "line"; from: string; toward: Direction; length: number }
 	| { kind: "polygon"; points: string[]; sides: boolean }
 	| { kind: "circle"; center: string; radius: number }
+	| { kind: "arc"; center: string; radius: number; from: Direction; to: Direction }
 	| { kind: "angle"; vertex: string; from: Direction; to: Direction; reflex: boolean; right: boolean; corner: boolean; label?: string; solution?: string }
 	| { kind: "text"; at: { x: number; y: number } | string; text: string };
 
 /** An element of the figure and the line of the source it is written in, counted from 0. */
-export type Shape = ShapeData & { line: number };
+export type Shape = ShapeData & { line: number; color?: string };
 
+/** The colours the text can have, so a figure prints like the text around it. */
+const colors = ["red", "blue", "green", "orange", "purple", "gray"];
 const defaultLength = 3;
 const tokenPattern = /([\w-]+)=(?:"([^"]*)"|([^\s"]+))|"([^"]*)"|\(([^)]*)\)|(\S+)/g;
 const degreesPattern = /^(-?\d+(?:\.\d+)?)°?$/;
@@ -57,7 +61,6 @@ export function parseFigure(source: string): Figure {
 type Token = { key?: string; value?: string; quoted?: string; pair?: string; word?: string };
 
 function readLine(figure: Figure, tokens: Token[], line: number) {
-	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line });
 	const words = tokens.filter(token => token.word !== undefined).map(token => token.word!);
 	const quoted = tokens.find(token => token.quoted !== undefined)?.quoted;
 	const option = (name: string) => tokens.find(token => token.key === name)?.value;
@@ -86,6 +89,11 @@ function readLine(figure: Figure, tokens: Token[], line: number) {
 		figure.points.set(command, { ...coordinates(tokens[2].pair), hidden: words.includes("hidden"), line });
 		return;
 	}
+	const color = option("color");
+	if (color !== undefined && !colors.includes(color)) {
+		throw new Error(t("Unknown colour {name}", { name: color }));
+	}
+	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color });
 	switch (command) {
 		case "segment":
 			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "" });
@@ -105,6 +113,9 @@ function readLine(figure: Figure, tokens: Token[], line: number) {
 		}
 		case "circle":
 			add({ kind: "circle", center: point(rest[0]), radius: number(rest[1]) });
+			return;
+		case "arc":
+			add({ kind: "arc", center: point(rest[0]), radius: number(rest[1]), from: direction(rest[2]), to: direction(rest[3]) });
 			return;
 		case "angle":
 		case "right-angle": {
@@ -214,6 +225,7 @@ function pointsOf(shape: Shape): string[] {
 		case "line": return [shape.from, ...toward(shape.toward)];
 		case "polygon": return shape.points;
 		case "circle": return [shape.center];
+		case "arc": return [shape.center, ...toward(shape.from), ...toward(shape.to)];
 		case "angle": return [shape.vertex, ...toward(shape.from), ...toward(shape.to)];
 		case "text": return typeof shape.at === "string" ? [shape.at] : [];
 	}
@@ -354,11 +366,13 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		parts.push(`<line x1="${n(a.x)}" y1="${n(-a.y)}" x2="${n(b.x)}" y2="${n(-b.y)}"/>`);
 	};
 	let current: number | undefined;
+	let color: string | undefined;
 	const text = (p: { x: number; y: number }, content: string, className: string) => {
 		extend(p, 0.3);
 		const selected = current !== undefined && current === options.selected ? " figure-selected" : "";
 		const data = current !== undefined ? ` data-line="${current}"` : "";
-		labels.push(`<text x="${n(p.x)}" y="${n(-p.y)}" class="${className}${selected}"${data}>${escape(content)}</text>`);
+		const tint = color && className !== "figure-answer" ? ` data-color="${color}"` : "";
+		labels.push(`<text x="${n(p.x)}" y="${n(-p.y)}" class="${className}${selected}"${data}${tint}>${escape(content)}</text>`);
 	};
 	const ends: string[] = [];
 	const away = new Map<string, { x: number; y: number }>([...figure.points.keys()].map(name => [name, { x: 0, y: 0 }]));
@@ -376,7 +390,8 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 
 	for (const shape of figure.shapes) {
 		current = shape.line;
-		parts.push(`<g data-line="${shape.line}"${shape.line === options.selected ? ` class="figure-selected"` : ""}>`);
+		color = shape.color;
+		parts.push(`<g data-line="${shape.line}"${shape.line === options.selected ? ` class="figure-selected"` : ""}${color ? ` data-color="${color}"` : ""}>`);
 		switch (shape.kind) {
 			case "segment": {
 				const a = at(shape.from);
@@ -433,6 +448,18 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				used.add(shape.center);
 				break;
 			}
+			case "arc": {
+				const centreOf = at(shape.center);
+				const from = along(centreOf, shape.from);
+				const span = (along(centreOf, shape.to) - from + 360) % 360;
+				const on = (degrees: number) => ({ x: centreOf.x + unit(degrees).x * shape.radius, y: centreOf.y + unit(degrees).y * shape.radius });
+				const start = on(from);
+				const end = on(from + span);
+				[start, end, ...[0, 90, 180, 270].filter(degrees => (degrees - from + 360) % 360 <= span).map(on)].forEach(p => extend(p));
+				parts.push(`<path d="M${n(start.x)} ${n(-start.y)} A${n(shape.radius)} ${n(shape.radius)} 0 ${span > 180 ? 1 : 0} 0 ${n(end.x)} ${n(-end.y)}"/>`);
+				used.add(shape.center);
+				break;
+			}
 			case "angle": {
 				const vertex = at(shape.vertex);
 				const { from, span } = angleSpan(figure, shape);
@@ -468,6 +495,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		parts.push("</g>");
 	}
 	current = undefined;
+	color = undefined;
 
 	for (const [name, point] of figure.points) {
 		extend(point);
@@ -530,6 +558,7 @@ export const figureTemplates: { name: string; source: string }[] = [
 	{ name: "Split right angle", source: "S = (0, 0) hidden\nray S 0°\nray S 65°\nray S 90°\nright-angle S 0° 90°\nangle S 0° 65°\nangle S 65° 90° \"?\"" },
 	{ name: "Supplementary angles", source: "S = (0, 0) hidden\nline S 0°\nray S 135°\nangle S 0° 135°\nangle S 135° 180° \"?\"" },
 	{ name: "Vertical angles", source: "S = (0, 0) hidden\nline S 30°\nline S 140°\nangle S 30° 140°\nangle S 210° 320° \"?\"" },
+	{ name: "Perpendicular bisector", source: "A = (0, 0)\nB = (4, 0)\nC = (2, 2.24)\nD = (2, -2.24)\nM = (2, 0) hidden\nsegment A B\narc A 3 -65° 65° color=gray\narc B 3 115° 245° color=gray\nline M C color=red" },
 	{ name: "Circle", source: "M = (0, 0)\nP = (2, 0) hidden\ncircle M 2\nsegment M P \"r = 2 cm\"" },
 	{ name: "Empty with grid", source: "grid\nA = (0, 0) hidden\nB = (5, 3) hidden" },
 ];
