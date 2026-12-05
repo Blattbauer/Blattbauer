@@ -2138,6 +2138,11 @@ button.primary:hover {
 	display: none;
 }
 
+/** While the line shows where dragged images land, the text cursor of ProseMirror would point elsewhere. */
+body:has(.drop-indicator:not([hidden])) :is(.prosemirror-dropcursor-inline, .prosemirror-dropcursor-block) {
+	display: none;
+}
+
 .drag-ghost {
 	position: fixed;
 	z-index: 10;
@@ -2413,6 +2418,8 @@ body.dragging {
 
 .image.missing .image-missing {
 	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
@@ -2427,6 +2434,21 @@ body.dragging {
 	white-space: pre-line;
 	overflow-wrap: anywhere;
 	print-color-adjust: exact;
+}
+
+.image.drop-target .image-missing {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.image-choose {
+	padding: 0.2rem 0.6rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	color: var(--ink);
+	font: inherit;
+	cursor: pointer;
 }
 
 .image-resize {
@@ -3311,6 +3333,7 @@ dialog input {
 	.column-handles,
 	.image-tools,
 	.image-resize,
+	.image-choose,
 	.qr-tools,
 	.block-colors,
 	.figure-tools,

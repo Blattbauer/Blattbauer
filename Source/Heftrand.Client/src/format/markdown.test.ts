@@ -687,6 +687,13 @@ Watch the video first.
 		]);
 	});
 
+	it("reads and writes an image placeholder without a file", () => {
+		const source = "![](){width=50}\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0]).toEqual({ type: "image", attrs: { src: "", alt: "", width: 50, height: null, align: null } });
+	});
+
 	it("keeps the description of an image with brackets and stars", () => {
 		const image = { type: "image", attrs: { src: "/images/a.png", alt: "A [bracket] *star*", width: 30, height: null, align: null } };
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [image] } });

@@ -10,7 +10,7 @@ import { renderSVG } from "uqr";
 import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
-import { imageUrl } from "./images";
+import { imageUrl, pickImageFor } from "./images";
 import { Figure } from "./figure-view";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
 
@@ -340,6 +340,13 @@ export const Image = Node.create({
 			const img = frame.appendChild(document.createElement("img"));
 			const placeholder = frame.appendChild(document.createElement("span"));
 			placeholder.className = "image-missing";
+			const missing = placeholder.appendChild(document.createElement("span"));
+			const choose = placeholder.appendChild(document.createElement("button"));
+			choose.type = "button";
+			choose.className = "image-choose";
+			choose.textContent = t("Choose image");
+			choose.addEventListener("mousedown", event => event.preventDefault());
+			choose.addEventListener("click", () => pickImageFor(node));
 			const resize = frame.appendChild(document.createElement("span"));
 			resize.className = "image-resize";
 			resize.title = t("Drag to resize");
@@ -348,7 +355,7 @@ export const Image = Node.create({
 				frame.style.width = cm ? "" : `${width}%`;
 				img.style.height = cm ? `${cm}cm` : "";
 				placeholder.style.height = cm ? `${cm}cm` : "";
-				placeholder.textContent = `${t("Image missing")}\n${current.attrs.src.split("/").pop()}`;
+				missing.textContent = [t("Image missing"), current.attrs.src.split("/").pop()].filter(Boolean).join("\n");
 				height.value = cm ? String(cm) : "";
 				if (align) {
 					dom.dataset.align = align;
@@ -359,7 +366,7 @@ export const Image = Node.create({
 					button.setAttribute("aria-pressed", String(button.dataset.align === (align ?? "left")));
 				}
 				img.alt = current.attrs.alt;
-				void imageUrl(current.attrs.src).then(url => {
+				void (current.attrs.src ? imageUrl(current.attrs.src) : Promise.resolve(undefined)).then(url => {
 					dom.classList.toggle("missing", !url);
 					img.src = url ?? "";
 				});
@@ -394,7 +401,7 @@ export const Image = Node.create({
 					show(updated);
 					return true;
 				},
-				stopEvent: event => event.target === resize || tools.contains(event.target as globalThis.Node),
+				stopEvent: event => event.target === resize || event.target === choose || tools.contains(event.target as globalThis.Node),
 				ignoreMutation: () => true,
 			};
 		};

@@ -1,4 +1,6 @@
-type ImageSource = (path: string) => Promise<Uint8Array | undefined>;
+import type { Node as PmNode } from "@tiptap/pm/model";
+
+type ImageSource =(path: string) => Promise<Uint8Array | undefined>;
 
 let source: ImageSource = async () => undefined;
 const urls = new Map<string, Promise<string | undefined>>();
@@ -8,6 +10,15 @@ export function setImageSource(read: ImageSource) {
 	source = read;
 	urls.clear();
 }
+
+let picker: (image: PmNode) => void = () => {};
+
+/** A placeholder offers to choose its image, which the page stores in the repository. */
+export function setImagePicker(pick: (image: PmNode) => void) {
+	picker = pick;
+}
+
+export const pickImageFor = (image: PmNode) => picker(image);
 
 export function imageUrl(path: string): Promise<string | undefined> {
 	if (!urls.has(path)) {

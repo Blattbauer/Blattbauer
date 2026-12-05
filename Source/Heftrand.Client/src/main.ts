@@ -1,13 +1,14 @@
 import "katex/dist/katex.min.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
-import type { ResolvedPos } from "@tiptap/pm/model";
-import { NodeSelection } from "@tiptap/pm/state";
+import { Fragment, type Node as PmNode, type ResolvedPos, Slice } from "@tiptap/pm/model";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
+import { dropPoint } from "@tiptap/pm/transform";
 import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions } from "./editor/extensions";
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
-import { imagePath, setImageSource } from "./editor/images";
+import { imagePath, setImagePicker, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { showTableTools } from "./editor/table";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
@@ -44,6 +45,13 @@ const editor = new Editor({
 	extensions,
 	content: { type: "doc", content: [{ type: "paragraph" }] },
 	onUpdate: () => changed(),
+	editorProps: {
+		handleDrop: (_view, event) => dropImages(event),
+		handleDOMEvents: {
+			dragover: (_view, event) => showImageDrop(event),
+			dragleave: (view, event) => !view.dom.contains(event.relatedTarget as Node) && showImageDrop(),
+		},
+	},
 });
 
 function describe(error: unknown): string {
@@ -686,7 +694,7 @@ const commands: Record<string, () => void> = {
 			insertInTaskOrAfter({ type: "qr", attrs: { url } });
 		}
 	},
-	image: () => pickImage(),
+	image: () => insertInTaskOrAfter({ type: "image", attrs: { src: "", alt: "", width: 50 } }),
 	note: () => {
 		insertInTaskOrAfter(blockTemplates.note);
 		const { $from } = editor.state.selection;
@@ -859,18 +867,29 @@ for (const id of ["block-style", "block-points", "block-restart", "block-image",
 }
 element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
 element("block-restart").addEventListener("click", () => selected && toggleTaskRestart(editor, selected));
-element("block-image").addEventListener("click", () => selected && pickImage(selected));
+element("block-image").addEventListener("click", () => selected && pickImage(selected.node));
 element("block-beside").addEventListener("click", () => selected && putBesidePrevious(editor, selected));
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));
 
 setImageSource(async path => repository && await queue(() => repository!.readBinary(path.slice(1))));
-let replacing: Block | undefined;
-/** Opens the file picker, whose chosen image replaces the given one or else is added after the current block. */
-function pickImage(image?: Block) {
+let replacing: PmNode | undefined;
+/** Opens the file picker, whose chosen image replaces the given one. */
+function pickImage(image: PmNode) {
 	replacing = image;
 	element("image-input").click();
+}
+setImagePicker(pickImage);
+/** Writes the image file into the repository and returns its path, or tells that images need a repository. */
+async function storeImage(file: File): Promise<string | undefined> {
+	if (!repository) {
+		setStatus(t("Connect a repository to add images"), "none");
+		return undefined;
+	}
+	const { path, bytes } = await imagePath(file);
+	await queue(() => repository!.write(path.slice(1), bytes));
+	return path;
 }
 element<HTMLInputElement>("image-input").addEventListener("change", async event => {
 	const input = event.target as HTMLInputElement;
@@ -880,16 +899,14 @@ element<HTMLInputElement>("image-input").addEventListener("change", async event 
 	if (!file) {
 		return;
 	}
-	if (!repository) {
-		setStatus(t("Connect a repository to add images"), "none");
+	const path = await storeImage(file);
+	if (!path) {
 		return;
 	}
-	const { path, bytes } = await imagePath(file);
-	await queue(() => repository!.write(path.slice(1), bytes));
 	// The document may have changed during the upload, so the image is found again by its unchanged node.
 	let pos: number | undefined;
 	editor.state.doc.descendants((node, at) => {
-		pos ??= image && node === image.node ? at : undefined;
+		pos ??= node === image ? at : undefined;
 	});
 	if (pos !== undefined) {
 		const tr = editor.state.tr.setNodeAttribute(pos, "src", path);
@@ -898,6 +915,85 @@ element<HTMLInputElement>("image-input").addEventListener("change", async event 
 		insertInTaskOrAfter({ type: "image", attrs: { src: path, alt: "", width: 50 } });
 	}
 });
+
+/** Images go to the nearest place between blocks that can hold them, not to the text position that the drop cursor shows. */
+function imageDropPoint(event: DragEvent): number | null {
+	const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+	return at && dropPoint(editor.state.doc, at.pos, new Slice(Fragment.from(editor.schema.nodes.image.create()), 0, 0));
+}
+
+/** An image without its file, as the image button adds it, takes the first image dropped on it. */
+function placeholderAt(event: DragEvent): number | undefined {
+	const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+	const dom = at && at.inside >= 0 ? editor.view.nodeDOM(at.inside) : null;
+	return dom instanceof HTMLElement && dom.matches(".image.missing") ? at!.inside : undefined;
+}
+
+/** Shows where dragged image files would land, a line or the placeholder under the pointer, in place of the drop cursor. */
+function showImageDrop(event?: DragEvent): false {
+	const indicator = document.querySelector<HTMLElement>(".drop-indicator")!;
+	const hasImages = [...event?.dataTransfer?.items ?? []].some(item => item.kind === "file" && item.type.startsWith("image/"));
+	const placeholder = event && hasImages ? placeholderAt(event) : undefined;
+	document.querySelector(".image.drop-target")?.classList.remove("drop-target");
+	if (placeholder !== undefined) {
+		(editor.view.nodeDOM(placeholder) as HTMLElement).classList.add("drop-target");
+	}
+	const target = event && hasImages && placeholder === undefined ? imageDropPoint(event) : null;
+	const $target = target === null ? undefined : editor.state.doc.resolve(target);
+	const block = $target && ($target.nodeAfter ? editor.view.nodeDOM(target!) : $target.nodeBefore && editor.view.nodeDOM(target! - $target.nodeBefore.nodeSize));
+	indicator.hidden = !(block instanceof HTMLElement);
+	if (block instanceof HTMLElement) {
+		const rect = block.getBoundingClientRect();
+		const sheet = indicator.parentElement!.getBoundingClientRect();
+		indicator.classList.remove("vertical");
+		Object.assign(indicator.style, {
+			left: `${rect.left - sheet.left}px`,
+			top: `${($target!.nodeAfter ? rect.top - 6 : rect.bottom + 4) - sheet.top}px`,
+			width: `${rect.width}px`,
+			height: "",
+		});
+	}
+	return false;
+}
+
+/** Image files dropped on the sheet are stored like a chosen one and go where the drop indicator showed. */
+function dropImages(event: DragEvent): boolean {
+	showImageDrop();
+	const files = [...event.dataTransfer?.files ?? []].filter(file => file.type.startsWith("image/"));
+	const placeholder = files.length ? placeholderAt(event) : undefined;
+	let target = placeholder ?? (files.length ? imageDropPoint(event) : null);
+	if (target === null) {
+		return false;
+	}
+	/** The document may change during the upload, so the drop position follows it. */
+	const follow = ({ transaction }: { transaction: Transaction }) => target = transaction.mapping.map(target!);
+	editor.on("transaction", follow);
+	void (async () => {
+		const paths: string[] = [];
+		for (const file of files) {
+			const path = await storeImage(file);
+			if (!path) {
+				break;
+			}
+			paths.push(path);
+		}
+		editor.off("transaction", follow);
+		if (!paths.length) {
+			return;
+		}
+		const tr = editor.state.tr;
+		let at = target!;
+		if (placeholder !== undefined && tr.doc.nodeAt(at)?.type.name === "image") {
+			tr.setNodeAttribute(at, "src", paths.shift());
+			at += tr.doc.nodeAt(at)!.nodeSize;
+		}
+		const images = Fragment.from(paths.map(src => editor.schema.nodes.image.create({ src, alt: "", width: 50 })));
+		tr.insert(at, images);
+		editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, images.size ? at + images.size - images.lastChild!.nodeSize : target!)));
+		editor.view.focus();
+	})();
+	return true;
+}
 
 onDetailChange(key => {
 	if (key === "folder") {

@@ -200,7 +200,7 @@ describe("editor schema", () => {
 		await new Promise(resolve => setTimeout(resolve));
 
 		expect(image.classList.contains("missing")).toBe(true);
-		expect(image.querySelector(".image-missing")!.textContent).toBe("Image missing\neurope.png");
+		expect(image.querySelector(".image-missing span")!.textContent).toBe("Image missing\neurope.png");
 		expect(image.querySelector<HTMLElement>(".image-frame")!.style.width).toBe("40%");
 		expect(tall.querySelector<HTMLElement>(".image-missing")!.style.height).toBe("3.5cm");
 

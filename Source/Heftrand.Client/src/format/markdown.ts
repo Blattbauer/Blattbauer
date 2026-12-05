@@ -228,7 +228,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 function imageOf(paragraph: MdNode): JSONContent | undefined {
 	const [image, options, ...rest] = paragraph.children ?? [];
 	const text = options?.type === "text" ? /^\{(.*)\}$/.exec(options.value ?? "")?.[1] : options ? undefined : "";
-	if (image?.type !== "image" || image.title || !/^\/[^\s()<>]+$/.test(image.url ?? "") || rest.length > 0 || text === undefined) {
+	if (image?.type !== "image" || image.title || !/^(\/[^\s()<>]+)?$/.test(image.url ?? "") || rest.length > 0 || text === undefined) {
 		return undefined;
 	}
 	const attrs: Record<string, unknown> = { src: image.url, alt: image.alt ?? "", width: 100, height: null, align: null };

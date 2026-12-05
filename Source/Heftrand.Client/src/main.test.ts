@@ -713,7 +713,7 @@ describe("blocks menu", () => {
 		expect(editor.state.selection.toJSON()).toEqual({ type: "node", anchor: 8 });
 	});
 
-	it("adds a new image with the image button after a replaced one", async () => {
+	it("adds a placeholder with the image button whose button chooses the image", async () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 30 } }]);
 		editor.commands.setNodeSelection(0);
 		click("#block-image");
@@ -721,12 +721,99 @@ describe("blocks menu", () => {
 		Object.defineProperty(input, "files", { configurable: true, value: [] });
 		fire(input, "change");
 		click("[data-command=image]");
+		const images = () => editor.getJSON().content!.filter(block => block.type === "image");
+
+		expect(images().map(block => block.attrs!.src)).toEqual(["/images/a.png", ""]);
+		const placeholder = document.querySelectorAll<HTMLElement>(".ProseMirror figure.image")[1];
+		await until(() => placeholder.classList.contains("missing"), "the placeholder");
+		expect(placeholder.querySelector(".image-missing")!.textContent).toBe("Image missingChoose image");
+
+		placeholder.querySelector<HTMLButtonElement>(".image-choose")!.click();
 		Object.defineProperty(input, "files", { configurable: true, value: [new File(["new bytes"], "Pulley.png", { type: "image/png" })] });
 		fire(input, "change");
-		const images = () => editor.getJSON().content!.filter(block => block.type === "image");
-		await until(() => images().length > 1, "the added image");
+		await until(() => images()[1].attrs!.src !== "", "the chosen image");
 
 		expect(images().map(block => block.attrs!.src)).toEqual(["/images/a.png", expect.stringMatching(/^\/images\/pulley-/)]);
+	});
+
+	/** Drags or drops the files at the given document position, as jsdom lays nothing out to find it from the pointer nor to place the drop cursor in. */
+	function drag(type: "dragover" | "drop", files: File[], pos: number, inside = -1) {
+		Object.defineProperty(editor.view.dom, "offsetParent", { configurable: true, value: document.body });
+		const posAtCoords = editor.view.posAtCoords;
+		editor.view.posAtCoords = () => ({ pos, inside, affinity: 0 });
+		const items = files.map(file => ({ kind: "file", type: file.type }));
+		const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer: { files, items, types: ["Files"], getData: () => "" } });
+		editor.view.dom.dispatchEvent(event);
+		editor.view.posAtCoords = posAtCoords;
+		return event;
+	}
+	const drop = (files: File[], pos: number) => drag("drop", files, pos);
+
+	it("shows where dragged image files would land", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		const indicator = document.querySelector<HTMLElement>(".drop-indicator")!;
+
+		drag("dragover", [new File(["notes"], "notes.txt", { type: "text/plain" })], 3);
+		expect(indicator.hidden).toBe(true);
+		drag("dragover", [new File(["picture"], "Lever.png", { type: "image/png" })], 3);
+		expect(indicator.hidden).toBe(false);
+		editor.view.dom.dispatchEvent(Object.assign(new Event("dragleave", { bubbles: true }), { relatedTarget: null }));
+		expect(indicator.hidden).toBe(true);
+	});
+
+	it("stores image files dropped into a task and adds them there at the drop position", async () => {
+		editor.commands.setContent([
+			{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Look." }] }, { type: "paragraph", content: [{ type: "text", text: "Answer." }] }] },
+			{ type: "paragraph", content: [{ type: "text", text: "After." }] },
+		]);
+		const event = drop([
+			new File(["lever bytes"], "Lever.png", { type: "image/png" }),
+			new File(["notes"], "notes.txt", { type: "text/plain" }),
+			new File(["pulley bytes"], "Pulley.jpg", { type: "image/jpeg" }),
+		], 6);
+		const task = () => editor.state.doc.child(0).content.content;
+		await until(() => task().some(block => block.type.name === "image"), "the dropped images");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		expect(event.defaultPrevented).toBe(true);
+		expect(task().map(block => block.type.name)).toEqual(["paragraph", "image", "image", "paragraph"]);
+		const [lever, pulley] = task().slice(1, 3).map(block => String(block.attrs.src));
+		expect(lever).toMatch(/^\/images\/lever-[0-9a-f]{8}\.png$/);
+		expect(pulley).toMatch(/^\/images\/pulley-[0-9a-f]{8}\.jpg$/);
+		expect(server.show("other", lever.slice(1))).toBe("lever bytes");
+		expect(server.show("other", pulley.slice(1))).toBe("pulley bytes");
+		expect(editor.state.selection.toJSON()).toEqual({ type: "node", anchor: editor.state.doc.child(0).child(0).nodeSize + 2 });
+	});
+
+	it("fills a placeholder with the first image dropped on it and adds the others after it", async () => {
+		editor.commands.setContent([{ type: "paragraph" }, { type: "image", attrs: { src: "", alt: "", width: 30 } }]);
+		const placeholder = document.querySelector<HTMLElement>(".ProseMirror figure.image")!;
+		await until(() => placeholder.classList.contains("missing"), "the placeholder");
+		const pos = editor.state.doc.child(0).nodeSize;
+		const files = [new File(["lever bytes"], "Lever.png", { type: "image/png" }), new File(["pulley bytes"], "Pulley.png", { type: "image/png" })];
+
+		drag("dragover", files, pos, pos);
+		expect(placeholder.classList.contains("drop-target")).toBe(true);
+		expect(document.querySelector<HTMLElement>(".drop-indicator")!.hidden).toBe(true);
+		editor.view.dom.dispatchEvent(Object.assign(new Event("dragleave", { bubbles: true }), { relatedTarget: null }));
+		expect(placeholder.classList.contains("drop-target")).toBe(false);
+		drag("drop", files, pos, pos);
+		const images = () => editor.getJSON().content!.filter(block => block.type === "image");
+		await until(() => images().length > 1, "the dropped images");
+
+		expect(images().map(block => block.attrs)).toEqual([
+			expect.objectContaining({ src: expect.stringMatching(/^\/images\/lever-/), width: 30 }),
+			expect.objectContaining({ src: expect.stringMatching(/^\/images\/pulley-/), width: 50 }),
+		]);
+	});
+
+	it("leaves drops without image files to the browser", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		const event = drop([new File(["notes"], "notes.txt", { type: "text/plain" })], 3);
+
+		expect(event.defaultPrevented).toBe(false);
+		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["paragraph"]);
 	});
 
 	it("adds tasks without points and turns them on in the block tools", () => {
