@@ -643,6 +643,9 @@ export const ChoiceItem = Node.create({
 	renderHTML({ HTMLAttributes }) {
 		return ["li", mergeAttributes(HTMLAttributes, { class: "choice-item" }), 0];
 	},
+	addKeyboardShortcuts() {
+		return { Enter: ({ editor }) => endListOnEnter(editor, this.name) };
+	},
 	addNodeView() {
 		return ({ node, getPos, editor }) => {
 			const dom = document.createElement("li");

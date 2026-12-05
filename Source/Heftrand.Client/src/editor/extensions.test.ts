@@ -406,6 +406,32 @@ describe("bullet lists", () => {
 	});
 });
 
+describe("multiple choice", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const endOf = (text: string) => {
+		let end = 0;
+		editor!.state.doc.descendants((node, position) => {
+			if (node.isTextblock && node.textContent === text) {
+				end = position + node.nodeSize - 1;
+			}
+		});
+		return end;
+	};
+
+	it("adds the next option with Enter and ends the options with Enter in an empty last option", () => {
+		load(":::task\nWhat do you need?\n\n- [ ] Glue\n:::\n");
+		editor!.commands.setTextSelection(endOf("Glue"));
+
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.insertContent("Scissors");
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.keyboardShortcut("Enter");
+		editor!.commands.insertContent("Explain why.");
+
+		expect(markdown()).toBe(":::task\nWhat do you need?\n\n- [ ] Glue\n- [ ] Scissors\n\nExplain why.\n:::\n");
+	});
+});
+
 describe("timeline", () => {
 	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
 	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
