@@ -1382,6 +1382,33 @@ main {
 	box-shadow: inset 0 -2px var(--accent);
 }
 
+.library[data-view="package"] .library-list .entry {
+	min-height: calc(102px + 1.2rem);
+	padding-left: calc(72px + 1.5rem);
+}
+
+.entry-preview {
+	position: absolute;
+	top: 0.6rem;
+	left: 0.75rem;
+	width: 72px;
+	height: 102px;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	background: white;
+	pointer-events: none;
+}
+
+/* Scales the 210mm wide sheet down to the 72px wide preview. */
+.entry-preview .sheet {
+	zoom: 0.0907;
+	box-shadow: none;
+}
+
+.library-list li.excluded .entry-preview {
+	opacity: 0.45;
+}
+
 .library-list {
 	--grade-column: 5.5rem;
 	--difficulty-column: 7.5rem;

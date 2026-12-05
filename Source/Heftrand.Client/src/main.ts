@@ -205,8 +205,13 @@ function load(markdown: string) {
 	loading = false;
 }
 
+/** The sheet of the open worksheet, as the library shows previews of other sheets before it. */
+function openSheet(): HTMLElement {
+	return element("sheet-header").closest<HTMLElement>(".sheet")!;
+}
+
 function showPrintDetails() {
-	showSheetLook(document.querySelector<HTMLElement>(".sheet")!, meta);
+	showSheetLook(openSheet(), meta);
 	showFooter(typeof meta.footer === "string" ? meta.footer : "");
 	element("sheet-header").querySelector(".solution-label")!.textContent = t("Solution", {}, sheetLanguage(meta.language));
 }
@@ -1338,7 +1343,7 @@ window.addEventListener("afterprint", () => {
 		document.body.classList.remove("printing-package");
 	}
 	document.querySelector(".print-copy")?.remove();
-	delete document.querySelector<HTMLElement>(".sheet")!.dataset.mode;
+	delete openSheet().dataset.mode;
 	document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet";
 });
 const moreMenu = element("more-menu");
@@ -1355,7 +1360,7 @@ window.addEventListener("beforeprint", showPrintDetails);
 /** Registered after the header is filled in, so the copy for "Both" carries the title. The mode moves from the body onto each sheet there, as `[data-mode]` rules match any ancestor. */
 window.addEventListener("beforeprint", () => {
 	if (printing === "both") {
-		const sheet = document.querySelector<HTMLElement>(".sheet")!;
+		const sheet = openSheet();
 		delete document.body.dataset.mode;
 		sheet.dataset.mode = "worksheet";
 		sheet.after(solutionCopy(sheet));
@@ -1399,20 +1404,8 @@ async function printPackage(folder: string, files: string[], version: string) {
 	const printed: NonNullable<typeof printingPackage> = { sheets: [], footers: [], editors: [] };
 	worksheets.forEach((worksheet, index) => {
 		for (const mode of version === "both" ? ["worksheet", "solution"] : [version]) {
-			const sheet = document.createElement("article");
-			sheet.className = "sheet";
-			sheet.dataset.mode = mode;
-			const header = document.createElement("header");
-			header.className = "sheet-header";
-			Object.assign(header.dataset, { title: String(worksheet.meta.title ?? fileName(files[index])), subtitle: String(worksheet.meta.subtitle ?? "") });
-			const label = document.createElement("span");
-			label.className = "solution-label";
-			label.textContent = t("Solution", {}, sheetLanguage(worksheet.meta.language));
-			header.append(label);
-			const content = document.createElement("div");
-			sheet.append(header, content);
-			showSheetLook(sheet, worksheet.meta);
-			printed.editors.push(new Editor({ element: content, extensions, editable: false, content: worksheet.content }));
+			const { sheet, editor } = readOnlySheet(worksheet, files[index], mode);
+			printed.editors.push(editor);
 			printed.sheets.push(sheet);
 			printed.footers.push(sheetFooter(pack.footer, index + 1, worksheets.length));
 		}
@@ -1423,6 +1416,36 @@ async function printPackage(folder: string, files: string[], version: string) {
 	printingPackage = printed;
 	document.body.classList.add("printing-package");
 	window.print();
+}
+
+function readOnlySheet(worksheet: ReturnType<typeof parseWorksheet>, file: string, mode: string): { sheet: HTMLElement; editor: Editor } {
+	const sheet = document.createElement("article");
+	sheet.className = "sheet";
+	sheet.dataset.mode = mode;
+	const header = document.createElement("header");
+	header.className = "sheet-header";
+	Object.assign(header.dataset, { title: String(worksheet.meta.title ?? fileName(file)), subtitle: String(worksheet.meta.subtitle ?? "") });
+	const title = document.createElement("span");
+	title.className = "sheet-title";
+	title.textContent = header.dataset.title!;
+	const subtitle = document.createElement("span");
+	subtitle.className = "sheet-subtitle";
+	subtitle.textContent = header.dataset.subtitle!;
+	const label = document.createElement("span");
+	label.className = "solution-label";
+	label.textContent = t("Solution", {}, sheetLanguage(worksheet.meta.language));
+	header.append(title, subtitle, label);
+	const content = document.createElement("div");
+	sheet.append(header, content);
+	showSheetLook(sheet, worksheet.meta);
+	return { sheet, editor: new Editor({ element: content, extensions, editable: false, content: worksheet.content }) };
+}
+
+/** Shows the worksheet as it looks on screen, scaled down by the library, and returns how to remove it again. */
+async function previewWorksheet(file: string, box: HTMLElement): Promise<() => void> {
+	const { sheet, editor } = readOnlySheet(parseWorksheet(await queue(() => repository!.read(file))), file, "worksheet");
+	box.replaceChildren(sheet);
+	return () => editor.destroy();
 }
 
 /** Waits for the images of the sheets, which their editors read from the repository, so none prints empty. */
@@ -1461,6 +1484,7 @@ element("undo-button").addEventListener("click", () => void undoDelete());elemen
 			delete: file => void deleteWorksheet(file),
 			savePackage: (folder, pack) => void savePackage(folder, pack),
 			print: (folder, files, version) => void printPackage(folder, files, version),
+			preview: previewWorksheet,
 		}, await packagesOf(entries));
 	}
 });

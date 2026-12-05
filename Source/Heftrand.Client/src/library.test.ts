@@ -26,7 +26,8 @@ const sortBy = (value: string) => {
 	sort.value = value;
 	fire(sort, "change");
 };
-const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn(), print: vi.fn() };
+const removePreview = vi.fn();
+const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn(), print: vi.fn(), preview: vi.fn(async (_file: string, _box: HTMLElement) => removePreview) };
 const newButton = document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
@@ -379,6 +380,22 @@ describe("package of a folder", () => {
 		folder("All worksheets");
 		folder("Fractions");
 		expect([excluded(), topic("Test").checked, print.disabled]).toEqual([[], true, false]);
+	});
+
+	it("previews each worksheet of the package in its row and removes the previews when the rows change", async () => {
+		const settled = () => new Promise(resolve => setTimeout(resolve));
+		await settled();
+		removePreview.mockClear();
+		expect(actions.preview.mock.calls.map(([file, box]) => [file, box.closest("li")!.querySelector("strong")!.textContent])).toEqual([
+			["Fractions/test.md", "Test"],
+			["Fractions/adding.md", "Adding"],
+			["Fractions/basics.md", "Basics"],
+		]);
+
+		folder("All worksheets");
+		await settled();
+
+		expect([removePreview.mock.calls.length, document.querySelectorAll(".entry-preview").length]).toEqual([3, 0]);
 	});
 
 	it("hides the topics when no worksheet of the package has one", () => {

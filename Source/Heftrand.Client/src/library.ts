@@ -48,7 +48,18 @@ let folder = "";
 let menuEntry: Entry | undefined;
 /** The worksheet dragged to a new place in its package. */
 let dragged: string | undefined;
-let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined, print: () => undefined };
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined, print: () => undefined, preview: async () => () => undefined };
+/** Each removes a preview of a row shown before. */
+let previews: Promise<() => void>[] = [];
+/** Previews only the worksheets scrolled into view, since each needs an editor of its own. */
+const previewObserver = typeof IntersectionObserver === "undefined" ? undefined : new IntersectionObserver(observed => {
+	for (const { target, isIntersecting } of observed) {
+		if (isIntersecting) {
+			previewObserver!.unobserve(target);
+			showPreview(target as HTMLElement);
+		}
+	}
+});
 
 export interface LibraryActions {
 	open(file: string): void;
@@ -61,6 +72,8 @@ export interface LibraryActions {
 	savePackage(folder: string, pack: Package): void;
 	/** Prints the worksheets of a package in their order as worksheets, solutions or both. */
 	print(folder: string, files: string[], version: string): void;
+	/** Shows the first page of a worksheet in the box and resolves to how to remove it again. */
+	preview(file: string, box: HTMLElement): Promise<() => void>;
 }
 
 export function entryOf(file: string, meta: Record<string, unknown>, changed?: Date): Entry {
@@ -255,6 +268,11 @@ function showEntries() {
 	list.classList.toggle("without-difficulty", !matches.some(entry => entry.difficulty));
 	list.classList.toggle("without-topics", !matches.some(entry => entry.topics.length > 0));
 	const groups = [...new Set(matches.map(entry => entry.folder))].sort((a, b) => a.localeCompare(b));
+	previewObserver?.disconnect();
+	for (const removal of previews) {
+		void removal.then(remove => remove());
+	}
+	previews = [];
 	list.replaceChildren(...matches.length === 0 ? [] : [
 		columns(),
 		...groups.flatMap(group => [
@@ -356,8 +374,21 @@ function row(entry: Entry): HTMLLIElement {
 	item.append(button, more);
 	if (folder) {
 		enableReorder(item, entry);
+		const preview = document.createElement("div");
+		preview.className = "entry-preview";
+		preview.dataset.file = entry.file;
+		item.append(preview);
+		if (previewObserver) {
+			previewObserver.observe(preview);
+		} else {
+			showPreview(preview);
+		}
 	}
 	return item;
+}
+
+function showPreview(box: HTMLElement) {
+	previews.push(actions.preview(box.dataset.file!, box).catch(() => () => undefined));
 }
 
 /** Dropping on the upper half of a worksheet puts the dragged one before it, on the lower half after it. */

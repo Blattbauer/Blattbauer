@@ -261,7 +261,7 @@ describe("library", () => {
 		expect(server.show(repository, "Physics/levers.md")).not.toContain(":::task");
 		expect(server.show(repository, "Physics/levers.md")).toMatch(/^---\ntitle: Levers\nsubject: Physics\n/);
 		expect(server.show(repository, "Physics/levers.md")).not.toContain("grade:");
-		expect((document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor.getJSON().content).toEqual([{ type: "paragraph" }]);
+		expect((document.querySelector("main .ProseMirror") as HTMLElement & { editor: Editor }).editor.getJSON().content).toEqual([{ type: "paragraph" }]);
 	});
 
 	it("keeps the title and the order of a folder in its package file, which is no worksheet", async () => {
@@ -282,12 +282,19 @@ describe("library", () => {
 		expect(packageTitle.value).toBe("Mechanics");
 	});
 
+	it("previews the worksheets of a package with their content", async () => {
+		const previews = () => [...document.querySelectorAll(".entry-preview")].map(box => [box.querySelector(".sheet-title")?.textContent, box.querySelector(".sheet")?.getAttribute("data-mode"), box.querySelector(".ProseMirror")?.textContent]);
+		await until(() => previews().every(([title]) => title), "the previews");
+
+		expect(previews()).toEqual([["Levers", "worksheet", ""], ["Forces", "worksheet", "Push and pull."]]);
+	});
+
 	it("prints a package with a cover page and each worksheet and its solution on pages of their own", async () => {
 		const footer = element<HTMLInputElement>("package-footer");
 		footer.value = "Blatt {worksheet} von {worksheets}";
 		fire(footer, "change");
 		element("package-print-menu").querySelector<HTMLInputElement>("[name=package-version][value=both]")!.click();
-		let during: { cover?: string; sheets?: (string | undefined)[][]; rules?: string; body?: boolean; openSheetFirst?: boolean } = {};
+		let during: { cover?: string; sheets?: (string | undefined)[][]; rules?: string; body?: boolean } = {};
 		const print = vi.spyOn(window, "print").mockImplementation(() => {
 			window.dispatchEvent(new Event("beforeprint"));
 			const sheets = [...element("package-sheets").querySelectorAll<HTMLElement>(".sheet")];
@@ -295,9 +302,7 @@ describe("library", () => {
 				cover: element("package-sheets").querySelector(".package-cover")!.textContent!,
 				sheets: sheets.map(sheet => [sheet.querySelector<HTMLElement>(".sheet-header")!.dataset.title, sheet.dataset.mode, sheet.dataset.page, sheet.querySelector(".ProseMirror")?.textContent]),
 				rules: [...document.head.querySelectorAll("style")].map(style => style.textContent).join(""),
-				body: document.body.classList.contains("printing-package"),
-				openSheetFirst: document.querySelector(".sheet") === element("sheet-header").closest(".sheet"),
-			};
+				body: document.body.classList.contains("printing-package"),			};
 			window.dispatchEvent(new Event("afterprint"));
 		});
 		element("package-print-now").click();
@@ -313,7 +318,7 @@ describe("library", () => {
 		]);
 		expect(during.rules).toContain("@bottom-center { content: \"Blatt 1 von 2\";");
 		expect(during.rules).toContain("@bottom-center { content: \"Blatt 2 von 2\";");
-		expect([during.body, during.openSheetFirst]).toEqual([true, true]);
+		expect(during.body).toBe(true);
 		expect([element("package-sheets").children.length, document.body.classList.contains("printing-package")]).toEqual([0, false]);
 		await until(() => server.show(repository, "Physics/_package.md")?.includes("footer"), "the footer");
 	});
