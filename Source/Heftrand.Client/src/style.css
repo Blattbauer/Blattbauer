@@ -3009,12 +3009,17 @@ body.dragging {
 	outline: 1px dashed var(--line);
 }
 
-.figure-drawing .figure-selected :is(line, polygon, path, circle) {
+.figure-drawing .figure-selected:not([data-color]) :is(line, polygon, path, circle) {
 	stroke: var(--accent);
 }
 
-.figure-drawing text.figure-selected {
+.figure-drawing text.figure-selected:not([data-color]) {
 	fill: var(--accent);
+}
+
+/** A glow instead of the accent colour, so a chosen colour shows right away. */
+.figure-drawing .figure-selected[data-color] {
+	filter: drop-shadow(0 0 0.06px var(--accent));
 }
 
 .figure-end {
