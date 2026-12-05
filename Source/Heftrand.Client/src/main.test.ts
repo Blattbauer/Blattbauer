@@ -164,6 +164,7 @@ describe("first worksheet", () => {
 
 		expect(server.show(repository, "adding-fractions.md")).toBeUndefined();
 		expect(details.folder.value).toBe("Mathematics/Grade 6");
+		expect(location.search).toBe("?file=Mathematics/Grade%206/adding-fractions.md");
 	});
 });
 

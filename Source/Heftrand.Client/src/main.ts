@@ -208,8 +208,9 @@ async function open(file: string) {
 	await showHistory();
 }
 
-/** Refreshes everything that lists the worksheets: the name in the header, the suggestions in the details and the library. */
+/** Refreshes everything that lists the worksheets: the name in the header, the address, the suggestions in the details and the library. */
 async function showFiles() {
+	showInAddress(currentFile);
 	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : t("No worksheet");
 	element("file-folder").textContent = folderOf(currentFile).split("/").join(" / ");
 	const entries = await catalog();
@@ -231,6 +232,34 @@ async function catalog(): Promise<Entry[]> {
 		entries.push(entryOf(file, readMeta(await repository!.read(file)), changes?.get(file)));
 	}
 	return entries;
+}
+
+/** Keeps the worksheet in the address, so reloading the page opens it again; the slashes of its folders stay readable. */
+function showInAddress(file: string | undefined) {
+	const address = new URL(location.href);
+	address.search = file ? `?file=${encodeURIComponent(file).replaceAll("%2F", "/")}` : "";
+	history.replaceState(history.state, "", address);
+}
+
+const positionKey = "heftrand.position";
+
+/** Kept for this tab only, so a reload returns to the same place without the place ending up in shared links. */
+function rememberPosition() {
+	if (currentFile) {
+		const { from, to } = editor.state.selection;
+		sessionStorage.setItem(positionKey, JSON.stringify({ file: currentFile, scroll: scrollY, from, to }));
+	}
+}
+
+function restorePosition(file: string) {
+	const position = JSON.parse(sessionStorage.getItem(positionKey) ?? "null") as { file: string; scroll: number; from: number; to: number } | null;
+	sessionStorage.removeItem(positionKey);
+	if (position?.file !== file) {
+		return;
+	}
+	const size = editor.state.doc.content.size;
+	editor.chain().setTextSelection({ from: Math.min(position.from, size), to: Math.min(position.to, size) }).focus(null, { scrollIntoView: false }).run();
+	requestAnimationFrame(() => scrollTo(0, position.scroll));
 }
 
 function fileName(file: string): string {
@@ -516,6 +545,8 @@ async function deleteWorksheet(file: string) {
 }
 
 async function connect(settings: Settings) {
+	// Read before the sync below shows the files and with them the address.
+	const shown = new URLSearchParams(location.search).get("file");
 	setStatus(t("Opening repository…"), "busy");
 	try {
 		repository = await Repository.open(settings);
@@ -523,7 +554,10 @@ async function connect(settings: Settings) {
 		await queue(() => repository!.commit("Update worksheets"));
 		const synced = navigator.onLine && await sync();
 		const files = await repository.listWorksheets();
-		if (files.length > 0) {
+		if (shown && files.includes(shown)) {
+			await open(shown);
+			restorePosition(shown);
+		} else if (files.length > 0) {
 			await open(files[0]);
 		} else {
 			await showFiles();
@@ -1028,6 +1062,7 @@ window.addEventListener("keydown", event => {
 		}
 	}
 });
+window.addEventListener("pagehide", rememberPosition);
 window.addEventListener("beforeunload", event => {
 	if (saveTimer !== undefined) {
 		void save();
