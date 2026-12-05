@@ -10,7 +10,13 @@ const grade = field<HTMLSelectElement>("grade");
 const language = field<HTMLSelectElement>("language");
 const listeners: ((key: DetailKey) => void)[] = [];
 const closedSectionsKey = "heftrand.closed-detail-sections";
+const folderMenu = document.getElementById("folder-menu")!;
+const folderSearch = document.getElementById("folder-search") as HTMLInputElement;
+const folderList = document.getElementById("folder-list")!;
+const folderNew = document.getElementById("folder-new")!;
+const newFolderName = document.getElementById("folder-new-name") as HTMLInputElement;
 let topics: string[] = [];
+let knownFolders: string[] = [];
 
 /** Turns any typed folder into the form used in paths: no empty, current or parent folders, `/` as separator. */
 export function normalizeFolder(folder: string): string {
@@ -31,6 +37,7 @@ export function detailFolder(): string {
 
 export function showDetails(meta: Record<string, unknown>, folder: string) {
 	field<HTMLInputElement>("folder").value = folder;
+	showFolderName();
 	const value = meta.grade === undefined || meta.grade === null ? "" : String(meta.grade);
 	if (![...grade.options].some(option => option.value === value)) {
 		grade.add(new Option(value, value));
@@ -93,10 +100,76 @@ export function applyDetail(meta: Record<string, unknown>, key: Exclude<DetailKe
 }
 
 export function setSuggestions(folders: string[], knownTopics: string[]) {
-	const fill = (id: string, values: string[]) =>
-		document.getElementById(id)!.replaceChildren(...values.map(value => new Option(value)));
-	fill("folder-suggestions", folders);
-	fill("topic-suggestions", knownTopics);
+	knownFolders = folders;
+	document.getElementById("topic-suggestions")!.replaceChildren(...knownTopics.map(value => new Option(value)));
+}
+
+/** Sorts by the names of the folders, so every folder follows its parent even when a sibling's name sorts between them. */
+function byPath(a: string, b: string): number {
+	const [first, second] = [a.split("/"), b.split("/")];
+	for (let index = 0; index < Math.min(first.length, second.length); index++) {
+		const order = first[index].localeCompare(second[index]);
+		if (order !== 0) {
+			return order;
+		}
+	}
+	return first.length - second.length;
+}
+
+/** Shows the folders as a tree, or as full paths while searching, since a match may sit deep in another folder. */
+function showFolders() {
+	const query = folderSearch.value.trim().toLowerCase();
+	const current = field<HTMLInputElement>("folder").value;
+	const folders = query
+		? knownFolders.filter(folder => folder.toLowerCase().includes(query))
+		: ["", ...knownFolders];
+	folderList.replaceChildren(...folders.sort(byPath).map(folder => {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.dataset.folder = folder;
+		button.style.setProperty("--depth", String(query ? 0 : folder.split("/").length - 1));
+		button.setAttribute("aria-current", String(folder === current));
+		const name = document.createElement("span");
+		name.textContent = !folder ? t("Without folder") : query ? folder.split("/").join(" / ") : folder.slice(folder.lastIndexOf("/") + 1);
+		button.append(icon("folder"), name);
+		button.addEventListener("click", () => pickFolder(folder));
+		const item = document.createElement("li");
+		item.append(button);
+		return item;
+	}));
+}
+
+function icon(name: string): SVGSVGElement {
+	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	svg.classList.add("icon");
+	const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+	use.setAttribute("href", `#i-${name}`);
+	svg.append(use);
+	return svg;
+}
+
+function showFolderName() {
+	document.getElementById("folder-name")!.textContent = field<HTMLInputElement>("folder").value.split("/").join(" / ") || t("Without folder");
+}
+
+function pickFolder(folder: string) {
+	folderMenu.hidePopover();
+	if (folder === field<HTMLInputElement>("folder").value) {
+		return;
+	}
+	field<HTMLInputElement>("folder").value = folder;
+	showFolderName();
+	field<HTMLInputElement>("folder").dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function showNewFolder(shown: boolean) {
+	folderNew.hidden = shown;
+	newFolderName.hidden = !shown;
+	if (shown) {
+		const current = field<HTMLInputElement>("folder").value;
+		newFolderName.value = current ? `${current}/` : "";
+		newFolderName.focus();
+	}
 }
 
 function showTopics() {
@@ -163,3 +236,31 @@ form.addEventListener("change", event => {
 });
 field<HTMLTextAreaElement>("description").addEventListener("input", () => changed("description"));
 field<HTMLInputElement>("footer").addEventListener("input", () => changed("footer"));
+folderMenu.addEventListener("toggle", event => {
+	if ((event as ToggleEvent).newState === "open") {
+		folderSearch.value = "";
+		showNewFolder(false);
+		showFolders();
+		folderSearch.focus();
+	}
+});
+folderSearch.addEventListener("input", showFolders);
+folderNew.addEventListener("click", () => showNewFolder(true));
+newFolderName.addEventListener("keydown", event => {
+	if (event.key === "Enter") {
+		event.preventDefault();
+		pickFolder(normalizeFolder(newFolderName.value));
+	}
+});
+/** Arrow keys walk from the search through the folders to the new folder, as in a list. */
+folderMenu.addEventListener("keydown", event => {
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+		return;
+	}
+	const items = [...folderMenu.querySelectorAll<HTMLElement>("input, button")].filter(item => !item.hidden);
+	const next = items[items.indexOf(document.activeElement as HTMLElement) + (event.key === "ArrowDown" ? 1 : -1)];
+	if (next) {
+		event.preventDefault();
+		next.focus();
+	}
+});

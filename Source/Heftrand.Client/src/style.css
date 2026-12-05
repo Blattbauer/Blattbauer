@@ -1045,6 +1045,66 @@ main {
 	color: var(--muted);
 }
 
+.details .folder-button {
+	justify-content: flex-start;
+	color: var(--ink);
+	text-align: left;
+}
+
+.folder-button span {
+	flex: auto;
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+
+.folder-menu {
+	width: 17rem;
+}
+
+.folder-menu input {
+	width: 100%;
+}
+
+.folder-list {
+	margin: 0.35rem 0;
+	padding: 0;
+	list-style: none;
+}
+
+.folder-list button,
+.folder-new {
+	width: 100%;
+	padding: 0.35rem 0.5rem 0.35rem calc(0.5rem + var(--depth, 0) * 1rem);
+	border-color: transparent;
+	background: transparent;
+	text-align: left;
+}
+
+.folder-list button:hover,
+.folder-new:hover {
+	background: var(--hover);
+}
+
+.folder-list [aria-current="true"] {
+	background: #e5eefc;
+	color: var(--accent);
+	font-weight: 500;
+}
+
+.folder-new {
+	color: var(--accent);
+	border-top-color: var(--line);
+	border-radius: 0;
+}
+
+.folder-new[hidden] {
+	display: none;
+}
+
+.folder-menu .hint {
+	margin: 0.35rem 0.5rem 0.15rem;
+}
+
 .library-body {
 	flex: 1;
 	min-height: 0;

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fire, loadPage, press } from "./test/page";
+import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
 
 loadPage();
+addMissingBrowserApis();
 const details = await import("./details");
 const form = document.getElementById("details") as HTMLFormElement;
 const field = <T extends HTMLElement>(name: string) => form.elements.namedItem(name) as unknown as T;
@@ -183,10 +184,77 @@ describe("topics", () => {
 	});
 });
 
-it("offers the folders and topics in use as suggestions", () => {
-	details.setSuggestions(["Mathematics", "Physics"], ["Fractions"]);
+it("offers the topics in use as suggestions", () => {
+	details.setSuggestions([], ["Fractions"]);
 
-	const options = (id: string) => [...document.querySelectorAll<HTMLOptionElement>(`#${id} option`)].map(option => option.value);
-	expect(options("folder-suggestions")).toEqual(["Mathematics", "Physics"]);
-	expect(options("topic-suggestions")).toEqual(["Fractions"]);
+	expect([...document.querySelectorAll<HTMLOptionElement>("#topic-suggestions option")].map(option => option.value)).toEqual(["Fractions"]);
+});
+
+describe("folder menu", () => {
+	const menu = document.getElementById("folder-menu")!;
+	const search = document.getElementById("folder-search") as HTMLInputElement;
+	const newName = document.getElementById("folder-new-name") as HTMLInputElement;
+	const shown = () => [...document.querySelectorAll<HTMLButtonElement>("#folder-list button")].map(button => button.textContent);
+	const folderButton = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("#folder-list button")].find(button => button.textContent === name)!;
+
+	function open() {
+		menu.showPopover();
+		menu.dispatchEvent(Object.assign(new Event("toggle"), { newState: "open" }));
+	}
+
+	beforeEach(() => {
+		details.setSuggestions(["Physics", "Mathematics-old", "Mathematics/Grade 6", "Mathematics"], []);
+		details.showDetails({}, "Mathematics/Grade 6");
+	});
+
+	it("shows the folders as a tree with the worksheet's folder marked", () => {
+		open();
+
+		expect(document.getElementById("folder-name")!.textContent).toBe("Mathematics / Grade 6");
+		expect(shown()).toEqual(["Without folder", "Mathematics", "Grade 6", "Mathematics-old", "Physics"]);
+		expect(folderButton("Grade 6").style.getPropertyValue("--depth")).toBe("1");
+		expect(folderButton("Grade 6").getAttribute("aria-current")).toBe("true");
+		expect(document.activeElement).toBe(search);
+	});
+
+	it("moves the worksheet to the chosen folder and closes", () => {
+		open();
+		folderButton("Without folder").click();
+
+		expect(changes).toEqual(["folder"]);
+		expect(details.detailFolder()).toBe("");
+		expect(document.getElementById("folder-name")!.textContent).toBe("Without folder");
+		expect("popoverOpen" in menu.dataset).toBe(false);
+	});
+
+	it("shows the full path of the folders that match the search", () => {
+		open();
+		search.value = "grade";
+		fire(search, "input");
+
+		expect(shown()).toEqual(["Mathematics / Grade 6"]);
+	});
+
+	it("moves the worksheet into a new folder, starting from its folder", () => {
+		open();
+		document.getElementById("folder-new")!.click();
+
+		expect(newName.hidden).toBe(false);
+		expect(newName.value).toBe("Mathematics/Grade 6/");
+		expect(document.activeElement).toBe(newName);
+		newName.value = "Mathematics / Grade 7 /";
+		expect(press(newName, "Enter").defaultPrevented).toBe(true);
+		expect(changes).toEqual(["folder"]);
+		expect(details.detailFolder()).toBe("Mathematics/Grade 7");
+	});
+
+	it("walks through the menu with the arrow keys", () => {
+		open();
+		press(search, "ArrowDown");
+		expect(document.activeElement).toBe(folderButton("Without folder"));
+		press(document.activeElement!, "ArrowDown");
+		press(document.activeElement!, "ArrowUp");
+		press(document.activeElement!, "ArrowUp");
+		expect(document.activeElement).toBe(search);
+	});
 });

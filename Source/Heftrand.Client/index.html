@@ -40,6 +40,8 @@
 		<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
 		<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
 		<symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></symbol>
+		<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+		<symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></symbol>
 		<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 		<symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M6 12h12"/></symbol>
 		<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></symbol>
@@ -294,10 +296,17 @@
 				<details data-section="filing" open>
 					<summary><svg class="icon small"><use href="#i-chevron"/></svg><h2>Filing</h2><span class="summary"></span></summary>
 					<div class="field">
-						<span class="field-label"><label for="folder">Folder</label><button type="button" class="info-button" popovertarget="folder-info" aria-label="More about the folder"><svg class="icon small"><use href="#i-info"/></svg></button></span>
-						<input id="folder" name="folder" list="folder-suggestions" placeholder="Mathematics/Grade 6">
+						<span id="folder-label" class="field-label">Folder</span>
+						<button type="button" id="folder-button" class="folder-button" popovertarget="folder-menu" aria-labelledby="folder-label folder-name"><svg class="icon"><use href="#i-folder"/></svg><span id="folder-name"></span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+						<input type="hidden" id="folder" name="folder">
 					</div>
-					<p id="folder-info" class="menu info" popover>Separate subfolders with /. Moving a worksheet starts a new version history.</p>
+					<div id="folder-menu" class="menu folder-menu" popover>
+						<input id="folder-search" type="search" placeholder="Search folders" aria-label="Search folders" autocomplete="off">
+						<ul id="folder-list" class="folder-list"></ul>
+						<button type="button" id="folder-new" class="folder-new"><svg class="icon"><use href="#i-folder-plus"/></svg>New folder…</button>
+						<input id="folder-new-name" aria-label="Path of the new folder, subfolders separated by /" autocomplete="off" hidden>
+						<p class="hint">Moving a worksheet starts a new version history.</p>
+					</div>
 				</details>
 				<details data-section="classification" open>
 					<summary><svg class="icon small"><use href="#i-chevron"/></svg><h2>Classification</h2><span class="summary"></span></summary>
@@ -356,7 +365,6 @@
 					<label>Footer<input name="footer" placeholder="Page {page} of {pages}"></label>
 					<p class="hint tokens"><span><code>{page}</code> page number</span><span><code>{pages}</code> number of pages</span><span><code>{date}</code> date of printing</span></p>
 				</details>
-				<datalist id="folder-suggestions"></datalist>
 				<datalist id="topic-suggestions"></datalist>
 			</form>
 		</aside>
