@@ -121,6 +121,15 @@ describe("formula popover with MathLive", () => {
 		expect(localStorage.getItem("heftrand.latexSourceOpen")).toBe("false");
 	});
 
+	it("offers a sum, a product and an integral key on the numbers keyboard", async () => {
+		await open("x");
+		const [numbers] = window.mathVirtualKeyboard.layouts as [{ rows: { latex?: string }[][] }];
+		const keys = numbers.rows.flat().map(key => typeof key === "string" ? key : key.latex);
+
+		expect(keys).toEqual(expect.arrayContaining(["\\sum_{#?}^{#?}", "\\prod_{#?}^{#?}", "\\int_{#?}^{#?}"]));
+		press(popover().querySelector("math-field")!, "Escape");
+	});
+
 	it("confirms with the return key of the virtual keyboard, but not when the field only loses focus", async () => {
 		const { result, field } = await open("x");
 		let settled = false;

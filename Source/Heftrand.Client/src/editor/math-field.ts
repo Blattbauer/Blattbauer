@@ -1,5 +1,6 @@
 import type { MathfieldElement } from "mathlive";
 import { language, t } from "../i18n";
+import { numbersLayout } from "./math-keyboard";
 import type { RichField } from "./popover";
 
 let loading: Promise<RichField> | undefined;
@@ -19,6 +20,7 @@ export function visualFormula(): Promise<RichField> | null {
 		MathfieldElement.soundsDirectory = null;
 		MathfieldElement.locale = language;
 		MathfieldElement.decimalSeparator = language === "de" ? "," : ".";
+		window.mathVirtualKeyboard.layouts = [numbersLayout, "symbols", "alphabetic", "greek"];
 		return { label: t("Formula"), create: value => mathField(new MathfieldElement(), value) };
 	}, (error: unknown) => {
 		loading = undefined;
