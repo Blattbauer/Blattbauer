@@ -18,6 +18,7 @@ import { Figure } from "./figure-view";
 import { visualFormula } from "./math-field";
 import { Maths } from "./maths";
 import { editValue, editValueAndWidth, type EditOptions } from "./popover";
+import { StampCard } from "./stamp-card";
 
 type GetPos = () => number | undefined;
 
@@ -2254,6 +2255,7 @@ export const extensions = [
 	ScoreLine,
 	ScoreElement,
 	GradingScaleNode,
+	StampCard,
 	Timeline,
 	TimelineEntry,
 	TimelineTime,

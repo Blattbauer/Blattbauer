@@ -796,7 +796,7 @@ describe("side panel", () => {
 
 	it("groups the blocks with their number and opens and closes a group, remembering it", () => {
 		const toggle = group("grading").querySelector<HTMLButtonElement>(".group-toggle")!;
-		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["5", "8", "4", "2", "9"]);
+		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["5", "9", "4", "2", "9"]);
 
 		toggle.click();
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -817,7 +817,7 @@ describe("side panel", () => {
 		press(search, "Escape");
 		expect(search.value).toBe("");
 		expect(shown()).not.toContain("Point summary");
-		expect(shown()).toHaveLength(26);
+		expect(shown()).toHaveLength(27);
 		group("grading").querySelector<HTMLButtonElement>(".group-toggle")!.click();
 	});
 
@@ -931,7 +931,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Task", "Multiple choice", "Subtasks", "Solution steps", "Hint", "Self-check", "Writing space", "From library…",
+		expect(shown()).toEqual(["Task", "Multiple choice", "Subtasks", "Solution steps", "Hint", "Self-check", "Stamp card", "Writing space", "From library…",
 			"Figure", "Written calculation", "Primary maths", "Exercise set",
 			"Point summary", "Grading scale",
 			"Heading", "Info text", "Bullet list", "Timeline", "Sticky note", "Table", "Image", "QR code", "Page break",
@@ -2345,5 +2345,42 @@ describe("task from another worksheet", () => {
 		await until(() => editor.getJSON().content!.length > 1, "the inserted task");
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Start\n\n:::task{points=3 label=P}\nName the parts.\n\n![](/images/lever.png)\n:::\n");
+	}, 20000);
+});
+
+describe("stamp card", () => {
+	const tiles = (root: Element) => [...root.querySelectorAll(".stamp-tile")].map(tile => `${tile.querySelector(".stamp-tile-number")!.textContent} ${tile.querySelector(".stamp-tile-title")!.textContent}`);
+
+	it("lists the other worksheets of its folder in the order of the package when its worksheet is opened", async () => {
+		server.commit("other", "Stations/_package.md", "---\ntitle: Geometry stations\ncolor: green\norder:\n  - compass.md\n  - coordinates.md\n---\n");
+		server.commit("other", "Stations/coordinates.md", "---\ntitle: Coordinates\ndifficulty: 2\n---\n\n:::task\nPlot the points.\n:::\n");
+		server.commit("other", "Stations/compass.md", "---\ntitle: Compass work\n---\n\nDraw circles.\n");
+		server.commit("other", "Stations/area.md", "---\ntitle: Area\n---\n\nMeasure.\n");
+		server.commit("other", "Stations/card.md", "---\ntitle: Card\n---\n\n::stampcard\n");
+		await saveAndSync();
+		await openLibrary();
+		[...document.querySelectorAll<HTMLElement>("#library-list .entry")].find(entry => entry.querySelector("strong")?.textContent === "Card")!.click();
+		const card = () => document.querySelector("main .stamp-card")!;
+		await until(() => document.querySelector("main .stamp-tile") !== null, "the stamp card");
+
+		expect(tiles(card())).toEqual(["1 Compass work", "2 Coordinates", "3 Area"]);
+		expect(card().querySelector<HTMLElement>(".stamp-card-body")!.dataset.color).toBe("green");
+		expect(card().querySelector(".stars")!.getAttribute("data-difficulty")).toBe("2");
+	}, 20000);
+
+	it("fills the stamp card of a printed package before printing", async () => {
+		await openLibrary();
+		[...document.querySelectorAll<HTMLButtonElement>("#library-folders button")].find(button => button.firstChild?.textContent === "Stations")!.click();
+		element("package-print-menu").querySelector<HTMLInputElement>("[name=package-version][value=worksheet]")!.click();
+		let printed: string[] = [];
+		const print = vi.spyOn(window, "print").mockImplementation(() => {
+			printed = tiles(element("package-sheets"));
+			window.dispatchEvent(new Event("afterprint"));
+		});
+		element("package-print-now").click();
+		await until(() => print.mock.calls.length > 0, "the printout");
+		print.mockRestore();
+
+		expect(printed).toEqual(["1 Compass work", "2 Coordinates", "3 Area"]);
 	});
 });

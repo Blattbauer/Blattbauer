@@ -12,6 +12,7 @@ import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { mathsTemplates, renderMaths } from "./editor/maths";
 import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
+import { setStampCardFile, setStampCardSource, stampCardsLoaded } from "./editor/stamp-card";
 import { enableSlashMenu } from "./editor/slash-menu";
 import { showTableTools } from "./editor/table";
 import { enableTextTools } from "./editor/text-tools";
@@ -21,12 +22,12 @@ import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, s
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
-import { type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
+import { inPackageOrder, type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
 import { Repository, type Settings } from "./git/repository";
 import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
 import { showLicenses } from "./licenses";
-import { type BankTask, pickTask, tasksIn } from "./task-bank";
+import { type BankTask, firstLine, pickTask, tasksIn } from "./task-bank";
 
 translatePage(document.body);
 /** Each sheet sets the label of its hints in its own language; this is the label before a worksheet is loaded. */
@@ -207,6 +208,7 @@ function load(markdown: string) {
 	subject.value = String(meta.subject ?? "");
 	showDetails(meta, folderOf(currentFile));
 	showPrintDetails();
+	setStampCardFile(editor, currentFile);
 	loading = true;
 	editor.commands.setContent(worksheet.content);
 	loading = false;
@@ -362,6 +364,7 @@ async function moveTo(folder: string) {
 	const to = await unusedFileName(folder, fileName(from));
 	await queue(() => repository!.move(from, to));
 	currentFile = to;
+	setStampCardFile(editor, to);
 	const named = detailsOfFolder(folder);
 	if (!subject.value.trim() && named.subject) {
 		subject.value = named.subject;
@@ -884,6 +887,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	get selfCheck(): JSONContent {
 		return { type: "selfCheck", attrs: { seed: Math.floor(Math.random() * 1000000) } };
 	},
+	stampCard: { type: "stampCard" },
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	/** Each new set gets its own numbers, also when it is dragged in. */
 	get exercises(): JSONContent {
@@ -913,6 +917,7 @@ const commands: Record<string, () => void> = {
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
 	score: () => insertAfterCurrentBlock(blockTemplates.score),
 	selfCheck: () => insertAfterCurrentBlock(blockTemplates.selfCheck),
+	stampCard: () => insertAfterCurrentBlock(blockTemplates.stampCard),
 	grades: () => insertAfterCurrentBlock({ type: "gradingScale" }),
 	taskBank: async () => {
 		const tasks: BankTask[] = [];
@@ -1263,6 +1268,24 @@ element("block-delete").addEventListener("click", () => selected && deleteBlock(
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));
 
 setImageSource(async path => repository && await queue(() => repository!.readBinary(path.slice(1))));
+setStampCardSource(file => queue(async () => {
+	const folder = folderOf(file);
+	const read = (path: string) => repository?.read(path).catch(() => "") ?? Promise.resolve("");
+	const pack = parsePackage(folder ? await read(`${folder}/${packageFile}`) : "");
+	const others = (await repository?.listWorksheets() ?? []).filter(other => other !== file && folderOf(other) === folder);
+	const sheets = await Promise.all(others.map(async other => {
+		const markdown = await read(other);
+		return { ...entryOf(other, readMeta(markdown)), markdown };
+	}));
+	return {
+		color: pack.color,
+		sheets: inPackageOrder(sheets, pack.order).map(sheet => ({
+			title: sheet.title,
+			difficulty: Number(sheet.difficulty) || 0,
+			tasks: tasksIn(sheet, sheet.markdown).map(({ task }) => ({ title: firstLine(task) || t("Task"), difficulty: Number(task.attrs?.difficulty) || 0 })),
+		})),
+	};
+}));
 let replacing: PmNode | undefined;
 const imageMenu = element("image-menu");
 const imageSearch = element<HTMLInputElement>("image-search");
@@ -1726,7 +1749,7 @@ async function printPackage(folder: string, files: string[], version: string) {
 	});
 	const container = element("package-sheets");
 	container.replaceChildren(cover, ...printed.sheets);
-	await imagesLoaded(container, worksheets.map(worksheet => worksheet.content));
+	await Promise.all([imagesLoaded(container, worksheets.map(worksheet => worksheet.content)), stampCardsLoaded(container)]);
 	printingPackage = printed;
 	document.body.classList.add("printing-package");
 	window.print();
@@ -1752,7 +1775,7 @@ function readOnlySheet(worksheet: ReturnType<typeof parseWorksheet>, file: strin
 	const content = document.createElement("div");
 	sheet.append(header, content);
 	showSheetLook(sheet, worksheet.meta);
-	return { sheet, editor: new Editor({ element: content, extensions, editable: false, content: worksheet.content }) };
+	return { sheet, editor: new Editor({ element: content, extensions, editable: false, content: worksheet.content, onBeforeCreate: ({ editor }) => setStampCardFile(editor, file) }) };
 }
 
 /** Shows the worksheet as it looks on screen, scaled down by the library, and returns how to remove it again. */

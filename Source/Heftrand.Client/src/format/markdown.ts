@@ -231,6 +231,11 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (exercises) {
 				return exercises;
 			}
+			const { per = "sheet", columns: stampColumns = "3", ...otherStamps } = node.attributes ?? {};
+			if (node.name === "stampcard" && !inTask && Object.keys(otherStamps).length === 0 && !node.children?.length
+				&& (stampCardModes as readonly (string | null)[]).includes(per) && isWhole(stampColumns, minStampColumns, maxStampColumns)) {
+				return { type: "stampCard", attrs: { per, columns: Number(stampColumns) } };
+			}
 			break;
 		}
 		case "table":
@@ -418,6 +423,11 @@ function exercisesOf(attributes: Record<string, string | null | undefined>): JSO
 		attrs: { kind, count: Number(count), columns: Number(columns), seed: Number(seed), ...byTable ? { tables: tables ?? defaultTables } : { max: Number(max ?? exerciseRanges[kind]) } },
 	};
 }
+
+/** A stamp card has a field per worksheet of its folder, the default, or per task of these worksheets. */
+export const stampCardModes = ["sheet", "task"] as const;
+export const minStampColumns = 2;
+export const maxStampColumns = 4;
 
 export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 
@@ -723,6 +733,10 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		case "exercises": {
 			const { kind, count, columns, seed, max, tables } = node.attrs ?? {};
 			return `::exercises{kind=${kind} ${tableKinds.includes(kind) ? `tables=${tables}` : `max=${max}`} count=${count} columns=${columns} seed=${seed}}`;
+		}
+		case "stampCard": {
+			const options = [node.attrs?.per === "task" ? "per=task" : "", node.attrs?.columns && node.attrs.columns !== 3 ? `columns=${node.attrs.columns}` : ""].filter(Boolean);
+			return `::stampcard${options.length > 0 ? `{${options.join(" ")}}` : ""}`;
 		}
 		case "image": {
 			const { width = 100, height, align } = node.attrs ?? {};

@@ -773,6 +773,36 @@ Watch the video first.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes stamp cards, leaving out the default settings", () => {
+		const source = "::stampcard\n\n::stampcard{per=task columns=4}\n\n::stampcard{columns=2}\n";
+		const [sheets, tasks, two] = parseWorksheet(source).content.content!;
+
+		expect(sheets).toEqual({ type: "stampCard", attrs: { per: "sheet", columns: 3 } });
+		expect(tasks.attrs).toEqual({ per: "task", columns: 4 });
+		expect(two.attrs).toEqual({ per: "sheet", columns: 2 });
+		expect(roundTrip(source)).toBe(source);
+		expect(roundTrip("::stampcard{per=sheet columns=3}\n")).toBe("::stampcard\n");
+	});
+
+	it.each([
+		["an unknown mode", "::stampcard{per=page}\n"],
+		["one column", "::stampcard{columns=1}\n"],
+		["five columns", "::stampcard{columns=5}\n"],
+		["columns that are no whole number", "::stampcard{columns=2.5}\n"],
+		["other attributes", "::stampcard{color=red}\n"],
+		["a label", "::stampcard[Stations]\n"],
+	])("keeps a stamp card with %s as it is", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("keeps a stamp card inside a task as it is", () => {
+		const source = ":::task\n::stampcard\n:::\n";
+
+		expect(parseWorksheet(source).content.content![0].content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("writes the default number of rows of lines without any", () => {
 		expect(roundTrip("::lines\n")).toBe("::lines{rows=3}\n");
 	});
