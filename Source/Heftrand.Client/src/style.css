@@ -1326,6 +1326,13 @@ main {
 	font-weight: 500;
 }
 
+.library-folders .library-new-folder {
+	justify-content: flex-start;
+	gap: 0.4rem;
+	margin-top: 0.4rem;
+	color: var(--muted);
+}
+
 .library-folders small {
 	color: var(--muted);
 }
@@ -1368,7 +1375,8 @@ main {
 	}
 }
 
-.library-package[hidden] {
+.library-package[hidden],
+.library-package [hidden] {
 	display: none;
 }
 
@@ -1547,7 +1555,7 @@ main {
 	background: white;
 }
 
-.library-list:empty::after {
+.library-list:not(:has(.entry))::before {
 	content: attr(data-empty);
 	display: block;
 	padding-top: 1rem;
@@ -1556,6 +1564,15 @@ main {
 
 .library-list li {
 	position: relative;
+}
+
+.library-list .library-new-worksheet {
+	gap: 0.4rem;
+	margin-top: 0.75rem;
+	border: 1px dashed var(--accent);
+	background: transparent;
+	color: var(--accent);
+	font-weight: 500;
 }
 
 /* An empty custom property drops the track from the grid, so the title takes its space. */

@@ -27,8 +27,8 @@ const sortBy = (value: string) => {
 	fire(sort, "change");
 };
 const removePreview = vi.fn();
-const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn(), print: vi.fn(), preview: vi.fn(async (_file: string, _box: HTMLElement) => removePreview) };
-const newButton = document.getElementById("library-new") as HTMLButtonElement;
+const actions = { open: vi.fn(), create: vi.fn(), createFolder: vi.fn(async (_parent: string): Promise<string | undefined> => undefined), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn(), print: vi.fn(), preview: vi.fn(async (_file: string, _box: HTMLElement) => removePreview) };
+const newButton = () => document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
 	hideLibrary();
@@ -129,15 +129,17 @@ describe("library", () => {
 	it("shows only the worksheets directly in a folder, and explains a folder without worksheets of its own", () => {
 		folder("Mathematics");
 		expect(titles()).toEqual([]);
-		expect((document.getElementById("library-list") as HTMLElement).dataset.empty).toBe("No worksheets directly in this folder. Choose a subfolder or create one with New.");
+		expect((document.getElementById("library-list") as HTMLElement).dataset.empty).toBe("No worksheets directly in this folder. Choose a subfolder or create one below.");
+		expect(document.getElementById("package-print")!.hidden).toBe(true);
 
 		folder("Grade 7");
 		expect(titles()).toEqual(["Percentages quiz"]);
+		expect(document.getElementById("package-print")!.hidden).toBe(false);
 		expect(groups()).toEqual([]);
 	});
 
 	it("counts the worksheets of each folder", () => {
-		const counts = [...document.querySelectorAll("#library-folders button")].map(button => [button.firstChild!.textContent, button.lastChild!.textContent]);
+		const counts = [...document.querySelectorAll("#library-folders button:not(.library-new-folder)")].map(button => [button.firstChild!.textContent, button.lastChild!.textContent]);
 
 		expect(counts).toEqual([["All worksheets", "4"], ["Mathematics", "2"], ["Grade 6", "1"], ["Grade 7", "1"], ["Physics", "1"]]);
 	});
@@ -245,9 +247,9 @@ describe("library", () => {
 	});
 
 	it("creates a new worksheet at the top when all worksheets are shown", () => {
-		expect(newButton.textContent).toBe("New worksheet");
+		expect(newButton().textContent).toBe("New worksheet");
 
-		newButton.click();
+		newButton().click();
 
 		expect(actions.create).toHaveBeenCalledWith("");
 		expect(isLibraryOpen()).toBe(false);
@@ -257,12 +259,28 @@ describe("library", () => {
 		folder("Mathematics");
 		folder("Grade 7");
 
-		expect(newButton.textContent).toBe("New in Grade 7");
-		expect(newButton.title).toBe("Create a worksheet in Mathematics/Grade 7");
+		expect(newButton().textContent).toBe("New worksheet");
+		expect(newButton().title).toBe("Create a worksheet in Mathematics/Grade 7");
 
-		newButton.click();
+		newButton().click();
 
 		expect(actions.create).toHaveBeenCalledWith("Mathematics/Grade 7");
+	});
+
+	it("creates a folder in the selected folder and selects it", async () => {
+		folder("Mathematics");
+		const button = document.querySelector<HTMLButtonElement>(".library-new-folder")!;
+		expect(button.title).toBe("Create a folder in Mathematics");
+		actions.createFolder.mockImplementationOnce(async parent => {
+			updateLibrary(entries, undefined, new Map([[`${parent}/Geometry`, { title: "", description: "", language: "", color: "", footer: "", order: [] }]]));
+			return `${parent}/Geometry`;
+		});
+
+		button.click();
+		await vi.waitFor(() => expect(document.querySelector("#library-folders .active")!.textContent).toBe("Geometry0"));
+
+		expect(actions.createFolder).toHaveBeenCalledWith("Mathematics");
+		expect(newButton().title).toBe("Create a worksheet in Mathematics/Geometry");
 	});
 
 	it("closes with Escape", () => {
@@ -425,7 +443,7 @@ it("asks to create the first worksheet in an empty library", () => {
 	showLibrary([], undefined, actions);
 
 	expect(isLibraryOpen()).toBe(true);
-	expect((document.getElementById("library-list") as HTMLElement).dataset.empty).toBe("No worksheets yet. Create one with New.");
+	expect((document.getElementById("library-list") as HTMLElement).dataset.empty).toBe("No worksheets yet. Create one below.");
 	hideLibrary();
 	updateLibrary(entries, undefined);
 	expect(titles()).toEqual([]);

@@ -18,7 +18,7 @@ import { showTableTools } from "./editor/table";
 import { enableTextTools } from "./editor/text-tools";
 import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
-import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
+import { applyDetail, detailFolder, detailsOfFolder, folderOf, normalizeFolder, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
@@ -269,24 +269,22 @@ async function showFiles() {
 	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : t("No worksheet");
 	element("file-folder").textContent = folderOf(currentFile).split("/").join(" / ");
 	const entries = await catalog();
+	const packages = await packagesOf();
 	const folders = new Set<string>();
-	for (const entry of entries) {
-		for (let folder = entry.folder; folder; folder = folderOf(folder)) {
+	for (const path of [...entries.map(entry => entry.folder), ...packages.keys()]) {
+		for (let folder = path; folder; folder = folderOf(folder)) {
 			folders.add(folder);
 		}
 	}
 	const sorted = (values: Iterable<string>) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
 	setSuggestions(sorted(folders), sorted(entries.flatMap(entry => entry.topics)));
-	updateLibrary(entries, currentFile, await packagesOf(entries));
+	updateLibrary(entries, currentFile, packages);
 }
 
-async function packagesOf(entries: Entry[]): Promise<Map<string, Package>> {
+async function packagesOf(): Promise<Map<string, Package>> {
 	const packages = new Map<string, Package>();
-	for (const folder of new Set(entries.map(entry => entry.folder).filter(Boolean))) {
-		const source = await repository!.read(`${folder}/${packageFile}`).catch(() => undefined);
-		if (source !== undefined) {
-			packages.set(folder, parsePackage(source));
-		}
+	for (const folder of await repository!.listPackageFolders()) {
+		packages.set(folder, parsePackage(await repository!.read(`${folder}/${packageFile}`)));
 	}
 	return packages;
 }
@@ -638,6 +636,27 @@ async function newWorksheet(folder: string) {
 	})));
 	await open(file);
 	await commitAndSync();
+}
+
+/** Git keeps no empty folders, so a new folder starts with an empty package file. */
+async function newFolder(parent: string): Promise<string | undefined> {
+	if (!repository) {
+		openSettings(!!readSettings());
+		return undefined;
+	}
+	const name = normalizeFolder(await promptDialog(parent ? t("Name of the new folder in {folder}", { folder: parent }) : t("Name of the new folder"), t("Create")) ?? "");
+	if (!name) {
+		return undefined;
+	}
+	const folder = parent ? `${parent}/${name}` : name;
+	const file = `${folder}/${packageFile}`;
+	if (!(await repository.listPackageFolders()).includes(folder)) {
+		await queue(() => repository!.write(file, ""));
+		await queue(() => repository!.commit(`Create ${folder}`));
+		void commitAndSync();
+	}
+	await showFiles();
+	return folder;
 }
 
 /** Copies a worksheet with all its tasks and details next to the original, so a variant does not start from scratch. */
@@ -1815,6 +1834,7 @@ element("undo-button").addEventListener("click", () => void undoDelete());elemen
 		showLibrary(entries, currentFile, {
 			open: file => void open(file),
 			create: folder => void newWorksheet(folder),
+			createFolder: newFolder,
 			rename: file => void renameWorksheet(file),
 			move: (file, folder) => void moveWorksheet(file, folder),
 			copy: file => void copyWorksheet(file),
@@ -1822,7 +1842,7 @@ element("undo-button").addEventListener("click", () => void undoDelete());elemen
 			savePackage: (folder, pack) => void savePackage(folder, pack),
 			print: (folder, files, version) => void printPackage(folder, files, version),
 			preview: previewWorksheet,
-		}, await packagesOf(entries));
+		}, await packagesOf());
 	}
 });
 for (const radio of settingsPanel.querySelectorAll<HTMLInputElement>("[name=interface-language]")) {

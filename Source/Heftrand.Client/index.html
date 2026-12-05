@@ -163,7 +163,6 @@
 			<h2>Library</h2>
 			<input id="library-search" type="search" placeholder="Search titles, descriptions and topics" autocomplete="off">
 			<span class="spacer"></span>
-			<button id="library-new" class="primary" title="Create a worksheet"><svg class="icon"><use href="#i-plus"/></svg><span id="library-new-label">New worksheet</span></button>
 			<button id="library-close" class="icon-button" title="Close (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
 		</header>
 		<div class="library-filters">
@@ -225,7 +224,7 @@
 						<div class="field package-footer"><span id="package-footer-label" class="field-label">Footer</span><input id="package-footer" aria-labelledby="package-footer-label"></div>
 					</div>
 					<div class="package-actions">
-						<p class="hint">Drag the worksheets into the order of the package.</p>
+						<p id="package-order-hint" class="hint">Drag the worksheets into the order of the package.</p>
 						<button id="package-print" class="primary" popovertarget="package-print-menu"><svg class="icon"><use href="#i-print"/></svg>Print package</button>
 					</div>
 				</div>

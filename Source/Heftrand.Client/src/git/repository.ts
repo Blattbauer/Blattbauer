@@ -140,6 +140,23 @@ export class Repository {
 		return files.sort((a, b) => a.localeCompare(b));
 	}
 
+	/** Lists the folders with a package file, which keeps a folder without worksheets in the repository. */
+	async listPackageFolders(folder = ""): Promise<string[]> {
+		const folders: string[] = [];
+		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
+			const file = folder ? `${folder}/${name}` : name;
+			if (name.startsWith(".")) {
+				continue;
+			}
+			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
+				folders.push(...await this.listPackageFolders(file));
+			} else if (folder && name === packageFile) {
+				folders.push(folder);
+			}
+		}
+		return folders.sort((a, b) => a.localeCompare(b));
+	}
+
 	async read(file: string): Promise<string> {
 		return await this.pfs.readFile(`${dir}/${file}`, { encoding: "utf8" }) as string;
 	}

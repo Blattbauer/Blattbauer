@@ -26,8 +26,10 @@ const sort = document.getElementById("library-sort") as HTMLSelectElement;
 const reset = document.getElementById("library-reset")!;
 const folders = document.getElementById("library-folders")!;
 const list = document.getElementById("library-list")!;
-const newButton = document.getElementById("library-new")!;
-const newLabel = document.getElementById("library-new-label")!;
+const newButton = Object.assign(document.createElement("button"), { id: "library-new", className: "library-new-worksheet", innerHTML: `<svg class="icon"><use href="#i-plus"/></svg>` });
+newButton.append(Object.assign(document.createElement("span"), { textContent: t("New worksheet") }));
+const newRow = document.createElement("li");
+newRow.append(newButton);
 const entryMenu = document.getElementById("library-entry-menu")!;
 const packageBox = document.getElementById("library-package")!;
 const packageTitle = document.getElementById("package-title") as HTMLInputElement;
@@ -35,6 +37,7 @@ const packageDescription = document.getElementById("package-description") as HTM
 const packageFooter = document.getElementById("package-footer") as HTMLInputElement;
 const packagePrint = document.getElementById("package-print") as HTMLButtonElement;
 const packagePrintMenu = document.getElementById("package-print-menu")!;
+const packageOrderHint = document.getElementById("package-order-hint")!;
 const packageLanguage = document.getElementById("package-language") as HTMLSelectElement;
 const packageColors = [...packageBox.querySelectorAll<HTMLInputElement>("[name=package-color]")];
 const packageTopics = document.getElementById("package-topics")!;
@@ -52,7 +55,7 @@ let folder = "";
 let menuEntry: Entry | undefined;
 /** The worksheet dragged to a new place in its package. */
 let dragged: string | undefined;
-let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined, print: () => undefined, preview: async () => () => undefined };
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, createFolder: async () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined, print: () => undefined, preview: async () => () => undefined };
 /** Each removes a preview of a row shown before. */
 let previews: Promise<() => void>[] = [];
 /** Previews only the worksheets scrolled into view, since each needs an editor of its own. */
@@ -69,6 +72,8 @@ export interface LibraryActions {
 	open(file: string): void;
 	/** Creates a worksheet in the folder selected in the library, or at the top when all worksheets are shown. */
 	create(folder: string): void;
+	/** Creates a folder in the selected folder and resolves to its path, or to nothing when none was created. */
+	createFolder(parent: string): Promise<string | undefined>;
 	rename(file: string): void;
 	move(file: string, folder: string): void;
 	copy(file: string): void;
@@ -235,12 +240,11 @@ function showFilterButtons() {
 }
 
 function showFolders() {
-	const paths = unique(entries.flatMap(entry => ancestors(entry.folder))).sort((a, b) => a.localeCompare(b));
+	const paths = unique([...entries.map(entry => entry.folder), ...packages.keys()].flatMap(ancestors)).sort((a, b) => a.localeCompare(b));
 	if (folder && !paths.includes(folder)) {
 		folder = "";
 	}
-	folders.replaceChildren(folderButton("", t("All worksheets"), 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)));
-	newLabel.textContent = folder ? t("New in {folder}", { folder: folder.slice(folder.lastIndexOf("/") + 1) }) : t("New worksheet");
+	folders.replaceChildren(folderButton("", t("All worksheets"), 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)), newFolderButton());
 	newButton.title = folder ? t("Create a worksheet in {folder}", { folder }) : t("Create a worksheet");
 }
 
@@ -261,6 +265,25 @@ function folderButton(path: string, label: string, depth: number): HTMLButtonEle
 	return button;
 }
 
+function newFolderButton(): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.className = "library-new-folder";
+	button.title = folder ? t("Create a folder in {folder}", { folder }) : t("Create a folder");
+	button.innerHTML = `<svg class="icon"><use href="#i-folder-plus"/></svg>`;
+	const label = document.createElement("span");
+	label.textContent = t("New folder");
+	button.append(label);
+	button.addEventListener("click", async () => {
+		const created = await actions.createFolder(folder);
+		if (created) {
+			excluded.clear();
+			folder = created;
+			render();
+		}
+	});
+	return button;
+}
+
 function showEntries() {
 	const query = search.value.trim().toLowerCase();
 	const byTitle = (a: Entry, b: Entry) => a.title.localeCompare(b.title);
@@ -271,7 +294,9 @@ function showEntries() {
 			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
 		.sort(sort.value === "title" ? byTitle : byChange);
 	packagePrint.disabled = !matches.some(inPrintout);
-	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : folder ? t("No worksheets directly in this folder. Choose a subfolder or create one with New.") : t("No worksheet matches these filters.");
+	packagePrint.hidden = matches.length === 0;
+	packageOrderHint.hidden = matches.length === 0;
+	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one below.") : folder ? t("No worksheets directly in this folder. Choose a subfolder or create one below.") : t("No worksheet matches these filters.");
 	list.classList.toggle("without-grade", !matches.some(entry => entry.grade));
 	list.classList.toggle("without-difficulty", !matches.some(entry => entry.difficulty));
 	list.classList.toggle("without-topics", !matches.some(entry => entry.topics.length > 0));
@@ -287,7 +312,7 @@ function showEntries() {
 			...groups.length > 1 ? [groupHeading(group, matches.filter(entry => entry.folder === group).length)] : [],
 			...matches.filter(entry => entry.folder === group).map(row),
 		]),
-	]);
+	], newRow);
 }
 
 function columns(): HTMLLIElement {

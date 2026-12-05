@@ -277,6 +277,24 @@ describe("library", () => {
 		expect((document.querySelector("main .ProseMirror") as HTMLElement & { editor: Editor }).editor.getJSON().content).toEqual([{ type: "paragraph" }]);
 	});
 
+	it("creates a folder without worksheets in the selected folder, kept by an empty package file", async () => {
+		await openLibrary();
+		const folderButtons = () => [...document.querySelectorAll<HTMLButtonElement>("#library-folders button")];
+		folderButtons().find(button => button.firstChild?.textContent === "Physics")!.click();
+		document.querySelector<HTMLButtonElement>(".library-new-folder")!.click();
+		const { question } = await answer("Optics");
+		await until(() => server.show(repository, "Physics/Optics/_package.md") === "", "the new folder");
+
+		expect(question).toBe("Name of the new folder in Physics");
+		expect(server.show(repository, "Physics/Optics/_package.md")).toBe("");
+		expect(document.querySelector("#library-folders .active")!.textContent).toBe("Optics0");
+		expect(element("library-new").title).toBe("Create a worksheet in Physics/Optics");
+		element("library-close").click();
+		element("file-button").click();
+		await until(() => folderButtons().some(button => button.textContent === "Optics0"), "the folder after reopening");
+		folderButtons()[0].click();
+	});
+
 	it("keeps the title and the order of a folder in its package file, which is no worksheet", async () => {
 		await openLibrary();
 		[...document.querySelectorAll<HTMLButtonElement>("#library-folders button")].find(button => button.firstChild?.textContent === "Physics")!.click();
