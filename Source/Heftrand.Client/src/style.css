@@ -4792,6 +4792,15 @@ body.dragging {
 	text-align: right;
 }
 
+/* Like a gap, the answer shows on screen for the teacher and on the solution sheet. */
+.ProseMirror :is(th, td)[data-answer] {
+	color: var(--muted);
+}
+
+[data-mode="solution"] .ProseMirror :is(th, td)[data-answer] {
+	color: var(--solution);
+}
+
 .ProseMirror table[data-striped] tr:nth-child(even) > td {
 	background: #e6e6e6;
 	print-color-adjust: exact;
@@ -5533,6 +5542,11 @@ dialog {
 
 	[data-mode="worksheet"] .maths-cell[data-hidden] {
 		color: transparent;
+	}
+
+	/* Hidden rather than transparent, so formulas and colored text of the answer disappear too while the cell keeps its height. */
+	[data-mode="worksheet"] .ProseMirror :is(th, td)[data-answer] > * {
+		visibility: hidden;
 	}
 
 	[data-mode="worksheet"] .maths-shaded[data-hidden] {

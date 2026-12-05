@@ -191,6 +191,19 @@ describe("worksheet markdown", () => {
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it.each([
+		":::table{answers=2:2,3:1}\n| Land | Hauptstadt |\n| --- | --- |\n| Frankreich | Paris |\n| Rom | Italien |\n:::\n",
+		":::table{header=none striped answers=1:1}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n",
+	])("reads and writes the answer cells of %j", source => {
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("marks the cells listed as answers by row and column", () => {
+		const [table] = parseWorksheet(":::table{answers=2:2,3:1}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n:::\n").content.content!;
+
+		expect(table.content!.map(row => row.content!.map(cell => cell.attrs?.answer ?? false))).toEqual([[false, false], [false, true], [true, false]]);
+	});
+
 	it("gives the cells of a table their width in pixels of the sheet and the columns their widths in percent", () => {
 		const [table, columns] = parseWorksheet(":::table{widths=25,75}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n\n:::columns{widths=30,70}\nA\n\nB\n:::\n").content.content!;
 
@@ -216,6 +229,9 @@ describe("worksheet markdown", () => {
 		":::table{color=red}\n| A |\n| --- |\n| 1 |\n:::\n",
 		":::table{valign=bottom}\n| A |\n| --- |\n| 1 |\n:::\n",
 		":::table{borderless=yes}\n| A |\n| --- |\n| 1 |\n:::\n",
+		":::table{answers=3:1}\n| A |\n| --- |\n| 1 |\n:::\n",
+		":::table{answers=1:2}\n| A |\n| --- |\n| 1 |\n:::\n",
+		":::table{answers=x}\n| A |\n| --- |\n| 1 |\n:::\n",
 	])("keeps a table with unknown options as it is in %j", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 		expect(roundTrip(source)).toBe(source);

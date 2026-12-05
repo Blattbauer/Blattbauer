@@ -1981,6 +1981,7 @@ declare module "@tiptap/core" {
 			toggleBorderless: () => ReturnType;
 			toggleVerticalCenter: () => ReturnType;
 			setColumnAlign: (align: ColumnAlign | null) => ReturnType;
+			toggleAnswerCell: () => ReturnType;
 			equalColumnWidths: () => ReturnType;
 			setColumnWidth: (cm: number) => ReturnType;
 		};
@@ -2043,7 +2044,20 @@ export const StripedTable = Table.extend({
 				dispatch?.(tr);
 				return true;
 			},
-			equalColumnWidths: () => ({ state, tr, dispatch }) => setColumnWidths(state, tr, dispatch, shares => shares.map(() => sheetWidth / shares.length)),
+			toggleAnswerCell: () => ({ state, tr, dispatch }) => {
+				if (!isInTable(state)) {
+					return false;
+				}
+				const { map, tableStart, top, bottom, left, right } = selectedRect(state);
+				const cells = [...new Set(map.cellsInRect({ top, bottom, left, right }))].map(offset => tableStart + offset);
+				const answer = !cells.every(pos => tr.doc.nodeAt(pos)!.attrs.answer);
+				for (const pos of cells) {
+					tr.setNodeMarkup(pos, undefined, { ...tr.doc.nodeAt(pos)!.attrs, answer });
+				}
+				dispatch?.(tr);
+				return true;
+			},
+			equalColumnWidths:() => ({ state, tr, dispatch }) => setColumnWidths(state, tr, dispatch, shares => shares.map(() => sheetWidth / shares.length)),
 			setColumnWidth: cm => ({ state, tr, dispatch }) => setColumnWidths(state, tr, dispatch, (shares, column) => {
 				const narrowest = sheetWidth * minColumnWidth / 100;
 				const width = Math.min(sheetWidth - narrowest * (shares.length - 1), Math.max(narrowest, cm * pixelsPerCm));
@@ -2128,6 +2142,11 @@ function alignedCell(this: { parent?: () => Record<string, unknown> }) {
 			default: null,
 			parseHTML: (element: HTMLElement) => ["left", "center", "right"].includes(element.dataset.align ?? "") ? element.dataset.align : null,
 			renderHTML: (attributes: Record<string, unknown>) => attributes.align ? { "data-align": attributes.align } : {},
+		},
+		answer: {
+			default: false,
+			parseHTML: (element: HTMLElement) => element.hasAttribute("data-answer"),
+			renderHTML: (attributes: Record<string, unknown>) => attributes.answer ? { "data-answer": "" } : {},
 		},
 	};
 }

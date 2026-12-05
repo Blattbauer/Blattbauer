@@ -189,12 +189,13 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			const [table, ...rest] = node.children ?? [];
 			const tableOptions = Object.entries(node.attributes ?? {});
 			const tableWidths = widthsOf(node.attributes?.widths, table?.children?.[0]?.children?.length ?? 0);
+			const answers = answersOf(node.attributes?.answers, table?.children?.length ?? 0, table?.children?.[0]?.children?.length ?? 0);
 			const knownOptions = tableOptions.length > 0 && tableOptions.every(([key, value]) =>
 				(key === "header" && value === "none") || ((key === "striped" || key === "borderless") && value === "") ||
-				(key === "valign" && value === "middle") || (key === "widths" && tableWidths));
+				(key === "valign" && value === "middle") || (key === "widths" && tableWidths) || (key === "answers" && answers));
 			if (node.name === "table" && knownOptions && table?.type === "table" && rest.length === 0) {
 				return {
-					...tableOf(table, source, node.attributes?.header !== "none", tableWidths),
+					...tableOf(table, source, node.attributes?.header !== "none", tableWidths, answers),
 					attrs: { striped: "striped" in node.attributes!, borderless: "borderless" in node.attributes!, valign: node.attributes?.valign ?? null },
 				};
 			}
@@ -809,12 +810,14 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			const table = [line(header), line(delimiters), ...body.map(line)].join("\n");
 			const highlighted = node.content?.[0]?.content?.every(cell => cell.type === "tableHeader") ?? true;
 			const widths = columnWidths(node);
+			const answers = (node.content ?? []).flatMap((row, index) => (row.content ?? []).flatMap((cell, column) => cell.attrs?.answer ? [`${index + 1}:${column + 1}`] : []));
 			const options = [
 				highlighted ? "" : "header=none",
 				node.attrs?.striped ? "striped" : "",
 				node.attrs?.borderless ? "borderless" : "",
 				node.attrs?.valign === "middle" ? "valign=middle" : "",
 				widths ? `widths=${widths.join(",")}` : "",
+				answers.length > 0 ? `answers=${answers.join(",")}` : "",
 			].filter(Boolean);
 			return options.length > 0 ? container("table", options, table) : table;
 		}
@@ -837,10 +840,10 @@ const alignDelimiters: Record<string, string> = { left: ":---", center: ":---:",
 
 /**
  * GFM always has a header row, so a table whose first row is not highlighted, or with other options such as striped rows,
- * no borders or vertically centered cells, comes in a `:::table{header=none striped borderless valign=middle}` container.
+ * no borders, vertically centered cells or answer cells, comes in a `:::table{header=none striped borderless valign=middle answers=2:1}` container.
  * Columns are aligned in the GFM delimiter row, which every cell of the column keeps.
  */
-function tableOf(node: MdNode, source: string, header: boolean, widths?: number[]): JSONContent {
+function tableOf(node: MdNode, source: string, header: boolean, widths?: number[], answers?: Set<string>): JSONContent {
 	const width = node.children?.[0]?.children?.length ?? 0;
 	return {
 		type: "table",
@@ -850,6 +853,7 @@ function tableOf(node: MdNode, source: string, header: boolean, widths?: number[
 				const attrs = {
 					...widths ? { colwidth: [Math.round(widths[column] / 100 * sheetWidth)] } : {},
 					...node.align?.[column] ? { align: node.align[column] } : {},
+					...answers?.has(`${index + 1}:${column + 1}`) ? { answer: true } : {},
 				};
 				return {
 					type: index === 0 && header ? "tableHeader" : "tableCell",
@@ -871,6 +875,15 @@ export const minColumnWidth = 5;
 function widthsOf(value: string | null | undefined, columns: number): number[] | undefined {
 	const widths = (value ?? "").split(",").map(Number);
 	return validWidths(widths, columns) ? widths : undefined;
+}
+
+/** Answer cells as `row:column` from 1, counting the first row of the Markdown table, such as `2:2,3:1`. */
+function answersOf(value: string | null | undefined, rows: number, columns: number): Set<string> | undefined {
+	const cells = (value ?? "").split(",");
+	return cells.every(cell => {
+		const [, row, column] = /^(\d+):(\d+)$/.exec(cell) ?? [];
+		return isWhole(row, 1, rows) && isWhole(column, 1, columns);
+	}) ? new Set(cells) : undefined;
 }
 
 function validWidths(widths: unknown, columns: number): widths is number[] {

@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { columnWidthAtCursor, type ColumnAlign } from "./extensions";
 import { editValue } from "./popover";
 
-type TableCommand = "addRowBefore" | "addRowAfter" | "addColumnBefore" | "addColumnAfter" | "deleteRow" | "deleteColumn" | "deleteTable" | "toggleHeaderRow" | "toggleStripes" | "toggleBorderless" | "toggleVerticalCenter" | "equalColumnWidths";
+type TableCommand = "addRowBefore" | "addRowAfter" | "addColumnBefore" | "addColumnAfter" | "deleteRow" | "deleteColumn" | "deleteTable" | "toggleHeaderRow" | "toggleStripes" | "toggleBorderless" | "toggleVerticalCenter" | "toggleAnswerCell" | "equalColumnWidths";
 
 /** Finds the table around the cursor, because rows and columns are changed where the cursor is. */
 export function tableAtCursor(editor: Editor): HTMLElement | undefined {
@@ -17,15 +17,15 @@ export function tableAtCursor(editor: Editor): HTMLElement | undefined {
 	return undefined;
 }
 
-function columnAlignAtCursor(editor: Editor): ColumnAlign {
+function cellAtCursor(editor: Editor) {
 	const { $from } = editor.state.selection;
 	for (let depth = $from.depth; depth > 0; depth--) {
 		const node = $from.node(depth);
 		if (node.type.name === "tableCell" || node.type.name === "tableHeader") {
-			return node.attrs.align ?? "left";
+			return node;
 		}
 	}
-	return "left";
+	return undefined;
 }
 
 /** Runs a menu item and closes its menu, keeping the cursor in the table for typing. */
@@ -75,7 +75,9 @@ export function showTableTools(editor: Editor, sheet: HTMLElement, tools: HTMLEl
 			items("[data-table=toggleStripes]")[0].setAttribute("aria-pressed", String(element.hasAttribute("data-striped")));
 			items("[data-table=toggleBorderless]")[0].setAttribute("aria-pressed", String(element.hasAttribute("data-borderless")));
 			items("[data-table=toggleVerticalCenter]")[0].setAttribute("aria-pressed", String(element.hasAttribute("data-valign")));
-			const align = columnAlignAtCursor(editor);
+			const cell = cellAtCursor(editor);
+			items("[data-table=toggleAnswerCell]")[0].setAttribute("aria-pressed", String(!!cell?.attrs.answer));
+			const align: ColumnAlign = cell?.attrs.align ?? "left";
 			for (const button of items("[data-table-align]")) {
 				button.setAttribute("aria-pressed", String(button.dataset.tableAlign === align));
 			}

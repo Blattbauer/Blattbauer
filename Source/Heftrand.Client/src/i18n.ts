@@ -425,6 +425,7 @@ const german: Record<string, string> = {
 	"Shade every other row": "Jede zweite Zeile hinterlegen",
 	"Hide the cell borders": "Zellrahmen ausblenden",
 	"Center the cells vertically": "Zellen vertikal zentrieren",
+	"Mark the cell as answer": "Zelle als Antwort markieren",
 	"Align column left": "Spalte linksbündig",
 	"Center column": "Spalte zentrieren",
 	"Align column right": "Spalte rechtsbündig",

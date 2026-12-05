@@ -2096,6 +2096,26 @@ describe("blocks menu", () => {
 		expect([borderless.getAttribute("aria-pressed"), middle.getAttribute("aria-pressed")]).toEqual(["false", "false"]);
 	});
 
+	it("marks the cell the cursor is in as an answer, which only the solution shows", () => {
+		const answer = document.querySelector("[data-table=toggleAnswerCell]")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
+		editor.commands.setContent("<p>Before.</p>");
+		click("[data-command=table]");
+		for (let cell = 0; cell < 4; cell++) {
+			editor.commands.goToNextCell();
+		}
+		expect(answer.getAttribute("aria-pressed")).toBe("false");
+
+		click("[data-table=toggleAnswerCell]");
+		expect(markdown()).toBe("Before.\n\n:::table{answers=2:2}\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n:::\n");
+		expect(answer.getAttribute("aria-pressed")).toBe("true");
+		expect(document.querySelectorAll(".ProseMirror td[data-answer]")).toHaveLength(1);
+
+		click("[data-table=toggleAnswerCell]");
+		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n");
+		expect(answer.getAttribute("aria-pressed")).toBe("false");
+	});
+
 	it("aligns the column the cursor is in and gives added rows its alignment", () => {
 		const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
 		const pressed = () => [...document.querySelectorAll("[data-table-align]")].map(button => button.getAttribute("aria-pressed"));
