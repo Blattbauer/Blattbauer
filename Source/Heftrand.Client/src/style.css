@@ -1431,8 +1431,9 @@ button.primary:hover {
 	counter-increment: task;
 }
 
+/** A reset would start a counter that browsers drop again after the task; setting the counter, after its increment, carries on. */
 .task[data-restart] {
-	counter-reset: task;
+	counter-set: task 1;
 }
 
 .task::before {
