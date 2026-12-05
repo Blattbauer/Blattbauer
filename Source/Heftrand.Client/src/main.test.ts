@@ -1224,32 +1224,106 @@ describe("blocks menu", () => {
 		expect(images().map(block => block.attrs!.src)).toEqual(["/images/a.png", expect.stringMatching(/^\/images\/pulley-/)]);
 	});
 
-	it("reuses an image from the gallery, found by its name, instead of storing it again", async () => {
-		editor.commands.setContent("<p>Look.</p>");
-		const input = element<HTMLInputElement>("image-input");
-		Object.defineProperty(input, "files", { configurable: true, value: [new File(["lever bytes"], "Lever.png", { type: "image/png" })] });
-		fire(input, "change");
-		const images = () => editor.getJSON().content!.filter(block => block.type === "image").map(block => block.attrs!.src);
-		await until(() => images().length > 0, "the image");
-		const [lever] = images();
+	describe("gallery", () => {
+		const menu = () => element("image-menu");
+		const tiles = () => [...menu().querySelectorAll<HTMLButtonElement>(".image-tile")];
+		const labels = (within: ParentNode = menu()) => [...within.querySelectorAll(".image-tile")].map(tile => tile.getAttribute("aria-label"));
+		const images = () => {
+			const found: { pos: number; src: string }[] = [];
+			editor.state.doc.descendants((node, pos) => {
+				if (node.type.name === "image") {
+					found.push({ pos, src: node.attrs.src });
+				}
+			});
+			return found;
+		};
+		async function upload(name: string) {
+			const count = images().length;
+			const input = element<HTMLInputElement>("image-input");
+			Object.defineProperty(input, "files", { configurable: true, value: [new File([`${name} bytes`], name, { type: "image/png" })] });
+			fire(input, "change");
+			await until(() => images().length > count, `the image ${name}`);
+		}
+		function search(query: string) {
+			const input = element<HTMLInputElement>("image-search");
+			input.value = query;
+			fire(input, "input");
+			return labels();
+		}
 
-		click("[data-command=image]");
-		const menu = element("image-menu");
-		const tiles = () => [...menu.querySelectorAll<HTMLButtonElement>("#image-gallery button")];
-		await until(() => tiles().length > 1, "the gallery");
-		expect(menu.matches("[data-popover-open]")).toBe(true);
-		expect(tiles()[0].textContent).toBe("Upload image…");
-		expect(tiles().map(tile => tile.textContent)).toContain("lever");
+		it("reuses an image, found by its name, alternative text or worksheet, instead of storing it again", async () => {
+			server.commit("other", "images/shared-1a2b3c4d.png", "shared bytes");
+			server.commit("other", "Physics/levers.md", "---\ntitle: Simple machines\n---\n\n![A lever](/images/shared-1a2b3c4d.png)\n");
+			server.commit("other", "Physics/pulleys.md", "---\ntitle: Pulleys\n---\n\n![](/images/shared-1a2b3c4d.png){width=50}\n");
+			await saveAndSync();
+			editor.commands.setContent("<p>Look.</p>");
+			await upload("Seesaw.png");
+			const [seesaw] = images();
 
-		const search = element<HTMLInputElement>("image-search");
-		search.value = "LEV";
-		fire(search, "input");
-		expect(tiles().map(tile => tile.textContent)).toEqual(["Upload image…", "lever"]);
-		await until(() => tiles()[1].querySelector("img")!.src.startsWith("blob:"), "the thumbnail");
-		tiles()[1].click();
+			click("[data-command=image]");
+			await until(() => labels().includes("A lever"), "the gallery");
 
-		expect(menu.matches("[data-popover-open]")).toBe(false);
-		expect(images()).toEqual([lever, lever]);
+			expect(menu().matches("[data-popover-open]")).toBe(true);
+			expect([...menu().querySelectorAll("h3")].map(heading => heading.textContent)).toEqual(["In this worksheet", "More images"]);
+			expect(labels(menu().querySelector(".image-grid")!)).toEqual(["seesaw"]);
+			const shared = tiles().find(tile => tile.getAttribute("aria-label") === "A lever")!;
+			expect(shared.querySelector(".image-uses")!.textContent).toBe("2×");
+			expect(shared.title).toBe("A lever\nSimple machines\nPulleys");
+			expect(search("pulleys")).toEqual(["A lever"]);
+			expect(search("SHARED")).toEqual(["A lever"]);
+			expect(search("a lever")).toEqual(["A lever"]);
+			expect(search("seesaw")).toEqual(["seesaw"]);
+			await until(() => tiles()[0].querySelector("img")!.src.startsWith("blob:"), "the thumbnail");
+			tiles()[0].click();
+
+			expect(menu().matches("[data-popover-open]")).toBe(false);
+			expect(images().map(image => image.src)).toEqual([seesaw.src, seesaw.src]);
+		});
+
+		it("marks the image it replaces and moves through the images with the keyboard", async () => {
+			editor.commands.setContent("<p>Look.</p>");
+			await upload("Anvil.png");
+			await upload("Bucket.png");
+			const anvil = images().find(image => image.src.includes("anvil"))!;
+			editor.commands.setNodeSelection(anvil.pos);
+			click("#block-image");
+			await until(() => labels().includes("bucket"), "the gallery");
+
+			const current = menu().querySelector(".image-tile.current")!;
+			expect(current.getAttribute("aria-label")).toBe("anvil");
+			expect(current.querySelector(".image-caption")!.textContent).toBe("anvil");
+			const input = element<HTMLInputElement>("image-search");
+			press(input, "ArrowDown");
+			expect(document.activeElement).toBe(tiles()[0]);
+			press(tiles()[0], "ArrowRight");
+			expect(document.activeElement).toBe(tiles()[1]);
+			press(tiles()[1], "ArrowUp");
+			expect(document.activeElement).toBe(input);
+			search("bucket");
+			press(input, "Enter");
+
+			expect(menu().matches("[data-popover-open]")).toBe(false);
+			expect(editor.state.doc.nodeAt(anvil.pos)!.attrs.src).toMatch(/^\/images\/bucket-/);
+		});
+
+		it("stores an image file dropped on it and puts it into the placeholder", async () => {
+			editor.commands.setContent("<p>Look.</p>");
+			click("[data-command=image]");
+			const files = [new File(["drum bytes"], "Drum.png", { type: "image/png" })];
+			const dataTransfer = { files, items: files.map(file => ({ kind: "file", type: file.type })) };
+			const over = Object.assign(new Event("dragover", { bubbles: true, cancelable: true }), { dataTransfer });
+			menu().dispatchEvent(over);
+
+			expect(over.defaultPrevented).toBe(true);
+			expect(menu().classList.contains("dropping")).toBe(true);
+			const drop = Object.assign(new Event("drop", { bubbles: true, cancelable: true }), { dataTransfer });
+			menu().dispatchEvent(drop);
+			expect(drop.defaultPrevented).toBe(true);
+			expect(menu().classList.contains("dropping")).toBe(false);
+			expect(menu().matches("[data-popover-open]")).toBe(false);
+			await until(() => images()[0]?.src !== "", "the dropped image");
+			expect(images().map(image => image.src)).toEqual([expect.stringMatching(/^\/images\/drum-[0-9a-f]{8}\.png$/)]);
+		});
 	});
 
 	/** Drags or drops the files at the given document position, as jsdom lays nothing out to find it from the pointer nor to place the drop cursor in. */

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { addMissingBrowserApis } from "../test/page";
-import { imageName, imagePath, imageUrl, setImageSource } from "./images";
+import { imageName, imagePath, imagesIn, imageUrl, setImageSource } from "./images";
 
 addMissingBrowserApis();
 
@@ -23,6 +23,14 @@ describe("images", () => {
 		expect(imageName((await imagePath(file("My Photo (1).PNG", "picture"))).path)).toBe("my-photo-1");
 		expect(imageName((await imagePath(file("scan", "x"))).path)).toBe("scan");
 		expect(imageName("/images/cell.jpg")).toBe("cell");
+	});
+
+	it("finds the images of a worksheet with their alternative texts", () => {
+		expect(imagesIn("![Lever](/images/lever-1a2b3c4d.png){width=50}\n\nText ![](/images/a.png) and [a link](/b.md).\n\n![A \\[bracket\\] \\*star\\*](/images/b.png)\n")).toEqual([
+			{ src: "/images/lever-1a2b3c4d.png", alt: "Lever" },
+			{ src: "/images/a.png", alt: "" },
+			{ src: "/images/b.png", alt: "A [bracket] *star*" },
+		]);
 	});
 
 	it("reads each image once and tries again after it was missing", async () => {

@@ -8,7 +8,7 @@ import { extensions, formulaOptions, gapOptions, linkOptions, qrOptions, totalPo
 import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
-import { imageName, imagePath, imageUrl, setImagePicker, setImageSource } from "./editor/images";
+import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { enableSlashMenu } from "./editor/slash-menu";
 import { showTableTools } from "./editor/table";
@@ -1122,7 +1122,41 @@ const imageSearch = element<HTMLInputElement>("image-search");
 const imageGallery = element("image-gallery");
 const imageUpload = element("image-upload");
 let imageAnchor = new DOMRect();
-let galleryImages: string[] = [];
+interface GalleryImage {
+	src: string;
+	/** The first alternative text that a worksheet gives the image, as file names are often just numbers. */
+	label: string;
+	worksheets: string[];
+	search: string;
+}
+let galleryImages: GalleryImage[] = [];
+/** Reads every worksheet, so the images can be found by their alternative texts and by the titles of the worksheets that show them. */
+function loadGallery(): Promise<GalleryImage[]> {
+	return repository ? queue(async () => {
+		const uses = new Map<string, { alts: string[]; worksheets: string[] }>();
+		for (const file of await repository!.listWorksheets()) {
+			const source = await repository!.read(file);
+			const { title } = entryOf(file, readMeta(source));
+			const shown = new Set<string>();
+			for (const { src, alt } of imagesIn(source)) {
+				const use = uses.get(src) ?? { alts: [], worksheets: [] };
+				uses.set(src, use);
+				if (alt && !use.alts.includes(alt)) {
+					use.alts.push(alt);
+				}
+				if (!shown.has(src)) {
+					shown.add(src);
+					use.worksheets.push(title);
+				}
+			}
+		}
+		return (await repository!.listImages()).map(file => {
+			const src = `/${file}`;
+			const { alts, worksheets } = uses.get(src) ?? { alts: [], worksheets: [] };
+			return { src, label: alts[0] ?? imageName(file), worksheets, search: [imageName(file), ...alts, ...worksheets].join("\n").toLowerCase() };
+		});
+	}) : Promise.resolve([]);
+}
 /** Reads an image only once its tile scrolls into view, as the repository may hold many large images. */
 const thumbnails = new IntersectionObserver(entries => {
 	for (const { target, isIntersecting } of entries) {
@@ -1133,25 +1167,106 @@ const thumbnails = new IntersectionObserver(entries => {
 		}
 	}
 }, { root: imageGallery });
+function galleryTile(image: GalleryImage, current: boolean): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = "image-tile";
+	button.classList.toggle("current", current);
+	button.title = [image.label, ...image.worksheets].join("\n");
+	button.setAttribute("aria-label", image.label);
+	const img = button.appendChild(document.createElement("img"));
+	img.alt = "";
+	img.dataset.src = image.src;
+	thumbnails.observe(img);
+	if (current) {
+		const caption = button.appendChild(document.createElement("span"));
+		caption.className = "image-caption";
+		caption.textContent = image.label;
+	}
+	if (image.worksheets.length > 1) {
+		const uses = button.appendChild(document.createElement("span"));
+		uses.className = "image-uses";
+		uses.textContent = `${image.worksheets.length}×`;
+	}
+	button.addEventListener("click", () => {
+		imageMenu.hidePopover();
+		useImage(replacing, image.src);
+	});
+	return button;
+}
+/** Shows the images of this worksheet first, as those are the ones most likely needed again. */
 function showGallery() {
 	const query = imageSearch.value.trim().toLowerCase();
+	const here = new Set<string>();
+	editor.state.doc.descendants(node => {
+		if (node.type.name === "image" && node.attrs.src) {
+			here.add(node.attrs.src);
+		}
+	});
+	const found = galleryImages.filter(image => image.search.includes(query));
+	const sections: [string, GalleryImage[]][] = [[t("In this worksheet"), found.filter(image => here.has(image.src))], [t("More images"), found.filter(image => !here.has(image.src))]];
 	thumbnails.disconnect();
-	imageGallery.replaceChildren(imageUpload, ...galleryImages.filter(file => imageName(file).toLowerCase().includes(query)).map(file => {
-		const button = document.createElement("button");
-		button.type = "button";
-		const img = button.appendChild(document.createElement("img"));
-		img.alt = "";
-		img.dataset.src = `/${file}`;
-		thumbnails.observe(img);
-		button.append(imageName(file));
-		button.addEventListener("click", () => {
-			imageMenu.hidePopover();
-			useImage(replacing, `/${file}`);
-		});
-		return button;
-	}));
+	const drop = document.createElement("p");
+	drop.className = "image-drop";
+	drop.textContent = t("Drop an image here");
+	imageGallery.replaceChildren(...sections.filter(([, images]) => images.length).flatMap(([heading, images]) => {
+		const title = document.createElement("h3");
+		title.textContent = heading;
+		const grid = document.createElement("div");
+		grid.className = "image-grid";
+		grid.append(...images.map(image => galleryTile(image, image.src === replacing?.attrs.src)));
+		return [title, grid];
+	}), drop);
 }
 imageSearch.addEventListener("input", showGallery);
+/** The tiles lie in rows of four, so the arrow keys move through the grid, and Enter in the search takes the first image found. */
+imageMenu.addEventListener("keydown", event => {
+	const tiles = [...imageGallery.querySelectorAll<HTMLButtonElement>(".image-tile")];
+	const index = tiles.indexOf(document.activeElement as HTMLButtonElement);
+	const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 } as Record<string, number>)[event.key];
+	if (event.target === imageSearch && (event.key === "Enter" || event.key === "ArrowDown") && tiles.length) {
+		event.preventDefault();
+		if (event.key === "Enter") {
+			tiles[0].click();
+		} else {
+			tiles[0].focus();
+		}
+	} else if (step && index >= 0) {
+		event.preventDefault();
+		if (index + step < 0) {
+			imageSearch.focus();
+		} else {
+			tiles[Math.min(tiles.length - 1, index + step)].focus();
+		}
+	}
+});
+const hasImageFiles = (event: DragEvent) => [...event.dataTransfer?.items ?? []].some(item => item.kind === "file" && item.type.startsWith("image/"));
+imageMenu.addEventListener("dragover", event => {
+	if (hasImageFiles(event)) {
+		event.preventDefault();
+		imageMenu.classList.add("dropping");
+	}
+});
+imageMenu.addEventListener("dragleave", event => {
+	if (!imageMenu.contains(event.relatedTarget as Node)) {
+		imageMenu.classList.remove("dropping");
+	}
+});
+/** An image file dropped on the gallery is stored and used like an uploaded one. */
+imageMenu.addEventListener("drop", async event => {
+	imageMenu.classList.remove("dropping");
+	const file = [...event.dataTransfer?.files ?? []].find(file => file.type.startsWith("image/"));
+	if (!file) {
+		return;
+	}
+	event.preventDefault();
+	const image = replacing;
+	imageMenu.hidePopover();
+	const path = await storeImage(file);
+	if (path) {
+		useImage(image, path);
+	}
+});
 imageUpload.addEventListener("click", () => {
 	imageMenu.hidePopover();
 	element("image-input").click();
@@ -1164,7 +1279,7 @@ async function pickImage(image: PmNode, anchor: DOMRect) {
 	showGallery();
 	imageMenu.showPopover();
 	imageSearch.focus();
-	galleryImages = repository ? await queue(() => repository!.listImages()) : [];
+	galleryImages = await loadGallery();
 	showGallery();
 }
 setImagePicker(pickImage);

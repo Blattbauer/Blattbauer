@@ -25,6 +25,10 @@ export const pickImageFor: ImagePicker = (image, anchor) => picker(image, anchor
 /** The name the teacher gave the file, without the content hash that {@link imagePath} adds. */
 export const imageName = (path: string) => path.split("/").pop()!.replace(/(-[0-9a-f]{8})?(\.[a-z0-9]+)?$/, "");
 
+/** The images that a worksheet's Markdown shows, with their alternative texts. */
+export const imagesIn = (markdown: string) => [...markdown.matchAll(/!\[((?:\\.|[^\\\]])*)\]\((\/images\/[^\s()<>]+)\)/g)]
+	.map(([, alt, src]) => ({ src, alt: alt.replace(/\\(.)/g, "$1") }));
+
 export function imageUrl(path: string): Promise<string | undefined> {
 	if (!urls.has(path)) {
 		urls.set(path, source(path).then(bytes => bytes && URL.createObjectURL(new Blob([bytes as BlobPart]))).catch(() => undefined).then(url => {
