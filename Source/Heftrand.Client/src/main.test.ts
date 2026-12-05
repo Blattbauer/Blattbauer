@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import type { Editor } from "@tiptap/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { serializeWorksheet } from "./format/markdown";
 import { GitServer, token } from "./test/git-server";
 import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
@@ -323,9 +323,10 @@ describe("deleting", () => {
 	});
 });
 
-describe("about and settings dialog", () => {
-	const dialog = element<HTMLDialogElement>("settings");
-	const form = dialog.querySelector("form")!;
+describe("about and settings menu", () => {
+	const menu = element("settings");
+	const isOpen = () => "popoverOpen" in menu.dataset;
+	const form = menu.querySelector("form")!;
 	const connect = form.querySelector<HTMLButtonElement>("button.primary")!;
 	const error = element("settings-error");
 
@@ -341,15 +342,17 @@ describe("about and settings dialog", () => {
 	it("opens from the logo and from the More menu with the version, the language and the connection", () => {
 		element("more-menu").querySelector<HTMLButtonElement>("[data-click=open-settings]")!.click();
 
-		expect(dialog.open).toBe(true);
+		expect(isOpen()).toBe(true);
 		expect(element("version").textContent).toMatch(/^\d{4}-\d\d-\d\d · [0-9a-f]+$/);
-		expect(dialog.querySelector<HTMLInputElement>("[name=interface-language]:checked")!.value).toBe("en");
+		expect(document.activeElement).toBe(menu.querySelector("[name=interface-language][value=en]"));
+		expect((document.activeElement as HTMLInputElement).checked).toBe(true);
 		expect(element("connection").hidden).toBe(false);
 		expect(form.hidden).toBe(true);
+		expect(element("connection").querySelector("[aria-label=GitHub]")).not.toBeNull();
 		expect(element<HTMLAnchorElement>("connection-url").href).toBe(url);
+		expect(element("connection-url").textContent).toBe(`test/${repository}`);
 		expect(element("connection-author").textContent).toBe("Teacher · teacher@example.com");
-		element("settings-close").click();
-		expect(dialog.open).toBe(false);
+		menu.hidePopover();
 	});
 
 	it("changes the connection in place and goes back to it on cancel", () => {
@@ -363,15 +366,40 @@ describe("about and settings dialog", () => {
 		element("connection-cancel").click();
 		expect(form.hidden).toBe(true);
 		expect(document.activeElement).toBe(element("edit-connection"));
-		expect(dialog.open).toBe(true);
-		element("settings-close").click();
+		expect(isOpen()).toBe(true);
+		menu.hidePopover();
 	});
 
-	it("keeps the dialog open and the settings unchanged when the token is wrong", async () => {
+	it("shows the licenses of the bundled libraries grouped by license in a dialog and goes back to the menu when it closes", async () => {
+		const licenses = element<HTMLDialogElement>("licenses");
+		const list = element("licenses-list");
+		const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify([
+			{ name: "isomorphic-git", version: "1.45.1", identifier: "MIT", text: "The MIT License" },
+			{ name: "unlicensed", version: "1.0.0" },
+			{ name: "katex", version: "0.19.1", identifier: "MIT", text: "The MIT License (KaTeX)" },
+		])));
+		element("open-settings").click();
+		menu.hidePopover();
+		element("show-licenses").click();
+		await until(() => list.childElementCount > 0, "the licenses");
+
+		expect(fetched).toHaveBeenCalledWith("/licenses.json");
+		fetched.mockRestore();
+		expect(licenses.open).toBe(true);
+		expect([...list.children].map(group => group.querySelector("summary")!.textContent)).toEqual(["MIT 2 libraries", "Unknown license 1 library"]);
+		expect([...list.querySelectorAll(".license-group > :not(summary)")].map(library => library.textContent)).toEqual(["isomorphic-git 1.45.1The MIT License", "katex 0.19.1The MIT License (KaTeX)", "unlicensed 1.0.0"]);
+		element("licenses-close").click();
+		licenses.dispatchEvent(new Event("close"));
+		expect(isOpen()).toBe(true);
+		expect(document.activeElement).toBe(element("show-licenses"));
+		menu.hidePopover();
+	});
+
+	it("keeps the menu open and the settings unchanged when the token is wrong", async () => {
 		submit({ token: "wrong" });
 		await until(() => error.textContent?.startsWith("GitHub refused access"), "the check");
 
-		expect(element<HTMLDialogElement>("settings").open).toBe(true);
+		expect(isOpen()).toBe(true);
 		expect(JSON.parse(localStorage.getItem("heftrand.settings")!).token).toBe(token);
 	});
 
@@ -379,7 +407,7 @@ describe("about and settings dialog", () => {
 		submit({ token, url: "https://github.com/test/missing" });
 		await until(() => error.textContent?.startsWith("GitHub knows no repository"), "the check");
 
-		expect(element<HTMLDialogElement>("settings").open).toBe(true);
+		expect(isOpen()).toBe(true);
 	});
 
 	it("stores the settings and connects once the check passes", async () => {
@@ -387,7 +415,7 @@ describe("about and settings dialog", () => {
 		submit({ token, url: other });
 		await until(() => status() === "Connected. Start writing your first worksheet", "the new connection");
 
-		expect(element<HTMLDialogElement>("settings").open).toBe(false);
+		expect(isOpen()).toBe(false);
 		expect(JSON.parse(localStorage.getItem("heftrand.settings")!).url).toBe(other);
 	});
 });

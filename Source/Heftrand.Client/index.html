@@ -39,6 +39,7 @@
 		<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
 		<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
 		<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
+		<symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></symbol>
 		<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 		<symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M6 12h12"/></symbol>
 		<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></symbol>
@@ -360,14 +361,13 @@
 			</form>
 		</aside>
 	</div>
-	<dialog id="settings" class="settings" aria-labelledby="settings-title">
+	<div id="settings" class="settings" popover role="dialog" aria-labelledby="settings-title">
 		<header class="settings-header">
 			<img class="brand-icon" src="/favicon.svg" alt="">
 			<div>
-				<h2 id="settings-title">Heftrand</h2>
+				<h2 id="settings-title" class="brand-name">Heft<span class="brand-accent">rand</span></h2>
 				<p id="version" class="version"></p>
 			</div>
-			<button id="settings-close" class="icon-button" title="Close (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
 		</header>
 		<fieldset>
 			<legend>Interface language</legend>
@@ -378,6 +378,7 @@
 		</fieldset>
 		<h3>Repository</h3>
 		<div id="connection" class="connection">
+			<svg class="icon github" aria-label="GitHub" role="img"><use href="#i-github"/></svg>
 			<div>
 				<a id="connection-url" target="_blank" rel="noopener"></a>
 				<span id="connection-author"></span>
@@ -399,7 +400,15 @@
 		</form>
 		<h3>About Heftrand</h3>
 		<p class="about">Free software under the MIT license.</p>
-		<p class="about about-links"><a href="https://github.com/Heftrand/Heftrand" target="_blank" rel="noopener">Source code on GitHub</a><a href="/licenses.txt" target="_blank">Licenses of the libraries used</a></p>
+		<p class="about about-links"><a href="https://github.com/Heftrand/Heftrand" target="_blank" rel="noopener">Source code on GitHub</a><button id="show-licenses" type="button" class="link-button">Licenses of the libraries used</button></p>
+	</div>
+	<dialog id="licenses" class="licenses" aria-labelledby="licenses-title">
+		<header class="licenses-header">
+			<h2 id="licenses-title">Licenses of the libraries used</h2>
+			<button id="licenses-close" class="icon-button" title="Close (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
+		</header>
+		<p class="about">Heftrand uses these open source libraries under the following licenses.</p>
+		<div id="licenses-list" class="licenses-list"></div>
 	</dialog>
 	<script type="module" src="/src/main.ts"></script>
 </body>

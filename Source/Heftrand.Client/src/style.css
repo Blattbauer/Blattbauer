@@ -3095,14 +3095,14 @@ dialog {
 	box-shadow: 0 10px 40px rgb(0 0 0 / 0.3);
 }
 
-dialog label {
+.settings label {
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
 	margin-bottom: 0.75rem;
 }
 
-dialog input {
+.settings input {
 	font: inherit;
 	padding: 0.4rem;
 	border: 1px solid var(--line);
@@ -3115,31 +3115,102 @@ dialog input {
 	font-size: 0.85rem;
 }
 
+/* Opens over the logo and the library button, so the logo seems to grow into the menu. */
 .settings {
-	padding: 0 1.25rem 1.25rem;
+	position: fixed;
+	inset: 0.25rem auto auto 0.5rem;
+	width: min(26rem, calc(100vw - 1rem));
+	max-height: calc(100dvh - 0.5rem);
+	margin: 0;
+	padding: 0 1rem 1rem;
+	overflow: auto;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
 }
 
 .settings-header {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
-	margin: 0 -1.25rem 0.5rem;
-	padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+	gap: 0.6rem;
+	margin: 0 -1rem 0.25rem;
+	padding: 0.5rem 0.75rem;
 	border-bottom: 1px solid var(--line);
 }
 
-.settings-header div {
-	flex: auto;
-}
-
 .settings-header .brand-icon {
-	width: 2rem;
-	height: 2rem;
+	width: 2.25rem;
+	height: 2.25rem;
 }
 
 .settings-header h2 {
+	display: block;
+	margin: 0;
+	font-size: 1.25rem;
+	line-height: 1.2;
+}
+
+.github {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
+.licenses {
+	padding: 0 1.25rem 1.25rem;
+}
+
+.licenses-header {
+	position: sticky;
+	top: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin: 0 -1.25rem;
+	padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+	border-bottom: 1px solid var(--line);
+	background: white;
+}
+
+.licenses-header h2 {
 	margin: 0;
 	font-size: 1.1rem;
+}
+
+.licenses > .about {
+	margin: 0.75rem 0;
+	color: var(--muted);
+}
+
+.license-group {
+	padding: 0.5rem 0;
+	border-bottom: 1px solid var(--line);
+}
+
+.license-group > summary {
+	color: var(--muted);
+}
+
+.license-group > summary strong {
+	margin-right: 0.25rem;
+	color: var(--ink);
+}
+
+.license-group details,
+.license-group p {
+	margin: 0;
+	padding: 0.25rem 0 0.25rem 1.25rem;
+	font-size: 0.9rem;
+}
+
+.licenses-list summary {
+	cursor: pointer;
+}
+
+.licenses-list pre {
+	white-space: pre-wrap;
+	font-size: 0.75rem;
+	color: var(--muted);
 }
 
 .version {
@@ -3184,7 +3255,7 @@ dialog input {
 
 .connection div {
 	display: flex;
-	flex: 1 1 12rem;
+	flex: 1 1 11rem;
 	flex-direction: column;
 	min-width: 0;
 	gap: 0.1rem;
@@ -3218,8 +3289,16 @@ dialog input {
 .about-links {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: 0.25rem 1rem;
 	margin-top: 0.25rem;
+}
+
+.about-links .link-button {
+	padding: 0;
+	border: 0;
+	font-size: inherit;
+	text-decoration: underline;
 }
 
 .settings-error {

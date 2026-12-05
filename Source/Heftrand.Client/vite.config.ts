@@ -10,7 +10,7 @@ export default defineConfig({
 	build: {
 		outDir: "../Heftrand.Web/wwwroot",
 		emptyOutDir: true,
-		license: { fileName: "licenses.txt" },
+		license: { fileName: "licenses.json" },
 	},
 	server: {
 		proxy: {
@@ -29,7 +29,7 @@ export default defineConfig({
 				icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
 			},
 			workbox: {
-				globPatterns: ["**/*.{js,css,html,woff2,svg,txt}"],
+				globPatterns: ["**/*.{js,css,html,woff2,svg,json}"],
 				navigateFallbackDenylist: [/^\/git-proxy\//],
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 			},

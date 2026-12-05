@@ -18,6 +18,7 @@ import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLib
 import { Repository, type Settings } from "./git/repository";
 import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
+import { showLicenses } from "./licenses";
 
 translatePage(document.body);
 
@@ -27,8 +28,8 @@ const subject = element<HTMLInputElement>("subject");
 const subtitle = element<HTMLInputElement>("subtitle");
 const headerColorKey = "heftrand.headerColor";
 const status = element("status");
-const settingsDialog = element<HTMLDialogElement>("settings");
-const settingsForm = settingsDialog.querySelector("form")!;
+const settingsPanel = element("settings");
+const settingsForm = settingsPanel.querySelector("form")!;
 const settingsKey = "heftrand.settings";
 declare const __VERSION__: string;
 
@@ -1059,7 +1060,7 @@ element("file-button").addEventListener("click", async () => {
 		});
 	}
 });
-for (const radio of settingsDialog.querySelectorAll<HTMLInputElement>("[name=interface-language]")) {
+for (const radio of settingsPanel.querySelectorAll<HTMLInputElement>("[name=interface-language]")) {
 	radio.checked = radio.value === language;
 	radio.addEventListener("change", async () => {
 		setLanguage(radio.value as Language);
@@ -1090,14 +1091,11 @@ function editConnection(editing: boolean) {
 
 function openSettings(editing = false) {
 	editConnection(editing);
-	settingsDialog.showModal();
-	if (!settingsForm.hidden) {
-		(settingsForm.elements[0] as HTMLInputElement).focus();
-	}
+	settingsPanel.showPopover();
+	(settingsForm.hidden ? settingsPanel.querySelector<HTMLInputElement>("[name=interface-language]:checked")! : settingsForm.elements[0] as HTMLInputElement).focus();
 }
 
 element("open-settings").addEventListener("click", () => openSettings());
-element("settings-close").addEventListener("click", () => settingsDialog.close());
 element("edit-connection").addEventListener("click", () => {
 	editConnection(true);
 	(settingsForm.elements[0] as HTMLInputElement).focus();
@@ -1107,8 +1105,15 @@ element("connection-cancel").addEventListener("click", () => {
 		editConnection(false);
 		element("edit-connection").focus();
 	} else {
-		settingsDialog.close();
+		settingsPanel.hidePopover();
 	}
+});
+element("show-licenses").addEventListener("click", () => void showLicenses());
+element("licenses-close").addEventListener("click", () => element<HTMLDialogElement>("licenses").close());
+/** Showing the modal closed the menu, so closing it goes back there. */
+element("licenses").addEventListener("close", () => {
+	openSettings();
+	element("show-licenses").focus();
 });
 element("history-menu").addEventListener("toggle", hidePreview);
 element("history-button").addEventListener("click", event => {
@@ -1133,7 +1138,7 @@ settingsForm.addEventListener("submit", async event => {
 	}
 	error.textContent = "";
 	localStorage.setItem(settingsKey, JSON.stringify(settings));
-	settingsDialog.close();
+	settingsPanel.hidePopover();
 	void connect(settings);
 });
 window.addEventListener("online", () => void commitAndSync());

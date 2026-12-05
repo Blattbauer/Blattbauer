@@ -8,7 +8,7 @@ export function loadPage() {
 	document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[\s\S]*?<\/script>/g, "");
 }
 
-/** Adds what jsdom lacks and the editor needs: popovers, object URLs for images, and the layout of text ranges that ProseMirror measures to scroll. */
+/** Adds what jsdom lacks and the editor needs: popovers, whose content jsdom only lets take focus while shown, object URLs for images, and the layout of text ranges that ProseMirror measures to scroll. */
 export function addMissingBrowserApis() {
 	let objects = 0;
 	URL.createObjectURL ??= () => `blob:test/${++objects}`;
@@ -18,6 +18,9 @@ export function addMissingBrowserApis() {
 	HTMLElement.prototype.hidePopover ??= function (this: HTMLElement) {
 		delete this.dataset.popoverOpen;
 	};
+	const shownPopovers = document.createElement("style");
+	shownPopovers.textContent = "[popover][data-popover-open] { display: block; }";
+	document.head.append(shownPopovers);
 	Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 	Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 }

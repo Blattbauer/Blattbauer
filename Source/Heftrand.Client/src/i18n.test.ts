@@ -57,7 +57,7 @@ describe("translations", () => {
 			...[...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.nodeValue!.trim()),
 			...translatedAttributes.map(name => element.getAttribute(name) ?? ""),
 		]);
-		const sameInGerman = /^(\d+|Heftrand|Heft|rand|English|Deutsch|Details|Link|Normal|Orange|Enter|Repository|\{\w+\}|https:\/\/.*)$/;
+		const sameInGerman = /^(\d+|Heftrand|Heft|rand|English|Deutsch|Details|Link|Normal|Orange|Enter|Repository|GitHub|\{\w+\}|https:\/\/.*)$/;
 
 		expect([...new Set(texts)].filter(text => text && t(text) === text && !sameInGerman.test(text))).toEqual([]);
 	});
