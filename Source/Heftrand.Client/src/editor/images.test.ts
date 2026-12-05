@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addMissingBrowserApis } from "../test/page";
 import { imageName, imagePath, imagesIn, imageUrl, setImageSource } from "./images";
 
@@ -48,5 +48,17 @@ describe("images", () => {
 		expect(url).toMatch(/^blob:/);
 		expect(await imageUrl("/images/a.png")).toBe(url);
 		expect(reads).toEqual(["/images/a.png", "/images/a.png"]);
+	});
+
+	it("shows an SVG image as one", async () => {
+		const blobs: Blob[] = [];
+		const create = vi.spyOn(URL, "createObjectURL").mockImplementation(blob => (blobs.push(blob as Blob), "blob:test"));
+		setImageSource(async () => new Uint8Array([1]));
+
+		await imageUrl("/images/diagram-1a2b3c4d.SVG");
+		await imageUrl("/images/a.png");
+		create.mockRestore();
+
+		expect(blobs.map(blob => blob.type)).toEqual(["image/svg+xml", ""]);
 	});
 });

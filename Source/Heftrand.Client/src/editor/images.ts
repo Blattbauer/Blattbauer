@@ -29,9 +29,10 @@ export const imageName = (path: string) => path.split("/").pop()!.replace(/(-[0-
 export const imagesIn = (markdown: string) => [...markdown.matchAll(/!\[((?:\\.|[^\\\]])*)\]\((\/images\/[^\s()<>]+)\)/g)]
 	.map(([, alt, src]) => ({ src, alt: alt.replace(/\\(.)/g, "$1") }));
 
+/** Browsers detect raster formats from their bytes but render an SVG only when told its type. */
 export function imageUrl(path: string): Promise<string | undefined> {
 	if (!urls.has(path)) {
-		urls.set(path, source(path).then(bytes => bytes && URL.createObjectURL(new Blob([bytes as BlobPart]))).catch(() => undefined).then(url => {
+		urls.set(path, source(path).then(bytes => bytes && URL.createObjectURL(new Blob([bytes as BlobPart], { type: /\.svg$/i.test(path) ? "image/svg+xml" : "" }))).catch(() => undefined).then(url => {
 			if (!url) {
 				urls.delete(path);
 			}
