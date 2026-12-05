@@ -2003,6 +2003,44 @@ button.primary:hover {
 	display: none;
 }
 
+.stars[data-difficulty="1"]::before {
+	content: "★";
+}
+
+.stars[data-difficulty="2"]::before {
+	content: "★★";
+}
+
+.stars[data-difficulty="3"]::before {
+	content: "★★★";
+}
+
+label > .stars {
+	margin-left: 0.25em;
+}
+
+button > .stars {
+	margin-right: 0.4em;
+}
+
+/* Under the number, so the stars cover none of the task's text. */
+.task-difficulty {
+	position: absolute;
+	left: 0;
+	top: 1.75rem;
+	width: 1.5rem;
+	text-align: center;
+	font-size: 0.55rem;
+	line-height: 1;
+	letter-spacing: -0.05em;
+	white-space: nowrap;
+}
+
+.task:is([data-border], [data-background], [data-pattern]) > .task-difficulty {
+	left: 0.75rem;
+	top: 2.25rem;
+}
+
 .task-body p {
 	margin: 0 0 0.5rem;
 }
@@ -4634,7 +4672,8 @@ dialog {
 	.task-points-label,
 	.task-points-caption,
 	.task[data-points] > .task-points-add,
-	.points-total {
+	.points-total,
+	.task[data-unprinted] {
 		display: none;
 	}
 

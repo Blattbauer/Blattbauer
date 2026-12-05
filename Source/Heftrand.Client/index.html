@@ -29,8 +29,9 @@
 		<symbol id="i-align-center" viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></symbol>
 		<symbol id="i-align-right" viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></symbol>
 		<symbol id="i-table-header" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M12 10v9"/><path d="M5 6h14v3H5z" fill="currentColor" stroke="none"/></symbol>
-		<symbol id="i-points" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></symbol>
-		<symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8M4 4v4h4M11 10l2-1.5V16"/></symbol>
+		<symbol id="i-points" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 17V7h2.5a3 3 0 0 1 0 6H10"/></symbol>
+		<symbol id="i-difficulty" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></symbol>
+		<symbol id="i-restart"viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8M4 4v4h4M11 10l2-1.5V16"/></symbol>
 		<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
 		<symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
 		<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
@@ -142,6 +143,14 @@
 				<label><input type="radio" name="print-version" value="worksheet" checked>Worksheet</label>
 				<label><input type="radio" name="print-version" value="solution">Solution sheet</label>
 				<label><input type="radio" name="print-version" value="both">Both</label>
+			</span>
+		</fieldset>
+		<fieldset id="print-difficulty">
+			<legend>Tasks</legend>
+			<span class="segmented">
+				<label><input type="radio" name="print-difficulty" value="3" checked>All tasks</label>
+				<label><input type="radio" name="print-difficulty" value="1">Only<span class="stars" data-difficulty="1"></span></label>
+				<label><input type="radio" name="print-difficulty" value="2">Up to<span class="stars" data-difficulty="2"></span></label>
 			</span>
 		</fieldset>
 		<div class="field">
@@ -370,6 +379,12 @@
 				</div>
 			</div>
 		</div>
+		<div id="difficulty-menu" class="menu format-menu" popover>
+			<button data-difficulty="0">None</button>
+			<button data-difficulty="1"><span class="stars" data-difficulty="1"></span>Easy</button>
+			<button data-difficulty="2"><span class="stars" data-difficulty="2"></span>Medium</button>
+			<button data-difficulty="3"><span class="stars" data-difficulty="3"></span>Hard</button>
+		</div>
 		<div id="color-menu" class="menu format-menu" popover>
 			<button data-color="" title="Default"><span class="swatch"></span></button>
 			<button data-color="red" title="Red"><span class="swatch" data-color="red"></span></button>
@@ -391,6 +406,7 @@
 				<div id="block-tools" class="block-tools" hidden>
 					<button id="block-style" class="icon-button" popovertarget="style-menu" title="Border and background"><svg class="icon"><use href="#i-brush"/></svg></button>
 					<button id="block-points" class="icon-button" title="Points" aria-pressed="false"><svg class="icon"><use href="#i-points"/></svg></button>
+					<button id="block-difficulty" class="icon-button" popovertarget="difficulty-menu" title="Difficulty" aria-pressed="false"><svg class="icon"><use href="#i-difficulty"/></svg></button>
 					<button id="block-restart" class="icon-button" title="Start the numbering again at 1" aria-pressed="false"><svg class="icon"><use href="#i-restart"/></svg></button>
 					<button id="block-image" class="icon-button" title="Replace image"><svg class="icon"><use href="#i-image-replace"/></svg></button>
 					<button id="block-beside" class="icon-button" title="Put beside the previous block"><svg class="icon"><use href="#i-beside"/></svg></button>

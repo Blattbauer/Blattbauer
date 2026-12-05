@@ -1463,6 +1463,26 @@ describe("blocks menu", () => {
 		expect(element("block-restart").hidden).toBe(true);
 	});
 
+	it("sets the difficulty of a task from the block tools and shows it as stars", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=task]");
+
+		editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
+		expect(element("block-difficulty").hidden).toBe(false);
+		expect(element("block-difficulty").getAttribute("aria-pressed")).toBe("false");
+		click("#difficulty-menu [data-difficulty='2']");
+		expect(editor.getJSON().content![1].attrs!.difficulty).toBe(2);
+		expect(element("block-difficulty").getAttribute("aria-pressed")).toBe("true");
+		expect(document.querySelector("#difficulty-menu [data-difficulty='2']")!.getAttribute("aria-pressed")).toBe("true");
+		expect(editor.view.dom.querySelector<HTMLElement>(".task-difficulty")!.dataset.difficulty).toBe("2");
+
+		click("#difficulty-menu [data-difficulty='0']");
+		expect(editor.getJSON().content![1].attrs!.difficulty).toBe(0);
+		editor.commands.setNodeSelection(0);
+		expect(element("block-difficulty").hidden).toBe(true);
+	});
+
 	it("shows the block tools of the task the cursor is in and keeps the cursor for typing", () => {
 		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Do it." }] }] }]);
 		editor.commands.setTextSelection(4);
@@ -1953,6 +1973,41 @@ describe("header and footer", () => {
 			solutionSwitch.click();
 			expect(printAs("worksheet").body).toBe("worksheet");
 			expect(document.body.dataset.mode).toBe("solution");
+		});
+
+		it("prints only the tasks up to the chosen difficulty and counts only their points", () => {
+			const editor = (document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+			const task = (difficulty: number, points: number) => ({ type: "task", attrs: { difficulty, points }, content: [{ type: "paragraph", content: [{ type: "text", text: "Do it." }] }] });
+			const score = { type: "score", content: [{ type: "scoreLine", content: [{ type: "scoreElement", attrs: { kind: "total" } }] }] };
+			const filter = (value: string) => menu.querySelector<HTMLInputElement>(`[name=print-difficulty][value='${value}']`)!;
+			const printed = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>(".task")].map(element => !element.hasAttribute("data-unprinted"));
+			const total = (root: ParentNode) => root.querySelector<HTMLElement>(".score-line .score-element[data-kind=total]")!.dataset.value;
+			editor.commands.setContent([task(0, 1), task(1, 2), task(2, 3), task(3, 4), score]);
+			let during: { sheet: boolean[]; copy: boolean[]; total?: string; copyTotal?: string } | undefined;
+			const print = vi.spyOn(window, "print").mockImplementation(() => {
+				window.dispatchEvent(new Event("beforeprint"));
+				const copy = document.querySelector<HTMLElement>(".print-copy")!;
+				during = { sheet: printed(sheet()), copy: printed(copy), total: total(sheet()), copyTotal: total(copy) };
+				window.dispatchEvent(new Event("afterprint"));
+			});
+
+			element("print").click();
+			expect(element("print-difficulty").hidden).toBe(false);
+			expect(filter("3").checked).toBe(true);
+			version("both").click();
+			filter("1").click();
+			element("print-now").click();
+			print.mockRestore();
+
+			expect(during).toEqual({ sheet: [true, true, false, false], copy: [true, true, false, false], total: "3", copyTotal: "3" });
+			expect([printed(sheet()), total(sheet())]).toEqual([[true, true, true, true], "10"]);
+			filter("2").click();
+			element("print").click();
+			expect(filter("3").checked).toBe(true);
+			editor.commands.setContent([task(0, 1)]);
+			element("print").click();
+			expect(element("print-difficulty").hidden).toBe(true);
+			menu.hidePopover();
 		});
 
 		it("prints the worksheet and then a copy of it with the solution for both", () => {

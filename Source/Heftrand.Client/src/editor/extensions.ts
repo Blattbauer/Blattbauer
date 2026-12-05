@@ -1,6 +1,6 @@
 import { Extension, Mark, Node, mergeAttributes, type Command, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { isInTable, selectedRect, TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
@@ -31,6 +31,13 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 	renderHTML: (attributes: Record<string, unknown>) => attributes[key] ? { [`data-${key}`]: attributes[key] } : {},
 }]));
 
+const printedDifficulty = new PluginKey<number>("printedDifficulty");
+
+/** Prints only the tasks up to this difficulty, together with the tasks that have none, and counts only their points in the summaries. */
+export function printDifficulty(editor: Editor, difficulty: number) {
+	editor.view.dispatch(editor.state.tr.setMeta(printedDifficulty, difficulty).setMeta("addToHistory", false));
+}
+
 export const Task = Node.create({
 	name: "task",
 	group: "block",
@@ -40,6 +47,11 @@ export const Task = Node.create({
 		return {
 			points: { default: 0 },
 			label: { default: "" },
+			difficulty: {
+				default: 0,
+				parseHTML: (element: HTMLElement) => Number(element.dataset.difficulty) || 0,
+				renderHTML: (attributes: Record<string, unknown>) => attributes.difficulty ? { "data-difficulty": attributes.difficulty } : {},
+			},
 			restart: {
 				default: false,
 				parseHTML: (element: HTMLElement) => element.hasAttribute("data-restart"),
@@ -95,15 +107,19 @@ export const Task = Node.create({
 				points.focus();
 				points.select();
 			});
+			const stars = document.createElement("span");
+			stars.className = "task-difficulty stars";
+			stars.contentEditable = "false";
 			const contentDOM = document.createElement("div");
 			contentDOM.className = "task-body";
-			dom.append(add, header, contentDOM);
+			dom.append(stars, add, header, contentDOM);
 			const render = (current: PmNode) => {
 				points.value = String(current.attrs.points);
 				label.value = current.attrs.label;
 				printed.textContent = `${current.attrs.points} ${current.attrs.label}`.trim();
 				dom.dataset.points = String(current.attrs.points);
 				dom.toggleAttribute("data-restart", current.attrs.restart);
+				stars.dataset.difficulty = String(current.attrs.difficulty);
 				for (const key of styleKeys) {
 					if (current.attrs[key]) {
 						dom.dataset[key] = current.attrs[key];
@@ -121,6 +137,31 @@ export const Task = Node.create({
 				ignoreMutation: mutation => header.contains(mutation.target) || add.contains(mutation.target),
 			};
 		};
+	},
+	addProseMirrorPlugins() {
+		return [new Plugin({
+			key: printedDifficulty,
+			state: {
+				init: () => 3,
+				apply: (tr, difficulty) => tr.getMeta(printedDifficulty) ?? difficulty,
+			},
+			props: {
+				decorations(state) {
+					const difficulty = printedDifficulty.getState(state)!;
+					const decorations: Decoration[] = [];
+					state.doc.descendants((node, position) => {
+						if (node.type.name !== "task") {
+							return true;
+						}
+						if (node.attrs.difficulty > difficulty) {
+							decorations.push(Decoration.node(position, position + node.nodeSize, { "data-unprinted": "" }));
+						}
+						return false;
+					});
+					return DecorationSet.create(state.doc, decorations);
+				},
+			},
+		})];
 	},
 });
 
@@ -1111,13 +1152,13 @@ const scoreDragType = "application/x-heftrand-score";
 /** Circles are the answer circles that text and tables have as well. */
 const scoreNode = (kind: string) => kind === "circle" ? { type: "circle" } : { type: "scoreElement", attrs: { kind } };
 
-/** The points of the tasks since the previous summary, and how many of them are needed to pass, by the position of each summary. */
-export function scoreValues(doc: PmNode): Map<number, { total: number; pass: number }> {
+/** The points of the printed tasks since the previous summary, and how many of them are needed to pass, by the position of each summary. */
+export function scoreValues(doc: PmNode, difficulty = 3): Map<number, { total: number; pass: number }> {
 	const values = new Map<number, { total: number; pass: number }>();
 	let total = 0;
 	doc.descendants((node, position) => {
 		if (node.type.name === "task") {
-			total += Number(node.attrs.points) || 0;
+			total += node.attrs.difficulty > difficulty ? 0 : Number(node.attrs.points) || 0;
 			return false;
 		}
 		if (node.type.name === "score") {
@@ -1260,7 +1301,7 @@ export const Score = Node.create({
 			props: {
 				decorations(state) {
 					const decorations: Decoration[] = [];
-					for (const [position, values] of scoreValues(state.doc)) {
+					for (const [position, values] of scoreValues(state.doc, printedDifficulty.getState(state))) {
 						state.doc.nodeAt(position)!.descendants((child, offset) => {
 							const kind = child.attrs.kind as string;
 							if (child.type.name === "scoreElement" && (kind === "total" || kind === "pass")) {

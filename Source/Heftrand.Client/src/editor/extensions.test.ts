@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
 import { addMissingBrowserApis } from "../test/page";
-import { extensions, gradeRanges, shuffled } from "./extensions";
+import { extensions, gradeRanges, printDifficulty, shuffled } from "./extensions";
 import { setImageSource } from "./images";
 
 addMissingBrowserApis();
@@ -595,6 +595,21 @@ describe("point summary", () => {
 			return true;
 		});
 		expect(values()).toEqual(["total=10", "pass=5", "total=4", "pass=3"]);
+	});
+
+	it("leaves out the tasks above the printed difficulty and their points until it is reset", () => {
+		const source = ":::task{points=2}\nFor everyone\n:::\n\n:::task{points=3 difficulty=1}\nEasy\n:::\n\n:::task{points=4 difficulty=3}\nHard\n:::\n\n:::score\n:total and :pass\n:::\n";
+		const unprinted = () => [...editor!.view.dom.querySelectorAll(".task")].map(task => task.hasAttribute("data-unprinted"));
+
+		expect(throughEditor(source)).toBe(source);
+		expect([values(), unprinted()]).toEqual([["total=9", "pass=5"], [false, false, false]]);
+
+		printDifficulty(editor!, 2);
+		expect([values(), unprinted()]).toEqual([["total=5", "pass=3"], [false, false, true]]);
+		expect(editor!.can().undo()).toBe(false);
+
+		printDifficulty(editor!, 3);
+		expect([values(), unprinted()]).toEqual([["total=9", "pass=5"], [false, false, false]]);
 	});
 
 	it("adds a place where the cursor is in the summary, or at its end", () => {

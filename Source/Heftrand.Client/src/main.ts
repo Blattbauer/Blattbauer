@@ -4,8 +4,8 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type ResolvedPos, Slice } from "@tiptap/pm/model";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { dropPoint } from "@tiptap/pm/transform";
-import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOptions, linkOptions, qrOptions, totalPoints } from "./editor/extensions";
-import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
+import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOptions, linkOptions, printDifficulty, qrOptions, totalPoints } from "./editor/extensions";
+import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, setTaskDifficulty, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSource } from "./editor/images";
@@ -1113,6 +1113,7 @@ function showBlockStyle() {
 		button.setAttribute("aria-pressed", String((style[key] ?? "") === value));
 	}
 }
+const difficultyMenu = element("difficulty-menu");
 showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"), element("block-tools"), block => {
 	selected = block;
 	element("block-style").hidden = !block || !isStyleable(editor, block);
@@ -1122,6 +1123,11 @@ showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"
 	element("block-points").setAttribute("aria-pressed", String(!!block && hasPoints(block)));
 	element("block-restart").hidden = block?.node.type.name !== "task";
 	element("block-restart").setAttribute("aria-pressed", String(!!block?.node.attrs.restart));
+	element("block-difficulty").hidden = block?.node.type.name !== "task";
+	element("block-difficulty").setAttribute("aria-pressed", String(!!block?.node.attrs.difficulty));
+	for (const button of difficultyMenu.querySelectorAll<HTMLElement>("button")) {
+		button.setAttribute("aria-pressed", String(Number(button.dataset.difficulty) === (block?.node.attrs.difficulty ?? 0)));
+	}
 	element("block-image").hidden = block?.node.type.name !== "image";
 	showBlockStyle();
 });
@@ -1133,15 +1139,24 @@ for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
 		}
 	});
 }
+for (const button of difficultyMenu.querySelectorAll<HTMLElement>("button")) {
+	button.addEventListener("mousedown", event => event.preventDefault());
+	button.addEventListener("click", () => {
+		if (selected) {
+			setTaskDifficulty(editor, selected, Number(button.dataset.difficulty));
+		}
+		difficultyMenu.hidePopover();
+	});
+}
 /** ProseMirror cancels Escape, so the browser does not close the menus that leave the focus in the editor. */
 editor.view.dom.addEventListener("keydown", event => {
 	if (event.key === "Escape") {
-		for (const menu of ["style-menu", "size-menu", "color-menu", "table-rows-menu", "table-columns-menu", "table-menu"]) {
+		for (const menu of ["style-menu", "difficulty-menu", "size-menu", "color-menu", "table-rows-menu", "table-columns-menu", "table-menu"]) {
 			element(menu).hidePopover();
 		}
 	}
 });
-for (const id of ["block-style", "block-points", "block-restart", "block-image", "block-beside", "block-duplicate", "block-delete"]) {
+for (const id of ["block-style", "block-points", "block-difficulty", "block-restart", "block-image", "block-beside", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }
 element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
@@ -1484,16 +1499,24 @@ for (const menu of document.querySelectorAll<HTMLElement>(".menu")) {
 const printMenu = element("print-menu");
 const printVersion = (value?: string) => printMenu.querySelector<HTMLInputElement>(value ? `[name=print-version][value=${value}]` : "[name=print-version]:checked")!;
 /** The "More" menu opens the print menu by clicking this button too. */
-element("print").addEventListener("click", () => printVersion(solutionSwitch.checked ? "solution" : "worksheet").checked = true);
+element("print").addEventListener("click", () => {
+	printVersion(solutionSwitch.checked ? "solution" : "worksheet").checked = true;
+	printMenu.querySelector<HTMLInputElement>("[name=print-difficulty][value='3']")!.checked = true;
+	let rated = false;
+	editor.state.doc.descendants(node => !(rated ||= node.type.name === "task" && node.attrs.difficulty > 0));
+	element("print-difficulty").hidden = !rated;
+});
 /** The version chosen in the print menu, while that print runs; printing with the browser's own command follows the solution switch. */
 let printing: string | undefined;
 element("print-now").addEventListener("click", () => {
 	printing = printVersion().value;
+	printDifficulty(editor, Number(printMenu.querySelector<HTMLInputElement>("[name=print-difficulty]:checked")!.value));
 	printMenu.hidePopover();
 	window.print();
 });
 window.addEventListener("afterprint", () => {
 	printing = undefined;
+	printDifficulty(editor, 3);
 	if (printingPackage) {
 		printingPackage.editors.forEach(sheetEditor => sheetEditor.destroy());
 		printingPackage = undefined;

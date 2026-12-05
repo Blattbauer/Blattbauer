@@ -35,7 +35,7 @@ describe("worksheet markdown", () => {
 		expect(worksheet.meta).toEqual({ title: "Adding fractions", subject: "Mathematics" });
 		expect(worksheet.content.content?.map(block => block.type)).toEqual(["heading", "paragraph", "task", "task"]);
 		const [, , gapTask, choiceTask] = worksheet.content.content!;
-		expect(gapTask.attrs).toEqual({ points: 2, label: "", restart: false, border: null, background: null, pattern: null, icon: null, align: null });
+		expect(gapTask.attrs).toEqual({ points: 2, label: "", difficulty: 0, restart: false, border: null, background: null, pattern: null, icon: null, align: null });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "gap", attrs: { answer: "5/6" } });
 		expect(gapTask.content?.[0].content).toContainEqual({ type: "math", attrs: { latex: "\\frac{1}{2} + \\frac{1}{3} =" } });
 		expect(choiceTask.content?.[1]).toMatchObject({
@@ -258,7 +258,15 @@ Striped.
 		expect(box).toMatchObject({ type: "box", attrs: { border: "line", background: "yellow" } });
 		expect(box.content?.map(block => block.type)).toEqual(["heading", "paragraph"]);
 		expect(columns.content?.map(block => block.type)).toEqual(["task", "paragraph"]);
-		expect(task.attrs).toEqual({ points: 0, label: "", restart: false, border: null, background: "blue", pattern: null, icon: null, align: null });
+		expect(task.attrs).toEqual({ points: 0, label: "", difficulty: 0, restart: false, border: null, background: "blue", pattern: null, icon: null, align: null });
+	});
+
+	it("reads and writes the difficulty of a task and drops levels it does not know", () => {
+		const source = ":::task{points=2 difficulty=3}\nHard.\n:::\n\n:::task{difficulty=1}\nEasy.\n:::\n\n:::task\nFor everyone.\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content!.map(task => task.attrs!.difficulty)).toEqual([3, 1, 0]);
+		expect(roundTrip(":::task{difficulty=4}\nA.\n:::\n\n:::task{difficulty=x}\nB.\n:::\n")).toBe(":::task\nA.\n:::\n\n:::task\nB.\n:::\n");
 	});
 
 	it("keeps columns inside columns and blocks with unsupported content as they are", () => {

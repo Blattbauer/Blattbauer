@@ -149,6 +149,10 @@ export function toggleTaskRestart(editor: Editor, block: Block) {
 	keepSelection(editor, editor.state.tr.setNodeAttribute(block.pos, "restart", !block.node.attrs.restart), block.pos);
 }
 
+export function setTaskDifficulty(editor: Editor, block: Block, difficulty: number) {
+	keepSelection(editor, editor.state.tr.setNodeAttribute(block.pos, "difficulty", difficulty), block.pos);
+}
+
 export function duplicateBlock(editor: Editor, block: Block) {
 	const after = block.pos + block.node.nodeSize;
 	const tr = editor.state.tr.insert(after, block.node);
