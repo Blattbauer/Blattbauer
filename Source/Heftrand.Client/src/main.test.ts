@@ -110,6 +110,22 @@ describe("first worksheet", () => {
 			"---\ntitle: Adding fractions\ngrade: 6\ndifficulty: 2\ntopics:\n  - Fractions\ndescription: Before the test.\n---\n\n\n");
 	});
 
+	it("counts the changes of each version and shows the first of them on hover", async () => {
+		const counts = () => [...document.querySelectorAll("#history .history-count")].map(count => count.textContent);
+		await until(() => counts().join() === "+5,+1", "the counts");
+		const preview = element("history-preview");
+
+		document.querySelector("#history button")!.dispatchEvent(new MouseEvent("mouseenter"));
+		await until(() => !preview.hidden, "the preview");
+
+		expect([...preview.querySelectorAll("p")].map(line => line.textContent)).toEqual(["grade: 6", "difficulty: 2", "topics:", "Fractions", "+1 more"]);
+		expect(preview.querySelectorAll("ins")).toHaveLength(4);
+
+		document.querySelector("#history button")!.dispatchEvent(new MouseEvent("mouseleave"));
+
+		expect(preview.hidden).toBe(true);
+	});
+
 	it("moves the worksheet into the folder typed in the details", async () => {
 		details.folder.value = "Mathematics / Grade 6";
 		fire(details.folder, "change");

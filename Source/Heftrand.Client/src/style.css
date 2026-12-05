@@ -406,6 +406,79 @@ button:hover {
 	width: 20rem;
 }
 
+.history-count {
+	display: flex;
+	gap: 0.3rem;
+	margin-left: auto;
+}
+
+.history-count ins,
+.history-preview ins {
+	color: var(--accent);
+	text-decoration: none;
+}
+
+.history-count del,
+.history-preview del {
+	color: #b9561b;
+}
+
+.history-count del {
+	text-decoration: none;
+}
+
+.history-preview {
+	position: fixed;
+	width: 19rem;
+	padding: 0.6rem 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: white;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+	font-size: 0.85rem;
+	pointer-events: none;
+}
+
+.history-preview strong {
+	display: block;
+	margin-bottom: 0.4rem;
+	font-weight: 500;
+}
+
+.history-preview p {
+	display: -webkit-box;
+	margin: 0 0 0.35rem;
+	padding-left: 0.5rem;
+	border-left: 2px solid var(--line);
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+
+.history-preview ins {
+	background: #e3ecfb;
+}
+
+.history-preview del {
+	background: #fbe9dd;
+}
+
+.history-preview ins + del,
+.history-preview del + ins {
+	margin-left: 0.25rem;
+}
+
+.history-preview .history-figure,
+.history-preview .history-note,
+.history-preview small {
+	color: var(--muted);
+}
+
+.history-preview .history-note {
+	border-left-color: transparent;
+}
+
 .menu-header button {
 	flex: none;
 	white-space: nowrap;

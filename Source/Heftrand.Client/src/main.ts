@@ -15,6 +15,7 @@ import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown"
 import { showFooter } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { Repository, type Settings } from "./git/repository";
+import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
 
 translatePage(document.body);
@@ -257,14 +258,30 @@ async function showHistory() {
 		return;
 	}
 	const file = currentFile;
-	for (const version of await repository.history(file)) {
+	const versions = await repository.history(file);
+	const counts: [HTMLElement, () => Promise<Comparison>][] = [];
+	for (const [index, version] of versions.entries()) {
 		const button = document.createElement("button");
 		const message = document.createElement("span");
 		message.textContent = version.message.replace(file, file.slice(file.lastIndexOf("/") + 1));
+		const count = document.createElement("small");
+		count.className = "history-count";
 		const date = document.createElement("small");
 		date.textContent = shortDate(version.date);
-		button.append(message, date);
-		button.title = t("Restore the version from {date}", { date: version.date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) });
+		button.append(message, count, date);
+		const changes = () => compareWithPrevious(file, version.oid, versions[index + 1]?.oid);
+		counts.push([count, changes]);
+		const preview = async () => {
+			previewed = button;
+			const comparison = await changes();
+			if (previewed === button) {
+				showPreview(button, version.date, comparison);
+			}
+		};
+		button.addEventListener("mouseenter", preview);
+		button.addEventListener("focus", preview);
+		button.addEventListener("mouseleave", hidePreview);
+		button.addEventListener("blur", hidePreview);
 		button.addEventListener("click", async () => {
 			if (confirm(t("Restore the version from {date}? Your current version stays in the history.", { date: version.date.toLocaleString() }))) {
 				load(await repository!.readVersion(version.oid, file));
@@ -275,6 +292,72 @@ async function showHistory() {
 		item.append(button);
 		list.append(item);
 	}
+	for (const [count, changes] of counts) {
+		const { added, removed } = await changes();
+		count.replaceChildren(...(added ? [Object.assign(document.createElement("ins"), { textContent: `+${added}` })] : []), ...(removed ? [Object.assign(document.createElement("del"), { textContent: `−${removed}` })] : []));
+	}
+}
+
+/** Versions never change, so each comparison is read and worked out only once. */
+const comparisons = new Map<string, Promise<Comparison>>();
+
+function compareWithPrevious(file: string, oid: string, previous: string | undefined): Promise<Comparison> {
+	const key = `${file}:${oid}:${previous}`;
+	if (!comparisons.has(key)) {
+		comparisons.set(key, Promise.all([previous ? repository!.readVersion(previous, file) : "", repository!.readVersion(oid, file)]).then(([before, after]) => compareVersions(before, after)));
+	}
+	return comparisons.get(key)!;
+}
+
+const previewLength = 4;
+
+function showPreview(button: HTMLElement, date: Date, comparison: Comparison) {
+	const card = element("history-preview");
+	const heading = document.createElement("strong");
+	heading.textContent = date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	const lines = comparison.changes.slice(0, previewLength).map(change => {
+		const line = document.createElement("p");
+		if ("figure" in change) {
+			line.className = "history-figure";
+			line.textContent = t("Figure changed");
+		} else {
+			line.append(...change.parts.map((part, index) => part.change ? Object.assign(document.createElement(part.change === "added" ? "ins" : "del"), { textContent: part.text }) : shorten(part.text, index, change.parts.length)));
+		}
+		return line;
+	});
+	if (!comparison.changes.length) {
+		lines.push(Object.assign(document.createElement("p"), { className: "history-note", textContent: t("Only the layout changed") }));
+	} else if (comparison.changes.length > previewLength) {
+		lines.push(Object.assign(document.createElement("p"), { className: "history-note", textContent: t("+{count} more", { count: String(comparison.changes.length - previewLength) }) }));
+	}
+	const hint = Object.assign(document.createElement("small"), { textContent: t("Click to restore this version") });
+	card.replaceChildren(heading, ...lines, hint);
+	card.hidden = false;
+	card.style.left = `${Math.max(8, element("history-menu").getBoundingClientRect().left - card.offsetWidth - 8)}px`;
+	card.style.top = `${Math.max(8, Math.min(button.getBoundingClientRect().top, innerHeight - card.offsetHeight - 8))}px`;
+}
+
+/** The entry under the pointer or focus, so a slow comparison does not show a card for an entry already left. */
+let previewed: HTMLElement | undefined;
+
+function hidePreview() {
+	previewed = undefined;
+	element("history-preview").hidden = true;
+}
+
+/** Keeps only the unchanged words next to a change, so the change itself fits on the card. */
+function shorten(text: string, index: number, count: number): string {
+	const keep = 40;
+	if (text.length <= keep) {
+		return text;
+	}
+	if (index === 0) {
+		return `…${text.slice(-keep)}`;
+	}
+	if (index === count - 1) {
+		return `${text.slice(0, keep)}…`;
+	}
+	return `${text.slice(0, keep / 2)} … ${text.slice(-keep / 2)}`;
 }
 
 function slugify(name: string): string {
@@ -773,6 +856,7 @@ function openConnection() {
 	settingsDialog.showModal();
 }
 element("open-connection").addEventListener("click", openConnection);
+element("history-menu").addEventListener("toggle", hidePreview);
 element("history-button").addEventListener("click", event => {
 	if (!repository) {
 		event.preventDefault();
