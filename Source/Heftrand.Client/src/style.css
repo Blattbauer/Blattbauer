@@ -2057,6 +2057,22 @@ button > .stars {
 	margin: 0 0 0.5rem;
 }
 
+.task-title {
+	margin-bottom: 0.25rem;
+	font-size: 1.1rem;
+	font-weight: 700;
+	line-height: 1.5;
+}
+
+.task-title:has(> .ProseMirror-trailingBreak:only-child)::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	color: var(--muted);
+	font-weight: 400;
+	pointer-events: none;
+}
+
 .choice {
 	margin: 0.25rem 0 0.75rem;
 	padding: 0;
@@ -5086,6 +5102,7 @@ dialog {
 
 	.timeline-time::before,
 	.timeline-text::before,
+	.task-title::before,
 	.solution-steps::before,
 	.empty-line-hint::before {
 		content: none;

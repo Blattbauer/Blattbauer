@@ -228,6 +228,21 @@ describe("worksheet markdown", () => {
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it.each([
+		[":::task{points=3 title=\"Koordinaten ablesen\"}\nDo it.\n:::\n", "Koordinaten ablesen"],
+		[":::task{title=Lesen}\nDo it.\n:::\n", "Lesen"],
+		[":::task{restart points=2 label=P difficulty=1 title=\"&quot;Hin &amp; her&quot;\" border=line}\nDo it.\n:::\n", "\"Hin & her\""],
+	])("reads and writes the title of a task in %j", (source, title) => {
+		expect(parseWorksheet(source).content.content![0].content![0]).toEqual({ type: "taskTitle", content: [{ type: "text", text: title }] });
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("gives a task with only a title an empty paragraph and writes an empty title not at all", () => {
+		expect(parseWorksheet(":::task{title=Lesen}\n:::\n").content.content![0].content).toEqual([{ type: "taskTitle", content: [{ type: "text", text: "Lesen" }] }, { type: "paragraph" }]);
+		expect(serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "task", content: [{ type: "taskTitle" }, { type: "paragraph", content: [{ type: "text", text: "Do it." }] }] }] } }))
+			.toBe(":::task\nDo it.\n:::\n");
+	});
+
 	it("keeps styled blocks and columns unchanged", () => {
 		const source = `:::block{border=line background=yellow}
 ## Remember

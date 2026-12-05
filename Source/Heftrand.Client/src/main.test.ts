@@ -1579,6 +1579,21 @@ describe("blocks menu", () => {
 		expect(total.textContent).toBe("Total: 2 points");
 	});
 
+	it("gives a task a title from the block tools and hides the button once it has one", () => {
+		editor.commands.setContent("<p>Before.</p>");
+		editor.commands.setTextSelection(2);
+		click("[data-command=task]");
+
+		expect(element("block-title").hidden).toBe(false);
+		click("#block-title");
+		expect(editor.state.selection.$from.parent.type.name).toBe("taskTitle");
+		expect(element("block-title").hidden).toBe(true);
+		click("[data-command=choice]");
+		expect(editor.getJSON().content![1].content!.map(block => block.type)).toEqual(["taskTitle", "choice", "paragraph"]);
+		editor.commands.setNodeSelection(0);
+		expect(element("block-title").hidden).toBe(true);
+	});
+
 	it("restarts the numbering at a task from the block tools", () => {
 		editor.commands.setContent("<p>Before.</p>");
 		editor.commands.setTextSelection(2);

@@ -21,7 +21,7 @@ export function blockAt(editor: Editor, target: Node): Block | undefined {
 	const visit = (parent: PmNode, start: number) => parent.forEach((node, offset) => {
 		const pos = start + offset;
 		const dom = editor.view.nodeDOM(pos);
-		if (found || !(dom instanceof HTMLElement) || !dom.contains(target)) {
+		if (found || !(dom instanceof HTMLElement) || !dom.contains(target) || node.type.name === "taskTitle") {
 			return;
 		}
 		if (node.type.name === "columns" || node.type.name === "task") {
@@ -151,6 +151,14 @@ export function toggleTaskRestart(editor: Editor, block: Block) {
 
 export function setTaskDifficulty(editor: Editor, block: Block, difficulty: number) {
 	keepSelection(editor, editor.state.tr.setNodeAttribute(block.pos, "difficulty", difficulty), block.pos);
+}
+
+export const hasTitle = (block: Block) => block.node.firstChild?.type.name === "taskTitle";
+
+export function addTaskTitle(editor: Editor, block: Block) {
+	const tr = editor.state.tr.insert(block.pos + 1, editor.schema.nodes.taskTitle.create());
+	editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, block.pos + 2)).scrollIntoView());
+	editor.view.focus();
 }
 
 export function duplicateBlock(editor: Editor, block: Block) {

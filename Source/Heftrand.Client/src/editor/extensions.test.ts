@@ -322,6 +322,68 @@ describe("editor schema", () => {
 	});
 });
 
+describe("task title", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	const titleEnd = () => 2 + editor!.state.doc.child(0).child(0).content.size;
+	const textStart = () => 1 + editor!.state.doc.child(0).child(0).nodeSize + 1;
+
+	it("shows the title first in the task's body and a task without one unchanged", () => {
+		expect(throughEditor(":::task{points=3 title=\"Koordinaten ablesen\"}\nRead the points.\n:::\n")).toBe(":::task{points=3 title=\"Koordinaten ablesen\"}\nRead the points.\n:::\n");
+		expect([...editor!.view.dom.querySelector(".task-body")!.children].map(child => [child.className, child.textContent])).toEqual([["task-title", "Koordinaten ablesen"], ["", "Read the points."]]);
+
+		load(":::task{points=3}\nRead the points.\n:::\n");
+		expect(editor!.view.dom.querySelector(".task")!.innerHTML).not.toContain("task-title");
+		expect(editor!.view.dom.querySelector(".task-body")!.innerHTML).toBe("<p>Read the points.</p>");
+	});
+
+	it("goes on to the task's text with Enter instead of splitting the title", () => {
+		load(":::task{title=\"Koordinaten ablesen\"}\nRead the points.\n:::\n");
+		editor!.commands.setTextSelection(titleEnd() - 6);
+
+		press("Enter");
+		editor!.commands.insertContent("Now ");
+
+		expect(markdown()).toBe(":::task{title=\"Koordinaten ablesen\"}\nNow Read the points.\n:::\n");
+	});
+
+	it("removes the title with Backspace once it is empty and puts the cursor on the task's text", () => {
+		load(":::task{title=Hi}\nRead.\n:::\n");
+		editor!.commands.deleteRange({ from: 2, to: titleEnd() });
+		expect(markdown()).toBe(":::task\nRead.\n:::\n");
+		expect(editor!.state.doc.child(0).child(0).type.name).toBe("taskTitle");
+
+		press("Backspace");
+		expect(markdown()).toBe(":::task\nRead.\n:::\n");
+		expect(editor!.state.doc.child(0).firstChild!.type.name).toBe("paragraph");
+		expect(editor!.state.selection.from).toBe(2);
+	});
+
+	it("keeps the title and the task's text apart at the edge between them", () => {
+		load(":::task{title=Hi}\nRead.\n:::\n");
+		editor!.commands.setTextSelection(textStart());
+
+		press("Backspace");
+		expect(editor!.state.selection.from).toBe(titleEnd());
+		press("Delete");
+		editor!.commands.setTextSelection(2);
+		press("Backspace");
+
+		expect(markdown()).toBe(":::task{title=Hi}\nRead.\n:::\n");
+	});
+
+	it("never splits its task, so pasted blocks come in as plain text and inserted blocks are refused", () => {
+		load(":::task{title=Hallo}\nRead.\n:::\n");
+		editor!.commands.setTextSelection(4);
+
+		editor!.view.pasteHTML("<p><strong>Two</strong></p><p>lines</p>", new Event("paste") as ClipboardEvent);
+		editor!.commands.insertContent({ type: "choice", content: [{ type: "choiceItem" }] });
+		editor!.commands.insertContent({ type: "math", attrs: { latex: "x" } });
+
+		expect(markdown()).toBe(":::task{title=\"HaTwo linesllo\"}\nRead.\n:::\n");
+	});
+});
+
 describe("subtasks", () => {
 	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
 	const endOf = (text: string) => {

@@ -28,8 +28,8 @@ interface Drop<T extends Place = Unit> {
 const maxColumns = 4;
 const dragThreshold = 5;
 
-/** A page break in columns would break no page, and columns do not nest. */
-const fitsInColumns = (node: PmNode) => node.type.name !== "columns" && node.type.name !== "pageBreak";
+/** A page break in columns would break no page, columns do not nest, and a task's title stays its first line. */
+const fitsInColumns = (node: PmNode) => !["columns", "pageBreak", "taskTitle"].includes(node.type.name);
 
 function unitsOf(editor: Editor, parent: PmNode, start: number): Unit[] {
 	const units: Unit[] = [];
@@ -126,7 +126,7 @@ function moveBlock(editor: Editor, drop: Drop<Place>, item: DragItem) {
 function besidePrevious(editor: Editor, { pos, node }: Place): Drop<Place> | undefined {
 	const $pos = editor.state.doc.resolve(pos);
 	const previous = $pos.nodeBefore;
-	if (!previous || !["doc", "task"].includes($pos.parent.type.name) || !fitsInColumns(node) || previous.type.name === "pageBreak") {
+	if (!previous || !["doc", "task"].includes($pos.parent.type.name) || !fitsInColumns(node) || ["pageBreak", "taskTitle"].includes(previous.type.name)) {
 		return undefined;
 	}
 	const row = { pos: pos - previous.nodeSize, node: previous };

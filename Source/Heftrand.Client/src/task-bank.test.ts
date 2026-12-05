@@ -27,6 +27,12 @@ describe("tasks of other worksheets", () => {
 		expect(leverTasks.every(({ entry }) => entry === levers)).toBe(true);
 	});
 
+	it("previews a task with a title by its title", () => {
+		const [{ task }] = tasksIn(levers, ":::task{title=\"Koordinaten ablesen\"}\nRead the points.\n:::\n");
+
+		expect(firstLine(task)).toBe("Koordinaten ablesen");
+	});
+
 	it("filters by text in the task or the worksheet title and by subject, grade and topic of the worksheet", () => {
 		const titles = (change: Partial<typeof filter>) => all.filter(task => matchesTask(task, { ...filter, ...change })).map(({ task }) => firstLine(task));
 

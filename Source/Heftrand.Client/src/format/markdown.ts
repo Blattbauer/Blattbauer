@@ -116,10 +116,11 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 		case "containerDirective":
 			if (node.name === "task" && !inTask) {
 				const content = (node.children ?? []).map(child => parseBlock(child, source, "task"));
+				const title = node.attributes?.title?.trim() ? [{ type: "taskTitle", content: [{ type: "text", text: node.attributes.title }] }] : [];
 				return {
 					type: "task",
 					attrs: { points: Number(node.attributes?.points ?? 0) || 0, label: node.attributes?.label ?? "", difficulty: ["1", "2", "3"].includes(node.attributes?.difficulty ?? "") ? Number(node.attributes!.difficulty) : 0, restart: node.attributes?.restart === "", ...styleOf(node) },
-					content: content.length > 0 ? content : [{ type: "paragraph" }],
+					content: [...title, ...content.length > 0 ? content : [{ type: "paragraph" }]],
 				};
 			}
 			if (node.name === "block" && !inTask) {
@@ -683,7 +684,11 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			const points = Number(node.attrs?.points ?? 0);
 			const label = node.attrs?.label ? `label=${attributeValue(String(node.attrs.label))}` : "";
 			const difficulty = node.attrs?.difficulty ? `difficulty=${node.attrs.difficulty}` : "";
-			return container("task", [node.attrs?.restart ? "restart" : "", points > 0 ? `points=${points}` : "", label, difficulty, ...styleAttributes(node)], serializeBlocks(node.content ?? []));
+			const [first, ...rest] = node.content ?? [];
+			const titleText = first?.type === "taskTitle" ? (first.content ?? []).map(child => child.text ?? "").join("") : "";
+			const title = titleText.trim() ? `title=${attributeValue(titleText)}` : "";
+			const blocks = first?.type === "taskTitle" ? rest : node.content ?? [];
+			return container("task", [node.attrs?.restart ? "restart" : "", points > 0 ? `points=${points}` : "", label, difficulty, title, ...styleAttributes(node)], serializeBlocks(blocks));
 		}
 		case "box":
 			return container("block", styleAttributes(node), serializeBlocks(node.content ?? []));

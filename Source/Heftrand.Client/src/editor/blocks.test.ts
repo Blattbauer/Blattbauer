@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { alignBlock, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, toggleTaskRestart, type Block } from "./blocks";
+import { addTaskTitle, alignBlock, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, toggleTaskRestart, type Block } from "./blocks";
 import { canPutBesidePrevious, putBesidePrevious } from "./drag";
 import { extensions } from "./extensions";
 
@@ -137,6 +137,21 @@ describe("block tools", () => {
 		expect(editor.state.selection.toJSON()).toEqual({ type: "text", anchor: 4, head: 4 });
 	});
 
+	it("adds an empty title line at the start of a task with the cursor in it", () => {
+		load(":::task{points=2 label=P}\nDo it.\n:::\n");
+		editor.commands.setTextSelection(4);
+		expect(hasTitle(blockAtCursor(editor)!)).toBe(false);
+
+		addTaskTitle(editor, blockAtCursor(editor)!);
+
+		const title = editor.view.dom.querySelector<HTMLElement>(".task-body > .task-title:first-child")!;
+		expect(title.dataset.placeholder).toBe("Title of the task");
+		expect(editor.state.selection.$from.parent.type.name).toBe("taskTitle");
+		expect(hasTitle(blockAtCursor(editor)!)).toBe(true);
+		editor.commands.insertContent("Koordinaten ablesen");
+		expect(markdown()).toBe(":::task{points=2 label=P title=\"Koordinaten ablesen\"}\nDo it.\n:::\n");
+	});
+
 	it("restarts the numbering at a task and keeps it through the Markdown", () => {
 		load(":::task\nFirst.\n:::\n\n:::task{points=2 label=P}\nSecond.\n:::\n");
 		const second = () => editor.view.dom.querySelectorAll<HTMLElement>(".task")[1];
@@ -248,6 +263,15 @@ describe("block tools", () => {
 		expect(selectedBlock(editor)?.node.textContent).toBe("Look.");
 		expect(isStyleable(editor, selectedBlock(editor)!)).toBe(false);
 		expect(isStyleable(editor, selectFirst())).toBe(true);
+	});
+
+	it("treats the title of a task as part of the task, which is neither dragged nor put beside on its own", () => {
+		load(":::task{title=Lesen}\nLook.\n:::\n");
+
+		expect(blockAt(editor, editor.view.dom.querySelector(".task-title")!.firstChild!)?.node.type.name).toBe("task");
+		editor.commands.setNodeSelection(1 + editor.state.doc.child(0).child(0).nodeSize);
+		expect(selectedBlock(editor)?.node.textContent).toBe("Look.");
+		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
 	});
 
 	it("gives a table a style by wrapping it in a styled block, without offering to align it", () => {

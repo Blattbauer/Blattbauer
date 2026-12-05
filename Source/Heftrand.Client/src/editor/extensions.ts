@@ -2,6 +2,7 @@ import { Extension, Mark, Node, mergeAttributes, type Command, type Editor } fro
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { isInTable, selectedRect, TableMap } from "@tiptap/pm/tables";
+import { ReplaceStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
@@ -44,7 +45,7 @@ export function printDifficulty(editor: Editor, difficulty: number) {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|columns|solution)+",
+	content: "taskTitle? (paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|columns|solution)+",
 	defining: true,
 	addAttributes() {
 		return {
@@ -162,6 +163,74 @@ export const Task = Node.create({
 						return false;
 					});
 					return DecorationSet.create(state.doc, decorations);
+				},
+			},
+		})];
+	},
+});
+
+/** The name of a task on the line of its number. It is stored as an attribute of the task's directive, so it holds plain text on one line. */
+export const TaskTitle = Node.create({
+	name: "taskTitle",
+	content: "text*",
+	marks: "",
+	selectable: false,
+	parseHTML() {
+		return [{ tag: "div.task-title" }];
+	},
+	renderHTML() {
+		return ["div", { class: "task-title", "data-placeholder": t("Title of the task") }, 0];
+	},
+	addKeyboardShortcuts() {
+		const inTitle = (editor: Editor) => editor.state.selection.empty && editor.state.selection.$from.parent.type.name === this.name;
+		const toText = (editor: Editor, tr: Transaction, after: number) =>
+			editor.view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(after))).scrollIntoView());
+		return {
+			/** Enter goes on to the text of the task, because the title is one line. */
+			Enter: ({ editor }) => {
+				if (!inTitle(editor)) {
+					return false;
+				}
+				toText(editor, editor.state.tr, editor.state.selection.$from.after());
+				return true;
+			},
+			/** Backspace in an empty title removes it; at the start of a title it joins nothing, as the title stays the first line of its task. */
+			Backspace: ({ editor }) => {
+				const { $from } = editor.state.selection;
+				if (inTitle(editor) && $from.parentOffset === 0) {
+					if ($from.parent.content.size === 0) {
+						toText(editor, editor.state.tr.delete($from.before(), $from.after()), $from.before());
+					}
+					return true;
+				}
+				const title = $from.depth >= 2 ? $from.node(-1).firstChild : null;
+				if (editor.state.selection.empty && $from.parentOffset === 0 && title?.type.name === this.name && $from.index(-1) === 1) {
+					editor.commands.setTextSelection($from.before() - 1);
+					return true;
+				}
+				return false;
+			},
+			/** Delete at the end of the title would pull the task's text into it. */
+			Delete: ({ editor }) => {
+				const { $from } = editor.state.selection;
+				return inTitle(editor) && $from.parentOffset === $from.parent.content.size;
+			},
+		};
+	},
+	/** Blocks put into the title would split its task in two, so pasted text comes in as one plain line and blocks and formulas are refused. */
+	addProseMirrorPlugins() {
+		const { type } = this;
+		return [new Plugin({
+			filterTransaction: tr => tr.steps.every((step, index) => !(step instanceof ReplaceStep)
+				|| tr.docs[index].resolve(step.from).parent.type !== type
+				|| (step.slice.openStart === 0 && step.slice.openEnd === 0 && step.slice.content.content.every(node => node.isText))),
+			props: {
+				handlePaste: (view, _, slice) => {
+					if (view.state.selection.$from.parent.type !== type) {
+						return false;
+					}
+					view.dispatch(view.state.tr.insertText(slice.content.textBetween(0, slice.content.size, " ").replace(/\s+/g, " ")));
+					return true;
 				},
 			},
 		})];
@@ -2154,6 +2223,7 @@ export const extensions = [
 	TextColor,
 	TextSize,
 	Task,
+	TaskTitle,
 	Box,
 	Solution,
 	Columns,

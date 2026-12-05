@@ -5,7 +5,7 @@ import { Fragment, type Node as PmNode, type ResolvedPos, Slice } from "@tiptap/
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { dropPoint } from "@tiptap/pm/transform";
 import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOptions, linkOptions, printDifficulty, qrOptions, totalPoints } from "./editor/extensions";
-import { type Block, type BlockStyle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, isStyleable, setBlockStyle, setTaskDifficulty, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
+import { type Block, type BlockStyle, addTaskTitle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, hasTitle, isStyleable, setBlockStyle, setTaskDifficulty, showBlockTools, styleOf, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { newSeed, showGroup } from "./editor/exercises";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
@@ -797,7 +797,8 @@ const insertTaskPart = (template: JSONContent) => {
 	const part = template.content![1];
 	if (selection instanceof NodeSelection ? selection.$from.parent.type.name === "task" : editor.isActive("task")) {
 		const chain = editor.chain().focus();
-		(selection instanceof NodeSelection ? chain.insertContentAt(selection.to, part) : chain.insertContent(part)).run();
+		const after = selection instanceof NodeSelection ? selection.to : selection.$from.parent.type.name === "taskTitle" ? selection.$from.after() : undefined;
+		(after === undefined ? chain.insertContent(part) : chain.insertContentAt(after, part)).run();
 		return;
 	}
 	insertAfterCurrentBlock(template);
@@ -818,7 +819,7 @@ const insertInTaskOrAfter = (content: JSONContent) => {
 	for (let depth = blockDepth - 1; depth > 0; depth--) {
 		const parent = $from.node(depth);
 		if (parent.type.name === "task" || (parent.type.name === "solution" && parent.canReplaceWith(0, 0, editor.schema.nodes[content.type!]))) {
-			const position = isEmptyParagraph($from, depth + 1) && $from.index(depth) > 0
+			const position = isEmptyParagraph($from, depth + 1) && $from.index(depth) > (parent.firstChild?.type.name === "taskTitle" ? 1 : 0)
 				? { from: $from.before(depth + 1), to: $from.after(depth + 1) }
 				: depth + 1 === blockDepth && selection instanceof NodeSelection ? selection.to : $from.after(depth + 1);
 			editor.chain().insertContentAt(position, content).focus().run();
@@ -1193,6 +1194,7 @@ showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"
 	element("block-style").hidden = !block || !isStyleable(editor, block);
 	element("style-icons").hidden = block?.node.type.name === "task";
 	element("block-beside").hidden = !block || !canPutBesidePrevious(editor, block);
+	element("block-title").hidden = block?.node.type.name !== "task" || hasTitle(block);
 	element("block-points").hidden = block?.node.type.name !== "task";
 	element("block-points").setAttribute("aria-pressed", String(!!block && hasPoints(block)));
 	element("block-restart").hidden = block?.node.type.name !== "task";
@@ -1230,9 +1232,10 @@ editor.view.dom.addEventListener("keydown", event => {
 		}
 	}
 });
-for (const id of ["block-style", "block-points", "block-difficulty", "block-restart", "block-image", "block-beside", "block-duplicate", "block-delete"]) {
+for (const id of ["block-style", "block-title", "block-points", "block-difficulty", "block-restart", "block-image", "block-beside", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }
+element("block-title").addEventListener("click", () => selected && addTaskTitle(editor, selected));
 element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
 element("block-restart").addEventListener("click", () => selected && toggleTaskRestart(editor, selected));
 element("block-image").addEventListener("click", () => selected && pickImage(selected.node, element("block-image").getBoundingClientRect()));

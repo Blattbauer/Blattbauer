@@ -406,6 +406,8 @@ const german: Record<string, string> = {
 	"Pts.": "Pkt.",
 	"Points for this task": "Punkte für diese Aufgabe",
 	"Give this task points": "Dieser Aufgabe Punkte geben",
+	"Give this task a title": "Dieser Aufgabe einen Titel geben",
+	"Title of the task": "Titel der Aufgabe",
 	"Total: 1 point": "Gesamt: 1 Punkt",
 	"Total: {count} points": "Gesamt: {count} Punkte",
 	"Duplicate": "Duplizieren",
