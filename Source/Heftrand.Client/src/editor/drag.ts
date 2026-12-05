@@ -73,7 +73,8 @@ function besideDrop(editor: Editor, x: number, y: number, row: Unit, item: DragI
 /**
  * Finds where a block dropped at the pointer would go. The outer quarter of a block puts it beside
  * that block in columns, anywhere else puts it above or below the row, so blocks always line up.
- * Between the edges of a task, a block that a task can hold goes beside the block of the task under the pointer.
+ * Between the edges of a task, a block that a task can hold goes beside, above or below the block of the task under the pointer,
+ * so it can also go in front of a table or image that opens the task; the space above the task still puts it before the task.
  */
 function findDrop(editor: Editor, x: number, y: number, item: DragItem): Drop | undefined {
 	const rows = unitsOf(editor, editor.state.doc, 0);
@@ -84,11 +85,14 @@ function findDrop(editor: Editor, x: number, y: number, item: DragItem): Drop | 
 	const edge = edgeOf(row.rect.left, row.rect.right);
 	const inside = { left: row.rect.left + edge, right: row.rect.right - edge };
 	const inner = row.node.type.name === "task" && row.node.type.contentMatch.matchType(item.node.type) && x >= inside.left && x <= inside.right
-		? unitsOf(editor, row.node, row.pos + 1).find(unit => y >= unit.rect.top && y < unit.rect.bottom)
+		? unitsOf(editor, row.node, row.pos + 1).find(unit => y >= unit.rect.top && y < unit.rect.bottom && unit.node.type.name !== "taskTitle")
 		: undefined;
 	const beside = inner ? besideDrop(editor, x, y, inner, item, inside) : besideDrop(editor, x, y, row, item);
 	if (beside) {
 		return beside;
+	}
+	if (inner) {
+		return inner.pos === item.pos ? undefined : { side: y < (inner.rect.top + inner.rect.bottom) / 2 ? "before" : "after", row: inner, target: inner };
 	}
 	if (row.pos === item.pos) {
 		return undefined;

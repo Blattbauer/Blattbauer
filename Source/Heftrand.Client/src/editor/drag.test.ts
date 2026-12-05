@@ -168,4 +168,28 @@ describe("dragging blocks", () => {
 
 		expect(markdown()).toBe(":::task\nB\n:::\n\nC\n\nA\n");
 	});
+
+	it("puts a block in front of a table that opens a task when dropped on the table's upper half", () => {
+		load("Text.\n\n:::task\n| a | b |\n| --- | --- |\n| c | d |\n:::\n");
+
+		drag(blockAt(0), 200, rowHeight + 20);
+
+		expect(markdown()).toBe(":::task\nText.\n\n| a | b |\n| --- | --- |\n| c | d |\n:::\n");
+	});
+
+	it("puts a new block from the menu below a block of a task when dropped on its lower half", () => {
+		load(":::task\nFirst.\n\nSecond.\n:::\n");
+
+		drag({ node: editor.schema.nodeFromJSON({ type: "paragraph", content: [{ type: "text", text: "New." }] }), label: "Text" }, 200, 30);
+
+		expect(markdown()).toBe(":::task\nFirst.\n\nNew.\n\nSecond.\n:::\n");
+	});
+
+	it("keeps the space above a task for putting a block before the whole task", () => {
+		load("Text.\n\n:::task\n| a | b |\n| --- | --- |\n| c | d |\n:::\n\nLast.\n");
+
+		drag(blockAt(2), 200, rowHeight - 5);
+
+		expect(markdown()).toBe("Text.\n\nLast.\n\n:::task\n| a | b |\n| --- | --- |\n| c | d |\n:::\n");
+	});
 });

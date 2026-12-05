@@ -1,4 +1,5 @@
 import { Extension, Mark, Node, mergeAttributes, type Command, type Editor } from "@tiptap/core";
+import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { isInTable, selectedRect, TableMap } from "@tiptap/pm/tables";
@@ -2001,6 +2002,25 @@ export const StripedTable = Table.extend({
 				const others = shares.reduce((sum, share, index) => index === column ? sum : sum + share, 0);
 				return shares.map((share, index) => index === column ? width : share / others * (sheetWidth - width));
 			}),
+		};
+	},
+	/** The table's own Arrow Up leaves it for the nearest text above, outside the task or box it opens, so a gap cursor in front of it lets text go before the table. */
+	addKeyboardShortcuts() {
+		return {
+			...this.parent?.(),
+			ArrowUp: ({ editor }) => {
+				const { $from, empty } = editor.state.selection;
+				const depth = [...Array($from.depth + 1).keys()].reverse().find(depth => $from.node(depth).type.name === this.name);
+				if (!empty || depth === undefined || $from.index(depth) !== 0 || !editor.view.endOfTextblock("up")) {
+					return false;
+				}
+				const $table = editor.state.doc.resolve($from.before(depth));
+				if ($table.depth === 0 || $table.index() !== 0 || !$table.parent.contentMatchAt(0).defaultType?.isTextblock) {
+					return false;
+				}
+				editor.view.dispatch(editor.state.tr.setSelection(new GapCursor($table)).scrollIntoView());
+				return true;
+			},
 		};
 	},
 	addProseMirrorPlugins() {

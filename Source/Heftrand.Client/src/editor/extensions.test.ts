@@ -1033,3 +1033,32 @@ describe("self-check", () => {
 		expect(input.value).toBe("42 = L\n17 = Ö");
 	});
 });
+
+describe("table", () => {
+	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	const firstCell = () => {
+		let found = 0;
+		editor!.state.doc.descendants((node, pos) => {
+			found ||= node.type.name === "tableHeader" ? pos + 2 : 0;
+		});
+		return found;
+	};
+
+	it("stops in front of a table that opens a task on Arrow Up, so text can go before it", () => {
+		load("Before.\n\n:::task\n| a | b |\n| --- | --- |\n| c | d |\n:::\n");
+		editor!.commands.setTextSelection(firstCell());
+		press("ArrowUp");
+
+		const { selection } = editor!.state;
+		expect(selection.constructor.name, "the table's own Arrow Up would jump to the text before the task").toBe("GapCursor");
+		expect(selection.$from.parent.type.name).toBe("task");
+	});
+
+	it("leaves Arrow Up to the table where text before it is reachable", () => {
+		load(":::task\nComplete the table.\n\n| a | b |\n| --- | --- |\n| c | d |\n:::\n");
+		editor!.commands.setTextSelection(firstCell());
+		press("ArrowUp");
+
+		expect(editor!.state.selection.$from.parent.textContent).toBe("Complete the table.");
+	});
+});
