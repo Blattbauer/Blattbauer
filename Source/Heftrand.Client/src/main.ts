@@ -18,7 +18,7 @@ import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, s
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { showFooter, showHeaders, solutionCopy } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
-import { type Package, packageFile, parsePackage, serializePackage } from "./package";
+import { type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
 import { Repository, type Settings } from "./git/repository";
 import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
@@ -1331,6 +1331,12 @@ element("print-now").addEventListener("click", () => {
 });
 window.addEventListener("afterprint", () => {
 	printing = undefined;
+	if (printingPackage) {
+		printingPackage.editors.forEach(sheetEditor => sheetEditor.destroy());
+		printingPackage = undefined;
+		element("package-sheets").replaceChildren();
+		document.body.classList.remove("printing-package");
+	}
 	document.querySelector(".print-copy")?.remove();
 	delete document.querySelector<HTMLElement>(".sheet")!.dataset.mode;
 	document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet";
@@ -1356,8 +1362,82 @@ window.addEventListener("beforeprint", () => {
 	} else if (printing) {
 		document.body.dataset.mode = printing;
 	}
-	showHeaders([...document.querySelectorAll<HTMLElement>("main .sheet")]);
+	if (printingPackage) {
+		delete document.body.dataset.mode;
+		showFooter("");
+	}
+	showHeaders(printingPackage?.sheets ?? [...document.querySelectorAll<HTMLElement>("main .sheet")], printingPackage?.footers);
 });
+
+/** The sheets of the package being printed, each with its own footer, and their editors, which go away after printing. */
+let printingPackage: { sheets: HTMLElement[]; footers: string[]; editors: Editor[] } | undefined;
+
+/** Prints a cover page with the title, the description and the contents of the package, then each worksheet on pages of its own. */
+async function printPackage(folder: string, files: string[], version: string) {
+	if (saveTimer !== undefined) {
+		await save();
+	}
+	const pack = parsePackage(await queue(() => repository!.read(`${folder}/${packageFile}`)).catch(() => ""));
+	const worksheets = await Promise.all(files.map(async file => parseWorksheet(await repository!.read(file))));
+	const cover = document.createElement("section");
+	cover.className = "package-cover";
+	const heading = document.createElement("h1");
+	heading.textContent = pack.title || folder.slice(folder.lastIndexOf("/") + 1);
+	const description = document.createElement("p");
+	description.className = "package-description";
+	description.textContent = pack.description;
+	const contentsHeading = document.createElement("h2");
+	contentsHeading.textContent = t("Contents");
+	const contents = document.createElement("ol");
+	contents.className = "package-contents";
+	contents.append(...worksheets.map((worksheet, index) => {
+		const item = document.createElement("li");
+		item.textContent = String(worksheet.meta.title ?? fileName(files[index]));
+		return item;
+	}));
+	cover.append(heading, ...pack.description ? [description] : [], contentsHeading, contents);
+	const printed: NonNullable<typeof printingPackage> = { sheets: [], footers: [], editors: [] };
+	worksheets.forEach((worksheet, index) => {
+		for (const mode of version === "both" ? ["worksheet", "solution"] : [version]) {
+			const sheet = document.createElement("article");
+			sheet.className = "sheet";
+			sheet.dataset.mode = mode;
+			const header = document.createElement("header");
+			header.className = "sheet-header";
+			Object.assign(header.dataset, { title: String(worksheet.meta.title ?? fileName(files[index])), subtitle: String(worksheet.meta.subtitle ?? "") });
+			const label = document.createElement("span");
+			label.className = "solution-label";
+			label.textContent = t("Solution", {}, sheetLanguage(worksheet.meta.language));
+			header.append(label);
+			const content = document.createElement("div");
+			sheet.append(header, content);
+			showSheetLook(sheet, worksheet.meta);
+			printed.editors.push(new Editor({ element: content, extensions, editable: false, content: worksheet.content }));
+			printed.sheets.push(sheet);
+			printed.footers.push(sheetFooter(pack.footer, index + 1, worksheets.length));
+		}
+	});
+	const container = element("package-sheets");
+	container.replaceChildren(cover, ...printed.sheets);
+	await imagesLoaded(container, worksheets.map(worksheet => worksheet.content));
+	printingPackage = printed;
+	document.body.classList.add("printing-package");
+	window.print();
+}
+
+/** Waits for the images of the sheets, which their editors read from the repository, so none prints empty. */
+async function imagesLoaded(root: HTMLElement, documents: JSONContent[]) {
+	const sources: string[] = [];
+	const visit = (node: JSONContent) => {
+		if (node.type === "image" && typeof node.attrs?.src === "string" && node.attrs.src) {
+			sources.push(node.attrs.src);
+		}
+		node.content?.forEach(visit);
+	};
+	documents.forEach(visit);
+	await Promise.all(sources.map(imageUrl));
+	await Promise.all([...root.querySelectorAll("img")].map(img => img.decode?.().catch(() => undefined)));
+}
 window.addEventListener("popstate", async () => {
 	const file = fileInAddress(location.pathname);
 	if (repository && file && file !== currentFile && (await repository.listWorksheets()).includes(file)) {
@@ -1380,6 +1460,7 @@ element("undo-button").addEventListener("click", () => void undoDelete());elemen
 			copy: file => void copyWorksheet(file),
 			delete: file => void deleteWorksheet(file),
 			savePackage: (folder, pack) => void savePackage(folder, pack),
+			print: (folder, files, version) => void printPackage(folder, files, version),
 		}, await packagesOf(entries));
 	}
 });

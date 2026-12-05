@@ -19,9 +19,11 @@ export function solutionCopy(sheet: HTMLElement): HTMLElement {
 
 const style =document.head.appendChild(document.createElement("style"));
 
+const footerBox = (text: string) => `@bottom-center { content: ${footerContent(text)}; font: 9pt system-ui, sans-serif; color: #555; }`;
+
 /** Only the page margins of `@page` repeat on every printed page, so the footer is a style rule rather than an element. */
 export function showFooter(text: string) {
-	style.textContent = text ? `@page { @bottom-center { content: ${footerContent(text)}; font: 9pt system-ui, sans-serif; color: #555; } }` : "";
+	style.textContent = text ? `@page { ${footerBox(text)} }` : "";
 }
 
 /** What the printed header of a sheet shows, with the colors and the font of the page. */
@@ -58,8 +60,8 @@ function fit(text: string, font: string, room: number, measure: Measure): string
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-/** The page rule that draws the header of a sheet into the top margin of each of its pages, as an image that looks like the header on screen. */
-export function headerPage(name: string, look: HeaderLook, measure: Measure): string {
+/** The page rule that draws the header of a sheet into the top margin of each of its pages, as an image that looks like the header on screen, and its own footer if it has one. */
+export function headerPage(name: string, look: HeaderLook, measure: Measure, footer = ""): string {
 	const colored = look.fill !== "";
 	const height = colored ? 4.45 * rem : 3.75 * rem + 2;
 	const inset = colored ? rem : 0;
@@ -86,7 +88,7 @@ export function headerPage(name: string, look: HeaderLook, measure: Measure): st
 	}
 	const image = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="${escape(look.font)}" dominant-baseline="central">${parts.join("")}</svg>`;
 	return `[data-page="${name}"] { page: ${name}; }
-@page ${name} { margin-top: calc(15mm + ${height}px + 1rem); @top-center { content: url("data:image/svg+xml,${encodeURIComponent(image)}"); vertical-align: top; padding-top: 15mm; width: 180mm; } }`;
+@page ${name} { margin-top: calc(15mm + ${height}px + 1rem); @top-center { content: url("data:image/svg+xml,${encodeURIComponent(image)}"); vertical-align: top; padding-top: 15mm; width: 180mm; }${footer ? ` ${footerBox(footer)}` : ""} }`;
 }
 
 let context: CanvasRenderingContext2D | null | undefined;
@@ -105,7 +107,7 @@ function measureText(text: string, font: string): number {
 const headers = document.head.appendChild(document.createElement("style"));
 
 /** Chrome repeats only one fixed element on all printed pages, so each sheet prints on pages of its own name, whose margin repeats its own header. */
-export function showHeaders(sheets: HTMLElement[]) {
+export function showHeaders(sheets: HTMLElement[], footers: string[] = []) {
 	const root = getComputedStyle(document.documentElement);
 	const variable = (name: string) => root.getPropertyValue(name).trim();
 	headers.textContent = sheets.map((sheet, index) => {
@@ -120,6 +122,6 @@ export function showHeaders(sheets: HTMLElement[]) {
 			ink: variable("--ink"),
 			muted: variable("--muted"),
 			accent: variable("--accent"),
-		}, measureText);
+		}, measureText, footers[index]);
 	}).join("\n");
 }

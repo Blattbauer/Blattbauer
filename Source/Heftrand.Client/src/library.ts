@@ -31,6 +31,9 @@ const entryMenu = document.getElementById("library-entry-menu")!;
 const packageBox = document.getElementById("library-package")!;
 const packageTitle = document.getElementById("package-title") as HTMLInputElement;
 const packageDescription = document.getElementById("package-description") as HTMLTextAreaElement;
+const packageFooter = document.getElementById("package-footer") as HTMLInputElement;
+const packagePrint = document.getElementById("package-print") as HTMLButtonElement;
+const packagePrintMenu = document.getElementById("package-print-menu")!;
 const selected: Record<Facet, Set<string>> = { grade: new Set(), difficulty: new Set(), topic: new Set() };
 const values: Record<Facet, [string, string][]> = { grade: [], difficulty: [], topic: [] };
 let entries: Entry[] = [];
@@ -41,7 +44,7 @@ let folder = "";
 let menuEntry: Entry | undefined;
 /** The worksheet dragged to a new place in its package. */
 let dragged: string | undefined;
-let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined };
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined, print: () => undefined };
 
 export interface LibraryActions {
 	open(file: string): void;
@@ -52,6 +55,8 @@ export interface LibraryActions {
 	copy(file: string): void;
 	delete(file: string): void;
 	savePackage(folder: string, pack: Package): void;
+	/** Prints the worksheets of a package in their order as worksheets, solutions or both. */
+	print(folder: string, files: string[], version: string): void;
 }
 
 export function entryOf(file: string, meta: Record<string, unknown>, changed?: Date): Entry {
@@ -106,14 +111,14 @@ function render() {
 }
 
 function packageOf(path: string): Package {
-	return packages.get(path) ?? { title: "", description: "", order: [] };
+	return packages.get(path) ?? { title: "", description: "", footer: "", order: [] };
 }
 
 function showPackage() {
 	packageBox.hidden = !folder;
 	packageTitle.placeholder = folder.slice(folder.lastIndexOf("/") + 1);
 	const pack = packageOf(folder);
-	for (const [field, value] of [[packageTitle, pack.title], [packageDescription, pack.description]] as const) {
+	for (const [field, value] of [[packageTitle, pack.title], [packageDescription, pack.description], [packageFooter, pack.footer]] as const) {
 		if (document.activeElement !== field) {
 			field.value = value;
 		}
@@ -219,6 +224,7 @@ function showEntries() {
 		.filter(entry => (Object.keys(selected) as Facet[]).every(facet => matchesFacet(facet, facetValues(entry, facet)))
 			&& (!query || [entry.title, entry.subject, entry.description, entry.file, ...entry.topics].some(value => value.toLowerCase().includes(query))))
 		.sort(sort.value === "title" ? byTitle : byChange);
+	packagePrint.disabled = matches.length === 0;
 	list.dataset.empty = entries.length === 0 ? t("No worksheets yet. Create one with New.") : folder ? t("No worksheets directly in this folder. Choose a subfolder or create one with New.") : t("No worksheet matches these filters.");
 	list.classList.toggle("without-grade", !matches.some(entry => entry.grade));
 	list.classList.toggle("without-difficulty", !matches.some(entry => entry.difficulty));
@@ -403,6 +409,12 @@ function unique(values: string[]): string[] {
 
 packageTitle.addEventListener("change", () => savePackage({ title: packageTitle.value.trim() }));
 packageDescription.addEventListener("change", () => savePackage({ description: packageDescription.value.trim() }));
+packageFooter.addEventListener("change", () => savePackage({ footer: packageFooter.value.trim() }));
+document.getElementById("package-print-now")!.addEventListener("click", () => {
+	packagePrintMenu.hidePopover();
+	const version = packagePrintMenu.querySelector<HTMLInputElement>("[name=package-version]:checked")!.value;
+	actions.print(folder, packageEntries().map(entry => entry.file), version);
+});
 search.addEventListener("input", showEntries);
 sort.addEventListener("change", showEntries);
 reset.addEventListener("click", () => {
@@ -436,7 +448,7 @@ entryMenu.addEventListener("click", async event => {
 });
 document.getElementById("library-close")!.addEventListener("click", hideLibrary);
 library.addEventListener("keydown", event => {
-	if (event.key === "Escape" && !document.querySelector(".filter-menu:popover-open, .entry-menu:popover-open")) {
+	if (event.key === "Escape" && !document.querySelector(".filter-menu:popover-open, .entry-menu:popover-open, #package-print-menu:popover-open")) {
 		hideLibrary();
 	}
 });

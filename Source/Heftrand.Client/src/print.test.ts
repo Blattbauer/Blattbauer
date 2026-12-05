@@ -50,6 +50,11 @@ describe("header", () => {
 		expect(texts(headerPage("sheet-1", { ...look, title }, measure))[0]).toBe(title);
 	});
 
+	it("gives the pages of a sheet their own footer when it has one", () => {
+		expect(headerPage("sheet-1", look, measure)).not.toContain("@bottom-center");
+		expect(headerPage("sheet-1", look, measure, "Blatt 2, Seite {page}")).toMatch(/\} @bottom-center \{ content: "Blatt 2, Seite " counter\(page\);[^}]*\} \}$/);
+	});
+
 	it("keeps text that looks like markup as text", () => {
 		expect(texts(headerPage("sheet-1", { ...look, title: "<b>A & B</b>", subtitle: "\"quoted\"" }, measure))).toEqual(["<b>A & B</b>", "\"quoted\""]);
 	});

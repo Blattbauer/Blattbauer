@@ -173,6 +173,19 @@
 			<span class="spacer"></span>
 			<label class="library-sort">Sort by<select id="library-sort"><option value="changed">Last changed</option><option value="title">Title</option></select></label>
 		</div>
+		<div id="package-print-menu" class="menu print-menu" popover>
+			<fieldset>
+				<legend>Print</legend>
+				<span class="segmented">
+					<label><input type="radio" name="package-version" value="worksheet" checked>Worksheets</label>
+					<label><input type="radio" name="package-version" value="solution">Solution sheets</label>
+					<label><input type="radio" name="package-version" value="both">Both</label>
+				</span>
+			</fieldset>
+			<label>Footer<input id="package-footer" placeholder="Page {page} of {pages}"></label>
+			<p class="hint tokens"><span><code>{page}</code> page number</span><span><code>{pages}</code> number of pages</span><span><code>{worksheet}</code> number of the worksheet</span><span><code>{worksheets}</code> number of worksheets</span><span><code>{date}</code> date of printing</span></p>
+			<button id="package-print-now" class="primary"><svg class="icon"><use href="#i-print"/></svg>Print or save as PDF</button>
+		</div>
 		<div id="library-grade-menu" class="menu filter-menu" popover></div>
 		<div id="library-difficulty-menu" class="menu filter-menu" popover></div>
 		<div id="library-topic-menu" class="menu filter-menu" popover></div>
@@ -188,7 +201,10 @@
 				<div id="library-package" class="library-package" hidden>
 					<input id="package-title" aria-label="Title of the package" autocomplete="off">
 					<textarea id="package-description" rows="2" placeholder="Description for the cover page" aria-label="Description for the cover page"></textarea>
-					<p class="hint">Drag the worksheets into the order of the package.</p>
+					<div class="package-actions">
+						<p class="hint">Drag the worksheets into the order of the package.</p>
+						<button id="package-print" class="primary" popovertarget="package-print-menu"><svg class="icon"><use href="#i-print"/></svg>Print package</button>
+					</div>
 				</div>
 				<ul id="library-list" class="library-list"></ul>
 			</div>
@@ -505,6 +521,7 @@
 			<div id="version-preview-editor"></div>
 		</article>
 	</dialog>
+	<div id="package-sheets" class="package-sheets"></div>
 	<script type="module" src="/src/main.ts"></script>
 </body>
 </html>

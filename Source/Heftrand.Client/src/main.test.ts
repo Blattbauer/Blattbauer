@@ -281,6 +281,42 @@ describe("library", () => {
 		expect([...document.querySelectorAll("#library-list strong")].map(title => title.textContent)).toEqual(["Levers", "Forces"]);
 		expect(packageTitle.value).toBe("Mechanics");
 	});
+
+	it("prints a package with a cover page and each worksheet and its solution on pages of their own", async () => {
+		const footer = element<HTMLInputElement>("package-footer");
+		footer.value = "Blatt {worksheet} von {worksheets}";
+		fire(footer, "change");
+		element("package-print-menu").querySelector<HTMLInputElement>("[name=package-version][value=both]")!.click();
+		let during: { cover?: string; sheets?: (string | undefined)[][]; rules?: string; body?: boolean; openSheetFirst?: boolean } = {};
+		const print = vi.spyOn(window, "print").mockImplementation(() => {
+			window.dispatchEvent(new Event("beforeprint"));
+			const sheets = [...element("package-sheets").querySelectorAll<HTMLElement>(".sheet")];
+			during = {
+				cover: element("package-sheets").querySelector(".package-cover")!.textContent!,
+				sheets: sheets.map(sheet => [sheet.querySelector<HTMLElement>(".sheet-header")!.dataset.title, sheet.dataset.mode, sheet.dataset.page, sheet.querySelector(".ProseMirror")?.textContent]),
+				rules: [...document.head.querySelectorAll("style")].map(style => style.textContent).join(""),
+				body: document.body.classList.contains("printing-package"),
+				openSheetFirst: document.querySelector(".sheet") === element("sheet-header").closest(".sheet"),
+			};
+			window.dispatchEvent(new Event("afterprint"));
+		});
+		element("package-print-now").click();
+		await until(() => print.mock.calls.length > 0, "the printout");
+		print.mockRestore();
+
+		expect(during.cover).toBe("MechanicsContentsLeversForces");
+		expect(during.sheets).toEqual([
+			["Levers", "worksheet", "sheet-1", ""],
+			["Levers", "solution", "sheet-2", ""],
+			["Forces", "worksheet", "sheet-3", "Push and pull."],
+			["Forces", "solution", "sheet-4", "Push and pull."],
+		]);
+		expect(during.rules).toContain("@bottom-center { content: \"Blatt 1 von 2\";");
+		expect(during.rules).toContain("@bottom-center { content: \"Blatt 2 von 2\";");
+		expect([during.body, during.openSheetFirst]).toEqual([true, true]);
+		expect([element("package-sheets").children.length, document.body.classList.contains("printing-package")]).toEqual([0, false]);
+		await until(() => server.show(repository, "Physics/_package.md")?.includes("footer"), "the footer");
+	});
 });
 
 describe("copying", () => {

@@ -1294,6 +1294,41 @@ main {
 	color: var(--muted);
 }
 
+.package-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	max-width: 40rem;
+}
+
+.package-sheets {
+	display: none;
+}
+
+.package-cover h1 {
+	margin: 40mm 0 1rem;
+	font-size: 2.2rem;
+}
+
+.package-description {
+	margin: 0 0 2rem;
+	font-size: 1.1rem;
+	white-space: pre-wrap;
+}
+
+.package-cover h2 {
+	margin: 0 0 0.5rem;
+	font-size: 1.2rem;
+}
+
+.package-contents {
+	margin: 0;
+	padding-left: 1.5rem;
+	font-size: 1.1rem;
+	line-height: 1.8;
+}
+
 .library[data-view="package"] .library-list {
 	padding-left: 1.75rem;
 }
@@ -4013,9 +4048,18 @@ dialog {
 		display: none;
 	}
 
-	.sheet.print-copy {
+	.sheet.print-copy,
+	.package-sheets .sheet {
 		display: block;
 		break-before: page;
+	}
+
+	body.printing-package > :not(.package-sheets) {
+		display: none !important;
+	}
+
+	body.printing-package > .package-sheets {
+		display: block;
 	}
 
 	.task-points,

@@ -26,7 +26,7 @@ const sortBy = (value: string) => {
 	sort.value = value;
 	fire(sort, "change");
 };
-const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn() };
+const actions = { open: vi.fn(), create: vi.fn(), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn(), print: vi.fn() };
 const newButton = document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
@@ -283,7 +283,7 @@ describe("package of a folder", () => {
 		row(to).dispatchEvent(new Event("drop", { cancelable: true }));
 		source.dispatchEvent(new Event("dragend"));
 	};
-	const pack = { title: "Bruchrechnen", description: "Für die 6. Klasse.", order: ["test.md", "gone.md", "adding.md"] };
+	const pack = { title: "Bruchrechnen", description: "Für die 6. Klasse.", footer: "", order: ["test.md", "gone.md", "adding.md"] };
 
 	beforeEach(() => {
 		updateLibrary([
@@ -328,6 +328,31 @@ describe("package of a folder", () => {
 		drag("Basics", "Adding", 1);
 		expect(titles()).toEqual(["Test", "Adding", "Basics"]);
 		expect(actions.savePackage).toHaveBeenCalledTimes(2);
+	});
+
+	it("prints the worksheets of the package in their order as the chosen version, with the footer saved in the package", () => {
+		const menu = document.getElementById("package-print-menu")!;
+		const footer = document.getElementById("package-footer") as HTMLInputElement;
+		document.getElementById("package-print")!.click();
+		footer.value = "Blatt {worksheet}";
+		fire(footer, "change");
+		menu.querySelector<HTMLInputElement>("[name=package-version][value=both]")!.click();
+
+		document.getElementById("package-print-now")!.click();
+
+		expect(actions.savePackage).toHaveBeenCalledWith("Fractions", { ...pack, footer: "Blatt {worksheet}" });
+		expect(actions.print).toHaveBeenCalledWith("Fractions", ["Fractions/test.md", "Fractions/adding.md", "Fractions/basics.md"], "both");
+		expect("popoverOpen" in menu.dataset).toBe(false);
+	});
+
+	it("offers printing only when the folder has worksheets of its own", () => {
+		const print = document.getElementById("package-print") as HTMLButtonElement;
+		expect(print.disabled).toBe(false);
+
+		updateLibrary([entryOf("Units/Length/metre.md", {})], undefined);
+		folder("Units");
+
+		expect(print.disabled).toBe(true);
 	});
 
 	it("keeps the order when a worksheet is dropped on itself", () => {
