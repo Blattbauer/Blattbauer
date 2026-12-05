@@ -37,6 +37,7 @@ const title = element<HTMLInputElement>("title");
 const subject = element<HTMLInputElement>("subject");
 const subtitle = element<HTMLInputElement>("subtitle");
 const headerColorKey = "heftrand.headerColor";
+const nameLineKey = "heftrand.nameLine";
 const status = element("status");
 const settingsPanel = element("settings");
 const settingsForm = settingsPanel.querySelector("form")!;
@@ -222,7 +223,7 @@ function showPrintDetails() {
 	element("sheet-header").querySelector(".solution-label")!.textContent = t("Solution", {}, sheetLanguage(meta.language));
 }
 
-/** The header color and the language of a worksheet, shared by the sheet and the preview of a version. */
+/** The header color, the name line and the language of a worksheet, shared by the sheet and the preview of a version. */
 function showSheetLook(sheet: HTMLElement, meta: Record<string, unknown>) {
 	const header = sheet.querySelector<HTMLElement>(".sheet-header")!;
 	if (typeof meta.color === "string") {
@@ -231,6 +232,14 @@ function showSheetLook(sheet: HTMLElement, meta: Record<string, unknown>) {
 	} else {
 		delete header.dataset.color;
 		delete sheet.dataset.headerColor;
+	}
+	header.querySelector(".name-line")?.remove();
+	if (meta.nameLine === true) {
+		const nameLine = document.createElement("span");
+		nameLine.className = "name-line";
+		// The same word in German and English, the languages Heftrand has sheet texts in.
+		nameLine.textContent = "Name:";
+		header.firstElementChild!.after(nameLine);
 	}
 	if (typeof meta.language === "string") {
 		sheet.lang = meta.language;
@@ -621,7 +630,7 @@ async function newWorksheet(folder: string) {
 		return;
 	}
 	await queue(() => repository!.write(file, serializeWorksheet({
-		meta: { title: name.trim(), ...detailsOfFolder(folder), ...localStorage.getItem(headerColorKey) ? { color: localStorage.getItem(headerColorKey) } : {} },
+		meta: { title: name.trim(), ...detailsOfFolder(folder), ...localStorage.getItem(headerColorKey) ? { color: localStorage.getItem(headerColorKey) } : {}, ...localStorage.getItem(nameLineKey) ? { nameLine: true } : {} },
 		content: { type: "doc", content: [{ type: "paragraph" }] },
 	})));
 	await open(file);
@@ -1545,6 +1554,9 @@ onDetailChange(key => {
 		applyDetail(meta, key);
 		if (key === "color") {
 			localStorage.setItem(headerColorKey, String(meta.color ?? ""));
+		}
+		if (key === "nameLine") {
+			localStorage.setItem(nameLineKey, meta.nameLine ? "true" : "");
 		}
 		showPrintDetails();
 		if (key === "language") {

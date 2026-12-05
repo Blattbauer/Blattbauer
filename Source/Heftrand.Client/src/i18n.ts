@@ -466,6 +466,7 @@ const german: Record<string, string> = {
 	"Only": "Nur",
 	"Header color": "Farbe der Kopfzeile",
 	"No color": "Keine Farbe",
+	"Name line": "Namenszeile",
 	"Footer": "Fußzeile",
 	"Page {page} of {pages}": "Seite {page} von {pages}",
 	"page number": "Seitenzahl",

@@ -60,6 +60,8 @@ export interface HeaderLook {
 	subtitle: string;
 	/** The label of a solution sheet or a group, empty on a plain worksheet. */
 	solution: string;
+	/** The word before the line students write their name on, empty without a name line. */
+	name: string;
 	/** The background of a colored header, empty for the plain header with a line below. */
 	fill: string;
 	font: string;
@@ -73,6 +75,9 @@ export type Measure = (text: string, font: string) => number;
 const rem = 16;
 /** A4 less the page margins of 15mm, in CSS pixels. */
 const width = 180 / 25.4 * 96;
+/** The writing line of the name line and its gap to the word, as on screen. */
+const nameLine = 10 * rem;
+const nameGap = 0.4 * rem;
 
 /** Shortens a text with an ellipsis like `text-overflow`, which an image does not have. */
 function fit(text: string, font: string, room: number, measure: Measure): string {
@@ -100,11 +105,19 @@ export function headerPage(name: string, look: HeaderLook, measure: Measure, foo
 	const room = width - 2 * inset - (look.solution ? Math.max(7 * rem, labelWidth + rem) : 0);
 	const titleFont = `600 ${1.6 * rem}px ${look.font}`;
 	const subtitleFont = `${rem}px ${look.font}`;
+	const nameWidth = look.name ? measure(look.name, subtitleFont) + nameGap + nameLine + rem : 0;
 	const parts = [
 		colored ? `<rect width="${width}" height="${height}" rx="8" fill="${escape(look.fill)}"/>` : `<rect y="${height - 2}" width="${width}" height="2" fill="${escape(look.accent)}"/>`,
 		`<text x="${inset}" y="${top + rem}" font-size="${1.6 * rem}" font-weight="600" fill="${ink}">${escape(fit(look.title, titleFont, room, measure))}</text>`,
-		`<text x="${inset}" y="${top + 2.625 * rem}" font-size="${rem}" fill="${muted}">${escape(fit(look.subtitle, subtitleFont, room, measure))}</text>`,
+		`<text x="${inset}" y="${top + 2.625 * rem}" font-size="${rem}" fill="${muted}">${escape(fit(look.subtitle, subtitleFont, room - nameWidth, measure))}</text>`,
 	];
+	if (look.name) {
+		const right = width - inset - (look.solution ? labelWidth + rem : 0);
+		parts.push(
+			`<text x="${right - nameLine - nameGap}" y="${top + 2.625 * rem}" text-anchor="end" font-size="${rem}" fill="${ink}">${escape(look.name)}</text>`,
+			`<rect x="${right - nameLine}" y="${top + 3.075 * rem}" width="${nameLine}" height="1.5" fill="${ink}"/>`,
+		);
+	}
 	if (look.solution) {
 		const labelHeight = 1.33 * rem + 0.3 * rem + 4;
 		const middle = (colored ? height : height - 2) / 2;
@@ -140,14 +153,17 @@ export function showHeaders(sheets: HTMLElement[], footers: string[] = []) {
 	const variable = (name: string) => root.getPropertyValue(name).trim();
 	headers.textContent = sheets.map((sheet, index) => {
 		const header = sheet.querySelector<HTMLElement>(".sheet-header")!;
+		const solution = sheet.closest<HTMLElement>("[data-mode]")?.dataset.mode === "solution";
 		sheet.dataset.page = `sheet-${index + 1}`;
 		return headerPage(sheet.dataset.page, {
 			title: header.dataset.title ?? "",
 			subtitle: header.dataset.subtitle ?? "",
 			solution: [
 				sheet.dataset.group ?? "",
-				sheet.closest<HTMLElement>("[data-mode]")?.dataset.mode === "solution" ? header.querySelector(".solution-label")?.textContent ?? "" : "",
+				solution ? header.querySelector(".solution-label")?.textContent ?? "" : "",
 			].filter(Boolean).join(" · "),
+			// Nobody writes their name on a solution.
+			name: solution ? "" : header.querySelector(".name-line")?.textContent ?? "",
 			fill: header.dataset.color ? getComputedStyle(header).getPropertyValue("--text-color").trim() : "",
 			font: getComputedStyle(header).fontFamily,
 			ink: variable("--ink"),

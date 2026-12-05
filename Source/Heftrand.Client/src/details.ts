@@ -1,7 +1,7 @@
 import { footerField, pageBlocks } from "./footer-field";
 import { t } from "./i18n";
 
-export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "language" | "color" | "footer";
+export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "language" | "color" | "nameLine" | "footer";
 
 const form = document.getElementById("details") as HTMLFormElement;
 const chips = document.getElementById("topics")!;
@@ -71,6 +71,7 @@ export function showDetails(meta: Record<string, unknown>, folder: string) {
 	}
 	language.value = worksheetLanguage;
 	(form.elements.namedItem("color") as RadioNodeList).value = typeof meta.color === "string" ? meta.color : "";
+	field<HTMLInputElement>("nameLine").checked = meta.nameLine === true;
 	field<HTMLInputElement>("footer").value = typeof meta.footer === "string" ? meta.footer : "";
 	showFooter();
 	showTopics();
@@ -92,6 +93,7 @@ function showSummaries() {
 		printout: [
 			language.value && language.selectedOptions[0].textContent,
 			checked("color")?.value && checked("color")!.parentElement!.title,
+			!!checked("nameLine") && t("Name line"),
 			field<HTMLInputElement>("footer").value && t("Footer"),
 		],
 	};
@@ -113,6 +115,7 @@ export function applyDetail(meta: Record<string, unknown>, key: Exclude<DetailKe
 		description: field<HTMLTextAreaElement>("description").value.trim() || undefined,
 		language: language.value || undefined,
 		color: (form.elements.namedItem("color") as RadioNodeList).value || undefined,
+		nameLine: field<HTMLInputElement>("nameLine").checked || undefined,
 		footer: field<HTMLInputElement>("footer").value.trim() || undefined,
 	}[key];
 	if (value === undefined) {
@@ -267,7 +270,7 @@ topicInput.addEventListener("keydown", event => {
 topicInput.addEventListener("change", addTopic);
 form.addEventListener("change", event => {
 	const name = (event.target as HTMLInputElement).name;
-	if (name === "folder" || name === "grade" || name === "difficulty" || name === "language" || name === "color") {
+	if (name === "folder" || name === "grade" || name === "difficulty" || name === "language" || name === "color" || name === "nameLine") {
 		changed(name);
 	}
 });

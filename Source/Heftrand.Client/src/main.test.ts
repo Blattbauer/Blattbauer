@@ -227,7 +227,7 @@ describe("first worksheet", () => {
 
 describe("library", () => {
 	it("finds worksheets from another device after a sync and opens them", async () => {
-		server.commit(repository, "Physics/forces.md", "---\ntitle: Forces\ngrade: 8\n---\n\nPush and pull.\n");
+		server.commit(repository, "Physics/forces.md", "---\ntitle: Forces\ngrade: 8\nnameLine: true\n---\n\nPush and pull.\n");
 		await saveAndSync();
 		element("file-button").click();
 		await until(() => document.querySelectorAll("#library-list .entry").length === 2, "the library");
@@ -296,10 +296,10 @@ describe("library", () => {
 	});
 
 	it("previews the worksheets of a package with their content", async () => {
-		const previews = () => [...document.querySelectorAll(".entry-preview")].map(box => [box.querySelector(".sheet-title")?.textContent, box.querySelector(".sheet")?.getAttribute("data-mode"), box.querySelector(".ProseMirror")?.textContent]);
+		const previews = () => [...document.querySelectorAll(".entry-preview")].map(box => [box.querySelector(".sheet-title")?.textContent, box.querySelector(".sheet")?.getAttribute("data-mode"), box.querySelector(".ProseMirror")?.textContent, box.querySelector(".sheet-header .name-line")?.textContent]);
 		await until(() => previews().every(([title]) => title), "the previews");
 
-		expect(previews()).toEqual([["Levers", "worksheet", ""], ["Forces", "worksheet", "Push and pull."]]);
+		expect(previews()).toEqual([["Levers", "worksheet", "", undefined], ["Forces", "worksheet", "Push and pull.", "Name:"]]);
 	});
 
 	it("prints a package with a cover page and each worksheet and its solution on pages of their own", async () => {
@@ -338,6 +338,7 @@ describe("library", () => {
 		]);
 		expect(during.rules).toContain("@bottom-center { content: \"Blatt 1 von 2\";");
 		expect(during.rules).toContain("@bottom-center { content: \"Blatt 2 von 2\";");
+		expect(during.rules!.split("\n").filter(rule => rule.startsWith("@page sheet-")).map(rule => rule.includes(encodeURIComponent(">Name:<")))).toEqual([false, false, true, false]);
 		expect(during.body).toBe(true);
 		expect([element("package-sheets").children.length, document.body.classList.contains("printing-package")]).toEqual([0, false]);
 		await until(() => server.show(repository, "Physics/_package.md")?.includes("footer"), "the footer");
@@ -356,8 +357,8 @@ describe("copying", () => {
 		await until(() => server.show(repository, "Physics/forces-for-grade-7.md") !== undefined, "the copy");
 
 		expect(suggested).toBe("Forces (copy)");
-		expect(server.show(repository, "Physics/forces-for-grade-7.md")).toBe("---\ntitle: Forces for grade 7\ngrade: 8\n---\n\nPush and pull.\n");
-		expect(server.show(repository, "Physics/forces.md")).toBe("---\ntitle: Forces\ngrade: 8\n---\n\nPush and pull.\n");
+		expect(server.show(repository, "Physics/forces-for-grade-7.md")).toBe("---\ntitle: Forces for grade 7\ngrade: 8\nnameLine: true\n---\n\nPush and pull.\n");
+		expect(server.show(repository, "Physics/forces.md")).toBe("---\ntitle: Forces\ngrade: 8\nnameLine: true\n---\n\nPush and pull.\n");
 		expect(element("file-name").textContent).toBe("Forces for grade 7");
 		expect(document.querySelector(".ProseMirror")!.textContent).toBe("Push and pull.");
 		expect(location.pathname).toBe("/library/Physics/forces-for-grade-7");
@@ -367,7 +368,7 @@ describe("copying", () => {
 		await copy("Forces", "Forces");
 		await until(() => server.show(repository, "Physics/forces-2.md") !== undefined, "the copy");
 
-		expect(server.show(repository, "Physics/forces.md")).toBe("---\ntitle: Forces\ngrade: 8\n---\n\nPush and pull.\n");
+		expect(server.show(repository, "Physics/forces.md")).toBe("---\ntitle: Forces\ngrade: 8\nnameLine: true\n---\n\nPush and pull.\n");
 	});
 
 	it("includes changes to the open worksheet that were not saved yet", async () => {
@@ -377,7 +378,7 @@ describe("copying", () => {
 		await until(() => server.show(repository, "Physics/revised-copy.md") !== undefined, "the copy");
 
 		expect(suggested).toBe("Forces (copy)");
-		expect(server.show(repository, "Physics/revised-copy.md")).toBe("---\ntitle: Revised copy\ngrade: 8\nsubject: Physics\n---\n\nPush and pull.\n");
+		expect(server.show(repository, "Physics/revised-copy.md")).toBe("---\ntitle: Revised copy\ngrade: 8\nnameLine: true\nsubject: Physics\n---\n\nPush and pull.\n");
 	});
 
 	it("copies nothing when the name is cancelled", async () => {
@@ -401,7 +402,7 @@ describe("renaming and moving", () => {
 
 		expect(question).toBe("New name of the worksheet");
 		expect(suggested).toBe("Forces for grade 7");
-		expect(server.show(repository, "Physics/forces-in-grade-7.md")).toBe("---\ntitle: Forces in grade 7\ngrade: 8\n---\n\nPush and pull.\n");
+		expect(server.show(repository, "Physics/forces-in-grade-7.md")).toBe("---\ntitle: Forces in grade 7\ngrade: 8\nnameLine: true\n---\n\nPush and pull.\n");
 		expect(server.show(repository, "Physics/forces-for-grade-7.md")).toBeUndefined();
 		expect(element("library").hidden).toBe(false);
 		await until(() => titles().includes("Forces in grade 7"), "the renamed entry");
@@ -2297,6 +2298,31 @@ describe("header and footer", () => {
 		language.value = "";
 		fire(language, "change");
 		expect(sheet.hasAttribute("lang")).toBe(false);
+	});
+
+	it("shows a name line in the header and prints it, and starts a new worksheet with it when it was used last", async () => {
+		const toggle = form.elements.namedItem("nameLine") as HTMLInputElement;
+		toggle.click();
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		expect([...header.children].map(child => child.id || child.className).slice(0, 2)).toEqual(["title", "name-line"]);
+		expect(header.querySelector(".name-line")!.textContent).toBe("Name:");
+		expect(server.show("other", "number-line.md")).toContain("nameLine: true\n");
+		window.dispatchEvent(new Event("beforeprint"));
+		expect(pageRules()).toContain(encodeURIComponent(">Name:<"));
+		window.dispatchEvent(new Event("afterprint"));
+
+		await openLibrary();
+		element("library-new").click();
+		await answer("Ruler");
+		await until(() => server.show("other", "ruler.md") !== undefined, "the new worksheet");
+		expect(server.show("other", "ruler.md")).toBe("---\ntitle: Ruler\nnameLine: true\n---\n\n\n");
+		expect(header.querySelector(".name-line")).not.toBeNull();
+
+		toggle.click();
+		expect(header.querySelector(".name-line")).toBeNull();
+		expect(localStorage.getItem("heftrand.nameLine")).toBe("");
 	});
 });
 

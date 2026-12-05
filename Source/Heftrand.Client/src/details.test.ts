@@ -157,6 +157,22 @@ describe("print details", () => {
 		details.applyDetail(meta, "footer");
 		expect(meta).toEqual({});
 	});
+
+	it("shows, writes and removes the name line and sums it up in the closed section", () => {
+		const toggle = field<HTMLInputElement>("nameLine");
+		const summary = () => form.querySelector("details[data-section=printout] .summary")!.textContent;
+		details.showDetails({ nameLine: true }, "");
+		expect([toggle.checked, summary()]).toEqual([true, "Name line"]);
+
+		const meta: Record<string, unknown> = { nameLine: true };
+		toggle.click();
+		details.applyDetail(meta, "nameLine");
+		expect([changes, meta, summary()]).toEqual([["nameLine"], {}, ""]);
+
+		toggle.click();
+		details.applyDetail(meta, "nameLine");
+		expect(meta).toEqual({ nameLine: true });
+	});
 });
 
 describe("topics", () => {

@@ -38,7 +38,7 @@ describe("solution copy", () => {
 });
 
 describe("header", () => {
-	const look: HeaderLook = { title: "Fractions", subtitle: "Grade 6", solution: "", fill: "", font: "system-ui, sans-serif", ink: "#1d2733", muted: "#6b7785", accent: "#2f6fdb" };
+	const look: HeaderLook = { title: "Fractions", subtitle: "Grade 6", solution: "", name: "", fill: "", font: "system-ui, sans-serif", ink: "#1d2733", muted: "#6b7785", accent: "#2f6fdb" };
 	/** Ten pixels per character, so a line of 180mm holds 68 of them. */
 	const measure = (text: string) => text.length * 10;
 	const image = (rule: string) => new DOMParser().parseFromString(decodeURIComponent(rule.match(/data:image\/svg\+xml,([^"]*)/)![1]), "image/svg+xml").documentElement;
@@ -68,6 +68,26 @@ describe("header", () => {
 
 		expect(texts(rule)).toEqual([`${"x".repeat(55)}…`, "Grade 6", "Lösung"]);
 		expect(texts(headerPage("sheet-1", { ...look, title }, measure))[0]).toBe(title);
+	});
+
+	it("draws the name line right of the subtitle, on its line, and leaves room for it", () => {
+		const subtitle = "x".repeat(60);
+		const line = (rule: string) => image(rule).querySelector("rect[height='1.5']")!;
+		const end = (rule: string) => Number(line(rule).getAttribute("x")) + Number(line(rule).getAttribute("width"));
+		const heights = (rule: string) => [...image(rule).querySelectorAll("text")].slice(1, 3).map(text => text.getAttribute("y"));
+		const width = 180 / 25.4 * 96;
+
+		const plain = headerPage("sheet-1", { ...look, subtitle, name: "Name:" }, measure);
+		const colored = headerPage("sheet-1", { ...look, name: "Name:", fill: "#2e7d32" }, measure);
+		const labelled = headerPage("sheet-1", { ...look, name: "Name:", solution: "Gruppe A" }, measure);
+
+		expect(texts(plain)).toEqual(["Fractions", `${"x".repeat(43)}…`, "Name:"]);
+		const [subtitleHeight, nameHeight] = heights(colored);
+		expect(nameHeight).toBe(subtitleHeight);
+		expect([line(plain).getAttribute("fill"), end(plain)]).toEqual(["#1d2733", width]);
+		expect([line(colored).getAttribute("fill"), end(colored)]).toEqual(["white", width - 16]);
+		expect(texts(labelled)).toEqual(["Fractions", "Grade 6", "Name:", "Gruppe A"]);
+		expect(end(labelled)).toBeLessThan(Number(image(labelled).querySelector("rect[rx='5']")!.getAttribute("x")));
 	});
 
 	it("gives the pages of a sheet their own footer when it has one", () => {

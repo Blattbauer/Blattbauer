@@ -1000,7 +1000,8 @@ main {
 	margin: 0;
 }
 
-.print-menu .print-groups {
+.print-menu .print-groups,
+.details .name-line-toggle {
 	flex-direction: row;
 	align-items: center;
 	color: var(--ink);
@@ -1882,6 +1883,37 @@ button.primary:hover {
 .sheet-header[data-color] input::placeholder,
 .sheet-header[data-color] #subtitle {
 	color: rgb(255 255 255 / 0.85);
+}
+
+/* The name line sits right of the subtitle, so the title and the other lines of the header keep their full width. */
+.sheet-header:has(> .name-line) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.sheet-header:has(> .name-line) > * {
+	grid-column: 1 / -1;
+}
+
+.sheet-header:has(> .name-line) > .name-line + * {
+	grid-column: 1;
+	grid-row: 2;
+}
+
+.sheet-header > .name-line {
+	grid-column: 2;
+	grid-row: 2;
+	align-self: baseline;
+	display: flex;
+	align-items: baseline;
+	gap: 0.4rem;
+	margin-left: 1rem;
+}
+
+.name-line::after {
+	content: "";
+	width: 10rem;
+	border-bottom: 1.5px solid currentColor;
 }
 
 .details .header-colors label,

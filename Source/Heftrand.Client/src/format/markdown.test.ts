@@ -44,6 +44,13 @@ describe("worksheet markdown", () => {
 		});
 	});
 
+	it("reads and writes the name line of the header as a yes or no in the front matter", () => {
+		const source = "---\ntitle: Adding fractions\ncolor: blue\nnameLine: true\n---\n\nText\n";
+
+		expect(parseWorksheet(source).meta).toEqual({ title: "Adding fractions", color: "blue", nameLine: true });
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("keeps content it does not understand unchanged", () => {
 		const source = "Intro with a [link](https://example.org) and `code`.\n\n> A quote\n";
 
