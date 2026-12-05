@@ -19,7 +19,7 @@ import { enableTextTools } from "./editor/text-tools";
 import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, normalizeFolder, onDetailChange, setSuggestions, showDetails } from "./details";
-import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
+import { boxBlocks, parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
 import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { inPackageOrder, type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
@@ -823,11 +823,14 @@ async function connect(settings: Settings) {
 const isEmptyParagraph = ($from: ResolvedPos, depth: number) =>
 	$from.depth === depth && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
 
+/** Blocks a box can hold stay in the box the cursor is in, so text can be added before or after a table in the same border. */
 const insertAfterCurrentBlock = (content: JSONContent) => {
 	const { $from } = editor.state.selection;
-	const position = isEmptyParagraph($from, 1)
-		? { from: $from.before(1), to: $from.after(1) }
-		: $from.depth > 0 ? $from.after(1) : editor.state.selection.to;
+	const box = boxBlocks.includes(content.type!) ? [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "box") : undefined;
+	const depth = box === undefined ? 1 : box + 1;
+	const position = isEmptyParagraph($from, depth)
+		? { from: $from.before(depth), to: $from.after(depth) }
+		: $from.depth >= depth ? $from.after(depth) : editor.state.selection.to;
 	editor.chain().insertContentAt(position, content).focus().run();
 };
 

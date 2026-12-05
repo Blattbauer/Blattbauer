@@ -906,6 +906,20 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content!.map(block => block.type).slice(0, 3)).toEqual(["paragraph", "pageBreak", "heading"]);
 	});
 
+	it("adds text, tables, images and writing space into the box the cursor is in, and other blocks after it", () => {
+		editor.commands.setContent([
+			{ type: "box", attrs: { border: "line" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Fill in." }] }] },
+			{ type: "paragraph", content: [{ type: "text", text: "Below." }] },
+		]);
+		editor.commands.setTextSelection(3);
+		click("[data-command=table]");
+		click("[data-command=task]");
+
+		const [box, ...rest] = editor.getJSON().content!;
+		expect(box.content!.map(block => block.type)).toEqual(["paragraph", "table"]);
+		expect(rest.map(block => block.type)).toEqual(["task", "paragraph"]);
+	});
+
 	it("puts a QR code in place of the empty paragraph the cursor is in", async () => {
 		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
 		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
