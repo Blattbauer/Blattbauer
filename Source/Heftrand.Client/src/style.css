@@ -2893,6 +2893,23 @@ body.dragging {
 	stroke-width: 0.012;
 }
 
+/* The colours of the millimetre paper block. */
+.figure-grid[data-kind="mm"] line {
+	stroke: #f5dcc6;
+	stroke-width: 0.008;
+	print-color-adjust: exact;
+}
+
+.figure-grid[data-kind="mm"] .figure-half {
+	stroke: #e9b88e;
+	stroke-width: 0.012;
+}
+
+.figure-grid[data-kind="mm"] .figure-cm {
+	stroke: #d9843f;
+	stroke-width: 0.016;
+}
+
 .figure-drawing text {
 	font-size: 0.42px;
 	fill: var(--ink);
@@ -2928,15 +2945,20 @@ body.dragging {
 	font-size: 0.3px;
 }
 
-.figure-shapes .figure-solution {
+.figure-drawing .figure-solution {
 	display: none;
 }
 
-.figure-shapes .figure-solution:not([data-color]) path {
+.figure-shapes .figure-solution:not([data-color]) :is(line, polygon, path, circle):not(.figure-fill, .figure-dot) {
 	stroke: var(--solution);
 }
 
-[data-mode="solution"] .figure-shapes .figure-solution {
+.figure-shapes :is(.figure-solution:not([data-color]) .figure-dot, .figure-dot.figure-solution),
+.figure-drawing text.figure-solution:not([data-color]) {
+	fill: var(--solution);
+}
+
+[data-mode="solution"] .figure-drawing .figure-solution {
 	display: inline;
 }
 

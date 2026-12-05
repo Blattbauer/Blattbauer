@@ -13,7 +13,7 @@ describe("figures", () => {
 		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (0, 4) hidden\n\ntriangle A B C sides\nright-angle A\nsegment A B \"5 cm\"");
 
 		expect(figure.errors).toEqual([]);
-		expect(figure.points.get("C")).toEqual({ x: 0, y: 4, hidden: true, line: 2 });
+		expect(figure.points.get("C")).toEqual({ x: 0, y: 4, hidden: true, solutionOnly: false, line: 2 });
 		expect(figure.shapes.map(shape => [shape.kind, shape.line])).toEqual([["polygon", 4], ["angle", 5], ["segment", 6]]);
 	});
 
@@ -192,8 +192,8 @@ describe("figures", () => {
 		const ys = (line: number) => [...path(line).matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g)].map(match => -Number(match[1]));
 
 		expect(figure.errors).toEqual([]);
-		expect(figure.shapes[1]).toMatchObject({ kind: "graph", formula: "x^2", solution: false, x: [-3, 3], y: [-1, 4] });
-		expect(figure.shapes[2]).toMatchObject({ kind: "graph", formula: "1/x", solution: true });
+		expect(figure.shapes[1]).toMatchObject({ kind: "graph", formula: "x^2", solutionOnly: false, x: [-3, 3], y: [-1, 4] });
+		expect(figure.shapes[2]).toMatchObject({ kind: "graph", formula: "1/x", solutionOnly: true });
 		expect(path(1)).toMatch(/^M-2 -4L/);
 		expect(Math.max(...ys(1))).toBe(4);
 		expect(svg).toContain('<g data-line="2" class="figure-solution">');
@@ -203,6 +203,37 @@ describe("figures", () => {
 		expect(parseFigure("graph y = x").errors[0].message).toBe("A graph needs axes in a line above it");
 		expect(parseFigure("axes x=-1..1 y=-1..1\ngraph y = 2z").errors[0].message).toBe("Write the function like y = 0.5x^2 - 1");
 		expect(linesOf(figure, 0)).toEqual([0, 1, 2]);
+	});
+
+	it("shows any point, line or shape marked as solution only in the solution, in the colour of answers unless it has its own", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (3, 0)\nC = (1, 2) solution\nsegment A B \"3 cm\" solution\ntriangle A B C sides solution color=blue\nright-angle A solution\ntext (1, 1) \"Lösung\" solution\nsegment A C");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.points.get("C")!.solutionOnly).toBe(true);
+		expect(figure.points.get("A")!.solutionOnly).toBe(false);
+		expect(figure.shapes.map(shape => shape.solutionOnly)).toEqual([true, true, true, true, false]);
+		expect(figure.shapes[1]).toMatchObject({ kind: "polygon", points: ["A", "B", "C"], sides: true });
+		expect(svg).toContain('<g data-line="3" class="figure-solution">');
+		expect(svg).toContain('<g data-line="4" class="figure-solution" data-color="blue">');
+		expect(svg).toContain('class="figure-label figure-solution" data-line="3">3 cm<');
+		expect(svg).toContain('class="figure-point figure-solution">C<');
+		expect(svg).toContain('class="figure-point">A<');
+		expect(svg).toContain('<g data-line="7"><line');
+	});
+
+	it("puts squared or millimetre paper behind the figure", () => {
+		const squares = renderFigure(parseFigure("grid\nA = (0, 0)\nB = (1, 1)"));
+		const mm = renderFigure(parseFigure("grid mm\nA = (0, 0)\nB = (1, 1)"));
+		const lines = (svg: string, pattern: string) => svg.match(new RegExp(`<line${pattern} x`, "g"))?.length ?? 0;
+
+		expect(squares).toContain('<g class="figure-grid" data-kind="squares">');
+		expect(lines(squares, "")).toBe(2 * 7);
+		expect(mm).toContain('<g class="figure-grid" data-kind="mm">');
+		expect(lines(mm, ` class="figure-cm"`)).toBe(2 * 4);
+		expect(lines(mm, ` class="figure-half"`)).toBe(2 * 3);
+		expect(lines(mm, "")).toBe(2 * (31 - 7));
+		expect(parseFigure("grid 5mm").errors[0].message).toBe("Write grid or grid mm");
 	});
 
 	it("draws an empty figure as room to draw into only while editing", () => {

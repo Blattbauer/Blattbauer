@@ -4,15 +4,16 @@ import { parseFormula } from "./formula";
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
  * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
- * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid`,
- * `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1`, which `solution` shows only in the solution.
+ * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
+ * and `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1`. `solution` at the end of a line shows the element only in the solution.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
  * a light fill of one, like `triangle A B C fill=green`.
  */
 export interface Figure {
 	points: Map<string, Point>;
 	shapes: Shape[];
-	grid: boolean;
+	/** Squared paper with 5 mm squares or millimetre paper behind the figure. */
+	grid?: "squares" | "mm";
 	errors: { line: number; message: string }[];
 }
 
@@ -20,6 +21,7 @@ export interface Point {
 	x: number;
 	y: number;
 	hidden: boolean;
+	solutionOnly: boolean;
 	/** Where the name goes when placing it automatically would not do, one of {@link labelPositions}. */
 	label?: string;
 	/** The line of the source that names the point, counted from 0. */
@@ -37,13 +39,13 @@ type ShapeData =
 	| { kind: "angle"; vertex: string; from: Direction; to: Direction; reflex: boolean; right: boolean; corner: boolean; label?: string; solution?: string }
 	| { kind: "text"; at: { x: number; y: number } | string; text: string }
 	| { kind: "axes"; x: Range; y: Range }
-	| { kind: "graph"; formula: string; term: (x: number) => number; solution: boolean; x: Range; y: Range };
+	| { kind: "graph"; formula: string; term: (x: number) => number; x: Range; y: Range };
 
 /** From and to on an axis, one unit to the centimetre. */
 type Range = [number, number];
 
 /** An element of the figure and the line of the source it is written in, counted from 0. */
-export type Shape = ShapeData & { line: number; color?: string };
+export type Shape = ShapeData & { line: number; color?: string; solutionOnly: boolean };
 
 /** The colours the text can have, so a figure prints like the text around it. */
 export const colors = ["red", "blue", "green", "orange", "purple", "gray"];
@@ -54,7 +56,7 @@ const degreesPattern = /^(-?\d+(?:\.\d+)?)°?$/;
 export const labelPositions = ["right", "above-right", "above", "above-left", "left", "below-left", "below", "below-right"];
 
 export function parseFigure(source: string): Figure {
-	const figure: Figure = { points: new Map(), shapes: [], grid: false, errors: [] };
+	const figure: Figure = { points: new Map(), shapes: [], errors: [] };
 	source.split("\n").forEach((text, index) => {
 		const tokens = [...text.matchAll(tokenPattern)].map(([, key, value, bare, quoted, pair, word]) =>
 			key !== undefined ? { key, value: value ?? bare } : quoted !== undefined ? { quoted } : pair !== undefined ? { pair } : { word });
@@ -73,7 +75,9 @@ export function parseFigure(source: string): Figure {
 type Token = { key?: string; value?: string; quoted?: string; pair?: string; word?: string };
 
 function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
-	const words = tokens.filter(token => token.word !== undefined).map(token => token.word!);
+	const all = tokens.filter(token => token.word !== undefined).map(token => token.word!);
+	const solutionOnly = all.length > 1 && all.at(-1) === "solution";
+	const words = solutionOnly ? all.slice(0, -1) : all;
 	const quoted = tokens.find(token => token.quoted !== undefined)?.quoted;
 	const option = (name: string) => tokens.find(token => token.key === name)?.value;
 	const point = (name: string | undefined) => {
@@ -102,7 +106,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		if (label !== undefined && !labelPositions.includes(label)) {
 			throw new Error(t("Place labels above, below, left, right or like above-left"));
 		}
-		figure.points.set(command, { ...coordinates(tokens[2].pair), hidden: words.includes("hidden"), label, line });
+		figure.points.set(command, { ...coordinates(tokens[2].pair), hidden: words.includes("hidden"), solutionOnly, label, line });
 		return;
 	}
 	const [color, fill] = ["color", "fill"].map(option);
@@ -111,7 +115,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			throw new Error(t("Unknown colour {name}", { name: value }));
 		}
 	}
-	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color });
+	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color, solutionOnly });
 	switch (command) {
 		case "segment":
 			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "" });
@@ -156,7 +160,10 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			return;
 		}
 		case "grid":
-			figure.grid = true;
+			if (rest.length > 1 || (rest[0] !== undefined && rest[0] !== "mm")) {
+				throw new Error(t("Write grid or grid mm"));
+			}
+			figure.grid = rest[0] === "mm" ? "mm" : "squares";
 			return;
 		case "axes": {
 			const range = (name: string): Range => {
@@ -179,7 +186,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 				formula = formula.replace(/\s+\S+$/, "");
 			}
 			formula = formula.trim();
-			add({ kind: "graph", formula, term: parseFormula(formula), solution: words.includes("solution"), x: axes.x, y: axes.y });
+			add({ kind: "graph", formula, term: parseFormula(formula), x: axes.x, y: axes.y });
 			return;
 		}
 	}
@@ -422,6 +429,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	};
 	let current: number | undefined;
 	let color: string | undefined;
+	let solutionOnly = false;
 	const pending: { candidates: Box[]; content: string; attributes: string }[] = [];
 	/**
 	 * Queues a label with the places it may go, best first, given half the width and height of its text. jsdom
@@ -431,7 +439,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		const font = className === "figure-point" ? 0.36 : className === "figure-number" ? 0.3 : 0.42;
 		const w = content.length * font * 0.3;
 		const h = font / 2;
-		const selected = current !== undefined && current === options.selected ? " figure-selected" : "";
+		const selected = (current !== undefined && current === options.selected ? " figure-selected" : "") + (solutionOnly ? " figure-solution" : "");
 		const data = current !== undefined ? ` data-line="${current}"` : "";
 		const tint = color && className !== "figure-answer" ? ` data-color="${color}"` : "";
 		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, attributes: `class="${className}${selected}"${data}${tint}` });
@@ -453,7 +461,8 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	for (const shape of figure.shapes) {
 		current = shape.line;
 		color = shape.color;
-		const classes = [shape.line === options.selected && "figure-selected", shape.kind === "graph" && shape.solution && "figure-solution"].filter(Boolean).join(" ");
+		solutionOnly = shape.solutionOnly;
+		const classes = [shape.line === options.selected && "figure-selected", solutionOnly && "figure-solution"].filter(Boolean).join(" ");
 		parts.push(`<g data-line="${shape.line}"${classes ? ` class="${classes}"` : ""}${color ? ` data-color="${color}"` : ""}>`);
 		switch (shape.kind) {
 			case "segment": {
@@ -644,8 +653,9 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 
 	for (const [name, point] of figure.points) {
 		extend(point);
+		solutionOnly = point.solutionOnly;
 		if (!used.has(name) && !point.hidden) {
-			parts.push(`<circle class="figure-dot" cx="${n(point.x)}" cy="${n(-point.y)}" r="0.05"/>`);
+			parts.push(`<circle class="figure-dot${solutionOnly ? " figure-solution" : ""}" cx="${n(point.x)}" cy="${n(-point.y)}" r="0.05"/>`);
 		}
 		if (!point.hidden) {
 			const sum = away.get(name)!;
@@ -686,12 +696,18 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	const grid: string[] = [];
 	if (figure.grid) {
 		[left, right, bottom, top] = [Math.floor(left), Math.ceil(right), Math.floor(bottom), Math.ceil(top)];
-		for (let x = left; x <= right; x += 0.5) {
-			grid.push(`<line x1="${n(x)}" y1="${n(-top)}" x2="${n(x)}" y2="${n(-bottom)}"/>`);
+		const per = figure.grid === "mm" ? 10 : 2;
+		/** Fine lines first, so the stronger 5 mm and 1 cm lines of millimetre paper are drawn over them. */
+		const layers: string[][] = [[], [], []];
+		const weight = (step: number) => figure.grid !== "mm" ? 0 : step % 10 === 0 ? 2 : step % 5 === 0 ? 1 : 0;
+		const classes = ["", ` class="figure-half"`, ` class="figure-cm"`];
+		for (let step = left * per; step <= right * per; step++) {
+			layers[weight(step)].push(`<line${classes[weight(step)]} x1="${n(step / per)}" y1="${n(-top)}" x2="${n(step / per)}" y2="${n(-bottom)}"/>`);
 		}
-		for (let y = bottom; y <= top; y += 0.5) {
-			grid.push(`<line x1="${n(left)}" y1="${n(-y)}" x2="${n(right)}" y2="${n(-y)}"/>`);
+		for (let step = bottom * per; step <= top * per; step++) {
+			layers[weight(step)].push(`<line${classes[weight(step)]} x1="${n(left)}" y1="${n(-step / per)}" x2="${n(right)}" y2="${n(-step / per)}"/>`);
 		}
+		grid.push(...layers.flat());
 	}
 	const handles = options.handles
 		? [...ends, ...[...figure.points].map(([name, point]) => `<circle class="figure-handle" data-point="${escape(name)}" cx="${n(point.x)}" cy="${n(-point.y)}" r="0.14"/>`)]
@@ -699,7 +715,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	const width = right - left;
 	const height = top - bottom;
 	return `<svg xmlns="http://www.w3.org/2000/svg" class="figure-drawing" viewBox="${n(left)} ${n(-top)} ${n(width)} ${n(height)}" width="${n(width)}cm" height="${n(height)}cm" role="img">`
-		+ (grid.length ? `<g class="figure-grid">${grid.join("")}</g>` : "")
+		+ (grid.length ? `<g class="figure-grid" data-kind="${figure.grid}">${grid.join("")}</g>` : "")
 		+ `<g class="figure-shapes">${parts.join("")}</g>${labels.join("")}${handles.join("")}</svg>`;
 }
 

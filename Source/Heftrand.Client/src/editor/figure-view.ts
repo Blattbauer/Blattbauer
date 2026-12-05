@@ -152,7 +152,7 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 		case "axes":
 			return { icon: "axes", name: t("Coordinate system"), note: `x ${shape.x.map(number).join(" … ")}, y ${shape.y.map(number).join(" … ")}` };
 		case "graph":
-			return { icon: "graph", name: `y = ${shape.formula}`, note: shape.solution ? t("only in the solution") : "" };
+			return { icon: "graph", name: `y = ${shape.formula}`, note: "" };
 	}
 }
 
@@ -287,8 +287,8 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 	};
 
 	const partsView = (figure: FigureModel) => {
-		const groups: { title: string; items: { line: number; icon: string; name: string; note: string; hidden?: boolean }[] }[] = [
-			{ title: t("Points"), items: [...figure.points].map(([name, point]) => ({ line: point.line, icon: "point", name: t("Point {name}", { name }), note: `(${number(point.x)} | ${number(point.y)})`, hidden: point.hidden })) },
+		const groups: { title: string; items: { line: number; icon: string; name: string; note: string; hidden?: boolean; solutionOnly: boolean }[] }[] = [
+			{ title: t("Points"), items: [...figure.points].map(([name, point]) => ({ line: point.line, icon: "point", name: t("Point {name}", { name }), note: `(${number(point.x)} | ${number(point.y)})`, hidden: point.hidden, solutionOnly: point.solutionOnly })) },
 			{ title: t("Lines and shapes"), items: [] },
 			{ title: t("Angles"), items: [] },
 			{ title: t("Texts"), items: [] },
@@ -296,7 +296,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		];
 		for (const shape of figure.shapes) {
 			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : shape.kind === "axes" || shape.kind === "graph" ? 4 : 1;
-			groups[group].items.push({ line: shape.line, ...describe(figure, shape) });
+			groups[group].items.push({ line: shape.line, solutionOnly: shape.solutionOnly, ...describe(figure, shape) });
 		}
 		const parts = element("div", "figure-parts");
 		for (const group of groups.filter(candidate => candidate.items.length > 0)) {
@@ -315,15 +315,16 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 					hidden.setAttribute("aria-label", t("Hidden"));
 					choose.append(hidden);
 				}
-				choose.append(element("small", "", item.note));
+				choose.append(element("small", "", item.solutionOnly ? t("only in the solution") : item.note));
 			}
 		}
 		if (parts.childElementCount === 0) {
 			parts.append(element("p", "hint", t("Draw with the tools above the figure.")));
 		}
-		const grid = checkbox(t("Grid in the background"), figure.grid, on => {
-			const gridLines = source.split("\n").flatMap((line, index) => line.trim() === "grid" ? [index] : []);
-			commit(on ? ["grid", ...source ? [source] : []].join("\n") : removeLines(source, gridLines));
+		const grid = choice(t("Background"), "figure-grid", [["", t("None")], ["squares", t("Squares")], ["mm", t("Millimetre paper")]], figure.grid ?? "", chosen => {
+			const gridLines = source.split("\n").flatMap((line, index) => /^grid\b/.test(line.trim()) ? [index] : []);
+			const rest = removeLines(source, gridLines);
+			commit(chosen ? [chosen === "mm" ? "grid mm" : "grid", ...rest ? [rest] : []].join("\n") : rest);
 		});
 		return [parts, grid, inspector(figure)];
 	};
@@ -388,10 +389,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			}
 		} else if (shape?.kind === "graph") {
 			const options = (tokens: string[]) => tokens.filter(token => token === "solution" || token.startsWith("color="));
-			box.append(
-				field("y =", shape.formula, value => change(tokens => ["graph", "y", "=", value.trim(), ...options(tokens)])),
-				checkbox(t("Only in the solution"), shape.solution, on => change(tokens => on ? [...tokens, "solution"] : tokens.filter(token => token !== "solution"))),
-			);
+			box.append(field("y =", shape.formula, value => change(tokens => ["graph", "y", "=", value.trim(), ...options(tokens)])));
 		} else if (shape?.kind === "angle") {
 			const measured = degrees(angleSpan(figure, shape).span);
 			const { from, to } = shape;
@@ -417,6 +415,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				}
 			}));
 		}
+		box.append(checkbox(t("Only in the solution"), (point?.[1] ?? shape!).solutionOnly, on => change(tokens => on ? [...tokens, "solution"] : tokens.filter(token => token !== "solution"))));
 		if (shape) {
 			box.append(colorChoice(t("Color"), "figure-color", shape.color, color => change(tokens => withOption(tokens, "color", color))));
 		}
