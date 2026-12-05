@@ -10,6 +10,7 @@ import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/dr
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { imagePath, setImagePicker, setImageSource } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
+import { enableSlashMenu } from "./editor/slash-menu";
 import { showTableTools } from "./editor/table";
 import { addressOf, fileInAddress } from "./address";
 import { applyDetail, detailFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
@@ -49,6 +50,7 @@ const editor = new Editor({
 	onUpdate: () => changed(),
 	editorProps: {
 		handleDrop: (_view, event) => dropImages(event),
+		handleKeyDown: (_view, event) => slashMenuKey(event),
 		handleDOMEvents: {
 			dragover: (_view, event) => showImageDrop(event),
 			dragleave: (view, event) => !view.dom.contains(event.relatedTarget as Node) && showImageDrop(),
@@ -760,6 +762,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-command
 		enableDrag(button, editor, document.querySelector(".sheet")!, () => ({ node: editor.schema.nodeFromJSON(blockTemplates[command]), label: button.title }));
 	}
 }
+const slashMenuKey = enableSlashMenu(editor, [...document.querySelectorAll<HTMLButtonElement>(".palette h2:last-of-type ~ button[data-command]")], command => commands[command]());
 
 /** Applies a mark with one attribute, or removes it for the empty value that stands for the default. */
 function setTextStyle(menu: string, mark: string, attribute: string) {

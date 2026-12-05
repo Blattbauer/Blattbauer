@@ -593,6 +593,71 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "qr"]);
 	});
 
+	it("opens the blocks at the cursor when a slash starts an empty paragraph and filters them by the text after it", () => {
+		const menu = document.querySelector<HTMLElement>(".slash-menu")!;
+		const shown = () => [...menu.querySelectorAll<HTMLButtonElement>("button:not([hidden])")].map(button => button.textContent);
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		editor.commands.insertContent("/");
+
+		expect("popoverOpen" in menu.dataset).toBe(true);
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Point summary", "Bullet list", "Timeline", "Sticky note", "Writing space", "Table", "QR code", "Image", "Page break"]);
+		press(editor.view.dom, "ArrowDown");
+		press(editor.view.dom, "ArrowDown");
+		press(editor.view.dom, "ArrowUp");
+		expect(menu.querySelector("[aria-selected=true]")!.textContent).toBe("Info text");
+
+		editor.commands.insertContent("tab");
+		expect(shown()).toEqual(["Table"]);
+	});
+
+	it("inserts the chosen block with Enter in place of the slash and its filter", () => {
+		const menu = document.querySelector<HTMLElement>(".slash-menu")!;
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		editor.commands.insertContent("/");
+		editor.commands.insertContent("tab");
+		const enter = press(editor.view.dom, "Enter");
+
+		expect(enter.defaultPrevented).toBe(true);
+		expect("popoverOpen" in menu.dataset).toBe(false);
+		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "table"]);
+		expect(editor.state.doc.textContent).toBe("Before.");
+	});
+
+	it("puts the blocks with their left edge at the cursor, below it or above it when there is no room below", () => {
+		const menu = document.querySelector<HTMLElement>(".slash-menu")!;
+		Object.defineProperties(menu, { offsetWidth: { value: 200, configurable: true }, offsetHeight: { value: 300, configurable: true } });
+		const coords = vi.spyOn(editor.view, "coordsAtPos");
+		for (const [top, expected] of [[100, "126px"], [600, "294px"]] as const) {
+			coords.mockReturnValue({ left: 300, right: 300, top, bottom: top + 20 });
+			editor.commands.setContent([{ type: "paragraph" }]);
+			editor.commands.setTextSelection(1);
+			editor.commands.insertContent("/");
+
+			expect([menu.style.left, menu.style.top]).toEqual(["300px", expected]);
+			press(editor.view.dom, "Escape");
+		}
+		coords.mockRestore();
+		Reflect.deleteProperty(menu, "offsetWidth");
+		Reflect.deleteProperty(menu, "offsetHeight");
+	});
+
+	it("closes the blocks with Escape and keeps the typed text", () => {
+		const menu = document.querySelector<HTMLElement>(".slash-menu")!;
+		editor.commands.setContent([{ type: "paragraph" }]);
+		editor.commands.setTextSelection(1);
+		editor.commands.insertContent("/");
+		editor.commands.insertContent("ta");
+		expect("popoverOpen" in menu.dataset).toBe(true);
+		press(editor.view.dom, "Escape");
+
+		expect("popoverOpen" in menu.dataset).toBe(false);
+		expect(editor.getJSON().content).toEqual([{ type: "paragraph", content: [{ type: "text", text: "/ta" }] }]);
+		editor.commands.insertContent("b");
+		expect("popoverOpen" in menu.dataset).toBe(false);
+	});
+
 	it("puts a figure from a template into the task the cursor is in and draws it", () => {
 		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Name the triangle." }] }] }]);
 		editor.commands.setTextSelection(3);
