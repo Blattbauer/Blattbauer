@@ -219,6 +219,7 @@ const german: Record<string, string> = {
 	"Points": "Punkte",
 	"Put beside the previous block": "Neben den vorherigen Block stellen",
 	"Start the numbering again at 1": "Nummerierung wieder bei 1 beginnen",
+	"Replace image": "Bild ersetzen",
 	"Text after the points": "Text nach den Punkten",
 	"Duplicate": "Duplizieren",
 	"Delete": "Löschen",

@@ -578,7 +578,7 @@ const commands: Record<string, () => void> = {
 			insertInTaskOrAfter({ type: "qr", attrs: { url } });
 		}
 	},
-	image: () => element("image-input").click(),
+	image: () => pickImage(),
 	note: () => {
 		insertInTaskOrAfter(blockTemplates.note);
 		const { $from } = editor.state.selection;
@@ -727,6 +727,7 @@ showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"
 	element("block-points").setAttribute("aria-pressed", String(!!block && hasPoints(block)));
 	element("block-restart").hidden = block?.node.type.name !== "task";
 	element("block-restart").setAttribute("aria-pressed", String(!!block?.node.attrs.restart));
+	element("block-image").hidden = block?.node.type.name !== "image";
 	showBlockStyle();
 });
 for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
@@ -745,20 +746,28 @@ editor.view.dom.addEventListener("keydown", event => {
 		}
 	}
 });
-for (const id of ["block-style", "block-points", "block-restart", "block-beside", "block-duplicate", "block-delete"]) {
+for (const id of ["block-style", "block-points", "block-restart", "block-image", "block-beside", "block-duplicate", "block-delete"]) {
 	element(id).addEventListener("mousedown", event => event.preventDefault());
 }
 element("block-points").addEventListener("click", () => selected && toggleBlockPoints(editor, selected));
 element("block-restart").addEventListener("click", () => selected && toggleTaskRestart(editor, selected));
+element("block-image").addEventListener("click", () => selected && pickImage(selected));
 element("block-beside").addEventListener("click", () => selected && putBesidePrevious(editor, selected));
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));
 
 setImageSource(async path => repository && await queue(() => repository!.readBinary(path.slice(1))));
+let replacing: Block | undefined;
+/** Opens the file picker, whose chosen image replaces the given one or else is added after the current block. */
+function pickImage(image?: Block) {
+	replacing = image;
+	element("image-input").click();
+}
 element<HTMLInputElement>("image-input").addEventListener("change", async event => {
 	const input = event.target as HTMLInputElement;
 	const file = input.files?.[0];
+	const image = replacing;
 	input.value = "";
 	if (!file) {
 		return;
@@ -769,7 +778,17 @@ element<HTMLInputElement>("image-input").addEventListener("change", async event 
 	}
 	const { path, bytes } = await imagePath(file);
 	await queue(() => repository!.write(path.slice(1), bytes));
-	insertInTaskOrAfter({ type: "image", attrs: { src: path, alt: "", width: 50 } });
+	// The document may have changed during the upload, so the image is found again by its unchanged node.
+	let pos: number | undefined;
+	editor.state.doc.descendants((node, at) => {
+		pos ??= image && node === image.node ? at : undefined;
+	});
+	if (pos !== undefined) {
+		const tr = editor.state.tr.setNodeAttribute(pos, "src", path);
+		editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+	} else {
+		insertInTaskOrAfter({ type: "image", attrs: { src: path, alt: "", width: 50 } });
+	}
 });
 
 onDetailChange(key => {

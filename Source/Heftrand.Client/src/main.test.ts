@@ -608,6 +608,44 @@ describe("blocks menu", () => {
 		expect(server.show("other", "Physics/styles.md")).toContain(`Look at the picture.\n\n![](${src}){width=50}\n`);
 	});
 
+	it("replaces an image selected in a task from the block tools and keeps its size and alignment", async () => {
+		editor.commands.setContent([{ type: "task", content: [
+			{ type: "paragraph", content: [{ type: "text", text: "Look." }] },
+			{ type: "image", attrs: { src: "/images/a.png", alt: "Lever", width: 30, align: "center" } },
+		] }]);
+		editor.commands.setNodeSelection(0);
+		expect(element("block-image").hidden).toBe(true);
+		editor.commands.setNodeSelection(8);
+		expect(element("block-image").hidden).toBe(false);
+		click("#block-image");
+		const input = element<HTMLInputElement>("image-input");
+		Object.defineProperty(input, "files", { configurable: true, value: [new File(["new bytes"], "Pulley.png", { type: "image/png" })] });
+		fire(input, "change");
+		await until(() => editor.state.doc.nodeAt(8)!.attrs.src !== "/images/a.png", "the new image");
+
+		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "image"]);
+		const { attrs } = editor.state.doc.nodeAt(8)!;
+		expect(attrs).toMatchObject({ alt: "Lever", width: 30, align: "center" });
+		expect(attrs.src).toMatch(/^\/images\/pulley-[0-9a-f]{8}\.png$/);
+		expect(editor.state.selection.toJSON()).toEqual({ type: "node", anchor: 8 });
+	});
+
+	it("adds a new image with the image button after a replaced one", async () => {
+		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 30 } }]);
+		editor.commands.setNodeSelection(0);
+		click("#block-image");
+		const input = element<HTMLInputElement>("image-input");
+		Object.defineProperty(input, "files", { configurable: true, value: [] });
+		fire(input, "change");
+		click("[data-command=image]");
+		Object.defineProperty(input, "files", { configurable: true, value: [new File(["new bytes"], "Pulley.png", { type: "image/png" })] });
+		fire(input, "change");
+		const images = () => editor.getJSON().content!.filter(block => block.type === "image");
+		await until(() => images().length > 1, "the added image");
+
+		expect(images().map(block => block.attrs!.src)).toEqual(["/images/a.png", expect.stringMatching(/^\/images\/pulley-/)]);
+	});
+
 	it("adds tasks without points and turns them on in the block tools", () => {
 		editor.commands.setContent("<p>Before.</p>");
 		editor.commands.setTextSelection(2);
