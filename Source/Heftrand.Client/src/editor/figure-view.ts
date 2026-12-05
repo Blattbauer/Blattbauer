@@ -1,21 +1,21 @@
 import { Node, type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
-import { addLines, angleAt, angleSpan, directionOf, editLine, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel } from "./figure";
-import { editText, editValue } from "./popover";
+import { addLines, angleAt, angleSpan, directionOf, editLine, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
+import { editValue } from "./popover";
 
 type Tool = "select" | "point" | "segment" | "ray" | "line" | "polygon" | "circle" | "angle" | "text";
 
-const tools: { tool: Tool; label: string }[] = [
-	{ tool: "select", label: "Select" },
-	{ tool: "point", label: "Point" },
-	{ tool: "segment", label: "Segment" },
-	{ tool: "ray", label: "Ray" },
-	{ tool: "line", label: "Straight line" },
-	{ tool: "polygon", label: "Polygon" },
-	{ tool: "circle", label: "Circle" },
-	{ tool: "angle", label: "Angle" },
-	{ tool: "text", label: "Free text" },
+const tools: { tool: Tool; label: string; icon: string }[] = [
+	{ tool: "select", label: "Select and move", icon: "select" },
+	{ tool: "point", label: "Point", icon: "point" },
+	{ tool: "segment", label: "Segment", icon: "segment" },
+	{ tool: "ray", label: "Ray", icon: "ray" },
+	{ tool: "line", label: "Straight line", icon: "line" },
+	{ tool: "polygon", label: "Polygon", icon: "polygon" },
+	{ tool: "circle", label: "Circle", icon: "circle" },
+	{ tool: "angle", label: "Angle", icon: "angle" },
+	{ tool: "text", label: "Free text", icon: "text" },
 ];
 
 /** What to click next, by tool and by how many points were clicked already. */
@@ -31,24 +31,11 @@ const hints: Record<Tool, string[]> = {
 	text: ["Click where the text goes."],
 };
 
-const kinds: Record<string, string> = {
-	segment: "Segment", ray: "Ray", line: "Straight line", triangle: "Triangle", polygon: "Polygon",
-	circle: "Circle", angle: "Angle", "right-angle": "Right angle", text: "Free text", grid: "Grid",
-};
+type Shows = "size" | "ask" | "text" | "nothing";
 
 const round = (value: number) => Math.round(value * 10) / 10;
-
-/** One line of the source in words for the list of parts, or nothing for empty lines and comments. */
-function describe(text: string): string | undefined {
-	const [first, ...rest] = text.trim().split(/\s+/);
-	if (!first || first.startsWith("//")) {
-		return undefined;
-	}
-	if (rest[0] === "=") {
-		return `${t("Point")} ${first} ${rest.slice(1).join(" ")}`;
-	}
-	return kinds[first] ? `${t(kinds[first])} ${rest.join(" ")}`.trim() : text.trim();
-}
+const number = (value: number) => value.toLocaleString(language);
+const degrees = (value: number) => `${number(Math.round(value * 10) / 10)}°`;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
 	const created = document.createElement(tag);
@@ -57,11 +44,30 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", 
 	return created;
 }
 
+function icon(name: string) {
+	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+	svg.setAttribute("class", "icon");
+	svg.setAttribute("aria-hidden", "true");
+	const use = svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use"));
+	use.setAttribute("href", `#i-figure-${name}`);
+	return svg;
+}
+
+function button(className: string, label: string, click: () => void) {
+	const created = element("button", className);
+	created.type = "button";
+	created.title = label;
+	created.setAttribute("aria-label", label);
+	created.addEventListener("mousedown", event => event.preventDefault());
+	created.addEventListener("click", click);
+	return created;
+}
+
 function field(label: string, value: string, change: (value: string) => void, options: { type?: string; placeholder?: string } = {}) {
 	const wrapper = element("label", "", label);
 	const input = wrapper.appendChild(element("input"));
 	input.type = options.type ?? "text";
-	input.step = "0.1";
+	input.step = "any";
 	input.value = value;
 	input.placeholder = options.placeholder ?? "";
 	input.addEventListener("change", () => change(input.value));
@@ -76,6 +82,57 @@ function checkbox(label: string, checked: boolean, change: (checked: boolean) =>
 	input.addEventListener("change", () => change(input.checked));
 	wrapper.append(label);
 	return wrapper;
+}
+
+function choice<T extends string>(legend: string, name: string, options: [T, string][], value: T, change: (value: T) => void) {
+	const fieldset = element("fieldset");
+	if (legend) {
+		fieldset.append(element("legend", "", legend));
+	}
+	const segmented = fieldset.appendChild(element("span", "segmented"));
+	for (const [option, label] of options) {
+		const wrapper = segmented.appendChild(element("label", "", label));
+		const input = element("input");
+		input.type = "radio";
+		input.name = name;
+		input.checked = option === value;
+		input.addEventListener("change", () => change(option));
+		wrapper.prepend(input);
+	}
+	return fieldset;
+}
+
+/** What an angle shows on the worksheet, as the four choices of the pane. */
+function showsOf(shape: Extract<Shape, { kind: "angle" }>): Shows {
+	return shape.label === undefined ? "size" : shape.label === "?" ? "ask" : shape.label === "" ? "nothing" : "text";
+}
+
+/** A part of the figure in words for the pane: its icon, its name and a short note. */
+function describe(figure: FigureModel, shape: Shape): { icon: string; name: string; note: string } {
+	const through = (toward: { point: string } | { degrees: number }) => "point" in toward ? t("through {name}", { name: toward.point }) : degrees(toward.degrees);
+	switch (shape.kind) {
+		case "segment":
+			return { icon: "segment", name: t("Segment {name}", { name: shape.from + shape.to }), note: shape.label };
+		case "ray":
+			return { icon: "ray", name: t("Ray from {name}", { name: shape.from }), note: through(shape.toward) };
+		case "line":
+			return { icon: "line", name: t("Straight line through {name}", { name: shape.from }), note: through(shape.toward) };
+		case "polygon":
+			return { icon: "polygon", name: t(shape.points.length === 3 ? "Triangle {name}" : "Polygon {name}", { name: shape.points.join("") }), note: "" };
+		case "circle":
+			return { icon: "circle", name: t("Circle around {name}", { name: shape.center }), note: `r = ${number(shape.radius)} cm` };
+		case "angle": {
+			const measured = degrees(angleSpan(figure, shape).span);
+			if (shape.right) {
+				return { icon: "right", name: t("Right angle at {name}", { name: shape.vertex }), note: "" };
+			}
+			const shows = showsOf(shape);
+			const note = shows === "size" ? measured : shows === "nothing" ? t("not shown") : `${shape.label} → ${shape.solution ?? measured}`;
+			return { icon: "angle", name: t("Angle at {name}", { name: shape.vertex }), note };
+		}
+		case "text":
+			return { icon: "text", name: t("Free text"), note: shape.text };
+	}
 }
 
 /** Draws the figure, or what is wrong with its text, which only the editor shows. */
@@ -115,65 +172,40 @@ export const Figure = Node.create({
 	},
 });
 
+/**
+ * Draws a figure in the document and, while it is selected, a toolbar above it and its parts in the
+ * side pane, which opens for the figure and closes again as it was.
+ */
 function figureView(initial: string, getPos: () => number | undefined, editor: Editor) {
 	const dom = element("div", "figure");
 	const bar = dom.appendChild(element("div", "figure-tools"));
 	bar.contentEditable = "false";
+	bar.setAttribute("role", "toolbar");
+	const drawing = dom.appendChild(element("div", "figure-canvas"));
 	const hint = dom.appendChild(element("p", "figure-hint"));
 	hint.contentEditable = "false";
-	const drawing = dom.appendChild(element("div", "figure-canvas"));
 	const errors = dom.appendChild(element("ul", "figure-errors"));
 	errors.contentEditable = "false";
-	const panel = dom.appendChild(element("div", "figure-panel"));
-	panel.contentEditable = "false";
+	const pane = element("section", "figure-pane");
+	pane.setAttribute("aria-label", t("Figure"));
 
 	let source = initial;
 	let tool: Tool = "select";
 	let selected: number | undefined;
 	let pending: string[] = [];
+	let view: "parts" | "text" = "parts";
 
-	const toolButtons = tools.map(({ tool: name, label }) => {
-		const button = bar.appendChild(element("button", "", t(label)));
-		button.type = "button";
-		button.addEventListener("click", () => {
+	const toolButtons = tools.map(({ tool: name, label, icon: symbol }) => {
+		const created = bar.appendChild(button("figure-tool", t(label), () => {
 			tool = name;
 			pending = [];
 			render();
-		});
-		return button;
+		}));
+		created.append(icon(symbol));
+		return created;
 	});
-	const grid = bar.appendChild(element("button", "", t("Grid")));
-	grid.type = "button";
-	grid.addEventListener("click", () => {
-		const lines = source.split("\n");
-		const gridLines = lines.flatMap((line, index) => line.trim() === "grid" ? [index] : []);
-		commit(gridLines.length ? removeLines(source, gridLines) : ["grid", ...source ? [source] : []].join("\n"));
-	});
-	const edit = bar.appendChild(element("button", "figure-as-text", t("Edit as text")));
-	edit.type = "button";
-	edit.addEventListener("click", async () => {
-		const preview = element("ul", "figure-errors");
-		const text = await editText(editor, edit.getBoundingClientRect(), {
-			label: t("Figure as text"),
-			value: source,
-			hint: t("One element per line, in cm. Ctrl+Enter applies, Esc cancels."),
-			preview: (box, value) => {
-				box.className = "value-preview figure";
-				const canvas = element("div");
-				showFigure(canvas, preview, parseFigure(value), {});
-				box.replaceChildren(canvas, preview);
-			},
-		});
-		if (text !== null && text !== source) {
-			selected = undefined;
-			commit(text);
-		}
-	});
-	for (const button of bar.querySelectorAll("button")) {
-		button.addEventListener("mousedown", event => event.preventDefault());
-	}
 
-	/** Stores the source and keeps the figure selected, so its toolbar and parts stay open. */
+	/** Stores the source and keeps the figure selected, so its toolbar and pane stay open. */
 	const commit = (next: string) => {
 		source = next;
 		const pos = getPos();
@@ -191,66 +223,148 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}
 		showFigure(drawing, errors, figure, { handles: true, selected, margin: tool === "select" ? 0 : 1 });
 		dom.dataset.tool = tool;
-		toolButtons.forEach((button, index) => button.setAttribute("aria-pressed", String(tools[index].tool === tool)));
-		grid.setAttribute("aria-pressed", String(figure.grid));
+		toolButtons.forEach((created, index) => created.setAttribute("aria-pressed", String(tools[index].tool === tool)));
 		const steps = hints[tool];
-		hint.textContent = t(steps[Math.min(pending.length, steps.length - 1)]);
-		showPanel(figure);
+		hint.replaceChildren(t(steps[Math.min(pending.length, steps.length - 1)]));
+		if (tool !== "select") {
+			hint.append(" ", element("kbd", "", "Esc"));
+		}
+		if (pane.isConnected && shown === source) {
+			showPane(figure);
+		}
 	};
 
-	const showPanel = (figure: FigureModel) => {
-		const list = element("ol", "figure-parts");
-		source.split("\n").forEach((text, index) => {
-			const words = describe(text);
-			if (words === undefined) {
-				return;
-			}
-			const item = list.appendChild(element("li"));
-			item.classList.toggle("selected", index === selected);
-			const choose = item.appendChild(element("button", "figure-part", words));
-			choose.type = "button";
-			choose.addEventListener("click", () => {
-				selected = index;
-				render();
-			});
-			const remove = item.appendChild(element("button", "figure-remove", "×"));
-			remove.type = "button";
-			remove.title = t("Delete");
-			remove.addEventListener("click", () => {
-				selected = undefined;
-				pending = [];
-				commit(removeLines(source, linesOf(figure, index)));
-			});
+	const showPane = (figure: FigureModel) => {
+		const head = element("div", "figure-pane-head");
+		head.append(element("h2", "", t("Figure")), choice("", "figure-view", [["parts", t("Parts")], ["text", t("As text")]], view, chosen => {
+			view = chosen;
+			render();
+		}));
+		pane.replaceChildren(head, ...view === "parts" ? partsView(figure) : textView(figure));
+	};
+
+	const textView = (figure: FigureModel) => {
+		const label = element("label", "figure-source", t("Figure as text"));
+		const input = label.appendChild(element("textarea"));
+		input.value = source;
+		input.rows = Math.min(20, Math.max(8, source.split("\n").length + 2));
+		input.spellcheck = false;
+		const problems = element("ul", "figure-errors");
+		const showProblems = (shown: FigureModel) => problems.replaceChildren(...shown.errors.map(error => element("li", "", t("Line {line}: {message}", error))));
+		showProblems(figure);
+		input.addEventListener("input", () => {
+			render(input.value);
+			showProblems(parseFigure(input.value));
 		});
-		panel.replaceChildren(list, details(figure));
+		input.addEventListener("change", () => {
+			if (input.value !== source) {
+				selected = undefined;
+				commit(input.value);
+			}
+		});
+		return [label, problems, element("p", "hint", t("One element per line, in cm."))];
 	};
 
-	const details = (figure: FigureModel) => {
-		const box = element("div", "figure-details");
+	const partsView = (figure: FigureModel) => {
+		const groups: { title: string; items: { line: number; icon: string; name: string; note: string; hidden?: boolean }[] }[] = [
+			{ title: t("Points"), items: [...figure.points].map(([name, point]) => ({ line: point.line, icon: "point", name: t("Point {name}", { name }), note: `(${number(point.x)} | ${number(point.y)})`, hidden: point.hidden })) },
+			{ title: t("Lines and shapes"), items: [] },
+			{ title: t("Angles"), items: [] },
+			{ title: t("Texts"), items: [] },
+		];
+		for (const shape of figure.shapes) {
+			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : 1;
+			groups[group].items.push({ line: shape.line, ...describe(figure, shape) });
+		}
+		const parts = element("div", "figure-parts");
+		for (const group of groups.filter(candidate => candidate.items.length > 0)) {
+			parts.append(element("h3", "", group.title));
+			const list = parts.appendChild(element("ul"));
+			for (const item of group.items.sort((a, b) => a.line - b.line)) {
+				const row = list.appendChild(element("li"));
+				const choose = row.appendChild(button("figure-part", item.name, () => {
+					selected = item.line;
+					render();
+				}));
+				choose.setAttribute("aria-pressed", String(item.line === selected));
+				choose.append(icon(item.icon), element("span", "", item.name));
+				if (item.hidden) {
+					const hidden = icon("hidden");
+					hidden.setAttribute("aria-label", t("Hidden"));
+					choose.append(hidden);
+				}
+				choose.append(element("small", "", item.note));
+			}
+		}
+		if (parts.childElementCount === 0) {
+			parts.append(element("p", "hint", t("Draw with the tools above the figure.")));
+		}
+		const grid = checkbox(t("Grid in the background"), figure.grid, on => {
+			const gridLines = source.split("\n").flatMap((line, index) => line.trim() === "grid" ? [index] : []);
+			commit(on ? ["grid", ...source ? [source] : []].join("\n") : removeLines(source, gridLines));
+		});
+		return [parts, grid, inspector(figure)];
+	};
+
+	const inspector = (figure: FigureModel) => {
+		const box = element("div", "figure-inspector");
 		if (selected === undefined) {
+			box.hidden = true;
 			return box;
 		}
 		const line = selected;
 		const change = (edit: (tokens: string[]) => string[]) => commit(editLine(source, line, edit));
 		const point = [...figure.points].find(([, candidate]) => candidate.line === line);
 		const shape = figure.shapes.find(candidate => candidate.line === line);
+		if (!point && !shape) {
+			box.hidden = true;
+			return box;
+		}
+		const head = box.appendChild(element("div", "figure-inspector-head"));
+		head.append(element("h3", "", point ? t("Point {name}", { name: point[0] }) : describe(figure, shape!).name));
+		head.append(button("figure-remove", t("Delete"), () => {
+			selected = undefined;
+			pending = [];
+			commit(removeLines(source, linesOf(figure, line)));
+		}));
+		head.lastElementChild!.append(icon("delete"));
 		if (point) {
 			const [name, { x, y, hidden }] = point;
-			box.append(
+			const pair = box.appendChild(element("div", "pair"));
+			pair.append(
 				field("x", String(x), value => commit(movePoint(source, name, Number(value) || 0, y)), { type: "number" }),
 				field("y", String(y), value => commit(movePoint(source, name, x, Number(value) || 0)), { type: "number" }),
-				checkbox(t("Hidden"), hidden, on => change(tokens => on ? [...tokens, "hidden"] : tokens.filter(token => token !== "hidden"))),
 			);
+			box.append(checkbox(t("Hidden"), hidden, on => change(tokens => on ? [...tokens, "hidden"] : tokens.filter(token => token !== "hidden"))));
 		} else if (shape?.kind === "segment") {
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
+		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {
+			const pair = box.appendChild(element("div", "pair"));
+			pair.append(
+				field(t("Direction in degrees"), String(shape.toward.degrees), value => commit(turnRay(source, figure, line, round(Number(value) || 0), shape.length)), { type: "number" }),
+				field(t("Length in cm"), String(shape.length), value => commit(turnRay(source, figure, line, (shape.toward as { degrees: number }).degrees, Math.max(0.5, round(Number(value) || 0)))), { type: "number" }),
+			);
 		} else if (shape?.kind === "circle") {
 			box.append(field(t("Radius in centimetres"), String(shape.radius), value => change(tokens => tokens.map((token, index) => index === 2 && Number(value) > 0 ? String(round(Number(value))) : token)), { type: "number" }));
 		} else if (shape?.kind === "text") {
 			box.append(field(t("Free text"), shape.text, value => change(tokens => withQuoted(tokens, value))));
 		} else if (shape?.kind === "angle") {
-			const measured = `${(Math.round(angleSpan(figure, shape).span * 10) / 10).toLocaleString(language)}°`;
-			box.append(element("p", "figure-measured", t("Measured: {size}", { size: measured })));
+			const measured = degrees(angleSpan(figure, shape).span);
 			const { from, to } = shape;
+			if (!shape.right) {
+				const shows = showsOf(shape);
+				box.append(choice(t("Shows on the worksheet"), "figure-shows", [["size", t("Size")], ["ask", "?"], ["text", t("Label")], ["nothing", t("Nothing")]], shows, chosen => change(tokens => {
+					const label = { size: undefined, ask: "?", text: shape.label && shape.label !== "?" ? shape.label : "α", nothing: "" }[chosen];
+					return withOption(withQuoted(tokens, label), "solution", chosen === "ask" || chosen === "text" ? shape.solution : undefined);
+				})));
+				if (shows === "text") {
+					box.append(field(t("Text of the label"), shape.label ?? "", value => change(tokens => withQuoted(tokens, value || undefined))));
+				}
+				if (shows === "ask" || shows === "text") {
+					box.append(field(t("In the solution"), shape.solution ?? "", value => change(tokens => withOption(tokens, "solution", value || undefined)), { placeholder: measured }));
+				}
+			}
+			box.append(element("p", "hint", t("Measured: {size}", { size: measured })));
 			box.append(checkbox(t("Right angle"), shape.right, on => {
 				if (shape.corner && !on && "point" in from && "point" in to) {
 					change(() => ["angle", from.point, shape.vertex, to.point]);
@@ -258,12 +372,6 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 					change(tokens => [on ? "right-angle" : "angle", ...tokens.slice(1)]);
 				}
 			}));
-			if (!shape.right) {
-				box.append(
-					field(t("On the worksheet"), shape.label ?? "", value => change(tokens => withQuoted(tokens, value || undefined)), { placeholder: measured }),
-					field(t("In the solution"), shape.solution ?? "", value => change(tokens => withOption(tokens, "solution", value || undefined)), { placeholder: measured }),
-				);
-			}
 		}
 		return box;
 	};
@@ -416,6 +524,48 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		window.addEventListener("pointerup", up);
 	});
 
+	/** Escape puts the drawing tool away before the editor gets to deselect the figure. */
+	const escape = (event: KeyboardEvent) => {
+		if (event.key === "Escape" && (tool !== "select" || pending.length > 0)) {
+			event.preventDefault();
+			event.stopPropagation();
+			tool = "select";
+			pending = [];
+			render();
+		}
+	};
+
+	const openPane = () => {
+		const details = document.getElementById("details-panel");
+		if (pane.isConnected) {
+			return;
+		}
+		if (details) {
+			details.dataset.figure ??= details.hidden ? "hidden" : "shown";
+			details.hidden = false;
+			details.append(pane);
+		} else {
+			dom.append(pane);
+		}
+		window.addEventListener("keydown", escape, true);
+		render();
+	};
+
+	const closePane = () => {
+		const details = pane.parentElement;
+		pane.remove();
+		if (details?.id === "details-panel" && !details.querySelector(".figure-pane")) {
+			details.hidden = details.dataset.figure === "hidden";
+			delete details.dataset.figure;
+		}
+		window.removeEventListener("keydown", escape, true);
+		tool = "select";
+		pending = [];
+		selected = undefined;
+		view = "parts";
+		render();
+	};
+
 	render();
 	return {
 		dom,
@@ -429,22 +579,28 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			}
 			return true;
 		},
-		selectNode: () => dom.classList.add("ProseMirror-selectednode"),
-		/** Resets the tools only once the figure stays deselected, because storing a change selects it anew. */
+		selectNode: () => {
+			dom.classList.add("ProseMirror-selectednode");
+			openPane();
+		},
+		/** Closes the pane only once the figure stays deselected, because storing a change selects it anew. */
 		deselectNode: () => {
 			dom.classList.remove("ProseMirror-selectednode");
 			setTimeout(() => {
-				if (!dom.classList.contains("ProseMirror-selectednode") && !dom.contains(document.activeElement)) {
-					tool = "select";
-					pending = [];
-					selected = undefined;
-					render();
+				const focused = document.activeElement;
+				if (!dom.classList.contains("ProseMirror-selectednode") && !dom.contains(focused) && !pane.contains(focused)) {
+					closePane();
 				}
 			});
 		},
+		destroy: () => {
+			if (pane.isConnected) {
+				closePane();
+			}
+		},
 		stopEvent: (event: Event) => {
 			const target = event.target as Element;
-			return bar.contains(target) || panel.contains(target) || !!target.closest?.(".figure-handle") || (tool !== "select" && drawing.contains(target));
+			return bar.contains(target) || pane.contains(target) || !!target.closest?.(".figure-handle") || (tool !== "select" && drawing.contains(target));
 		},
 		ignoreMutation: () => true,
 	};

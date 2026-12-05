@@ -508,6 +508,30 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "columns", "figure"]);
 	});
 
+	it("lists the parts of a selected figure in the side pane, changes them there and closes the pane again", async () => {
+		const details = document.getElementById("details-panel")!;
+		editor.commands.setContent([{ type: "figure", attrs: { source: "S = (0, 0) hidden\nray S 0°\nray S 65°\nangle S 0° 65° \"?\"" } }, { type: "paragraph" }]);
+		details.hidden = true;
+		editor.commands.setNodeSelection(0);
+		const parts = () => [...details.querySelectorAll(".figure-part")].map(part => part.textContent);
+
+		expect(details.hidden).toBe(false);
+		expect(details.dataset.figure).toBe("hidden");
+		expect(parts()).toEqual(["Point S(0 | 0)", "Ray from S0°", "Ray from S65°", "Angle at S? → 65°"]);
+
+		details.querySelectorAll<HTMLButtonElement>(".figure-part")[3].click();
+		const size = [...details.querySelectorAll<HTMLLabelElement>(".figure-inspector .segmented label")].find(label => label.textContent === "Size")!;
+		size.querySelector("input")!.click();
+
+		expect(editor.getJSON().content![0]).toMatchObject({ attrs: { source: "S = (0, 0) hidden\nray S 0°\nray S 65°\nangle S 0° 65°" } });
+
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		await until(() => !details.querySelector(".figure-pane"), "the pane to close");
+
+		expect(details.hidden).toBe(true);
+		expect(details.dataset.figure).toBeUndefined();
+	});
+
 	it("adds a multiple choice after a selected image and starts typing at its question", () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
 		editor.commands.setNodeSelection(0);
