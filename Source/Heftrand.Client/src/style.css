@@ -3770,7 +3770,8 @@ dialog {
 	.figure-hint,
 	.figure-errors,
 	.figure-handle {
-		display: none;
+		/* Wins over the rules that show the tools of the selected block. */
+		display: none !important;
 	}
 
 	.timeline-time::before,
@@ -3780,7 +3781,7 @@ dialog {
 	}
 
 	.ProseMirror-selectednode {
-		outline: none;
+		outline: none !important;
 	}
 
 	.layout {
