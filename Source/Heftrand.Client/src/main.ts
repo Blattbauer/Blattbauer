@@ -661,9 +661,6 @@ const blockTemplates: Record<string, JSONContent> = {
 		};
 	},
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
-	grid: { type: "lines", attrs: { kind: "grid", rows: 8 } },
-	mm: { type: "lines", attrs: { kind: "mm", rows: 6 } },
-	space: { type: "lines", attrs: { kind: "space", rows: 4 } },
 	pagebreak: { type: "pageBreak" },
 	table: {
 		type: "table",
@@ -684,9 +681,6 @@ const commands: Record<string, () => void> = {
 	choice: () => insertTaskPart(blockTemplates.choice),
 	subtasks: () => insertTaskPart(blockTemplates.subtasks),
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
-	grid: () => insertInTaskOrAfter(blockTemplates.grid),
-	mm: () => insertInTaskOrAfter(blockTemplates.mm),
-	space: () => insertInTaskOrAfter(blockTemplates.space),
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
 	score: () => insertAfterCurrentBlock(blockTemplates.score),
 	qr: async () => {

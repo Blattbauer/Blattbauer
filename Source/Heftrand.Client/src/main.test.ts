@@ -524,21 +524,11 @@ describe("blocks menu", () => {
 		editor.commands.setTextSelection(4);
 		click("[data-command=lines]");
 		editor.commands.setTextSelection(editor.state.doc.content.size - 2);
-		click("[data-command=grid]");
+		click("[data-command=lines]");
 
-		const [task, , grid] = editor.getJSON().content!;
+		const [task, , lines] = editor.getJSON().content!;
 		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "lines", "paragraph"]);
-		expect(grid).toEqual({ type: "lines", attrs: { kind: "grid", rows: 8 } });
-	});
-
-	it("adds millimetre paper and empty space into the task the cursor is in", () => {
-		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Draw." }] }] }]);
-		editor.commands.setTextSelection(4);
-		click("[data-command=space]");
-		editor.commands.setTextSelection(4);
-		click("[data-command=mm]");
-
-		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nDraw.\n\n::mm{rows=6}\n\n::space{rows=4}\n:::\n");
+		expect(lines).toEqual({ type: "lines", attrs: { kind: "lines", rows: 3 } });
 	});
 
 	it("puts a block in place of the empty paragraph the cursor is in instead of leaving an empty line", () => {
@@ -549,7 +539,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("First");
 		press(editor.view.dom, "Enter");
 		press(editor.view.dom, "Enter");
-		click("[data-command=grid]");
+		click("[data-command=lines]");
 
 		const [task, last] = editor.getJSON().content!;
 		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "subtasks", "lines"]);

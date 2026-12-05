@@ -102,6 +102,17 @@ describe("editor schema", () => {
 		expect(lines.style.getPropertyValue("--rows")).toBe("40");
 	});
 
+	it("changes the kind of writing space and keeps it about as high", () => {
+		const dom = load("::lines{rows=5}\n").view.dom;
+		const kind = (name: string) => dom.querySelector<HTMLButtonElement>(`.lines-tools [data-kind=${name}]`)!;
+
+		kind("grid").click();
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe("::grid{rows=9}\n");
+		expect(kind("grid").getAttribute("aria-pressed")).toBe("true");
+		expect(kind("lines").getAttribute("aria-pressed")).toBe("false");
+	});
+
 	it("keeps millimetre paper and empty space unchanged and shows them by their kind", () => {
 		const source = "::mm{rows=6}\n\n:::task\nDraw it.\n\n::space{rows=4}\n:::\n";
 

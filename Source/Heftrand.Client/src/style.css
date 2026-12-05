@@ -2400,24 +2400,38 @@ body.dragging {
 	outline-offset: -1px;
 }
 
-.lines-rows {
+.lines-tools {
 	position: absolute;
 	top: 0.25rem;
 	right: 0.25rem;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 0.15rem;
+	padding: 0.15rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	opacity: 0;
+}
+
+.lines:hover .lines-tools,
+.lines.ProseMirror-selectednode .lines-tools,
+.lines-tools:focus-within {
+	opacity: 1;
+}
+
+.lines-tools button[aria-pressed="true"] {
+	background: var(--hover);
+}
+
+.lines-rows {
 	width: 3.5rem;
 	padding: 0 0.2rem;
 	border: 1px solid var(--line);
 	border-radius: 4px;
-	background: white;
 	font: inherit;
 	text-align: right;
-	opacity: 0;
-}
-
-.lines:hover .lines-rows,
-.lines.ProseMirror-selectednode .lines-rows,
-.lines-rows:focus {
-	opacity: 1;
 }
 
 .image {
@@ -3480,7 +3494,7 @@ dialog {
 	.details,
 	.block-handle,
 	.block-tools,
-	.lines-rows,
+	.lines-tools,
 	.column-handles,
 	.image-tools,
 	.image-resize,

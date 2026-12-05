@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, isPassMark, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, rememberPointsLabel } from "./blocks";
 import { imageUrl, pickImageFor } from "./images";
@@ -211,6 +211,9 @@ export const Columns = Node.create({
 	},
 });
 
+/** The height of a row of each kind of writing space in mm, as the style sheet draws it, so a change of kind keeps the space about as high. */
+const rowHeights: Record<(typeof lineKinds)[number], number> = { lines: 9, grid: 5, mm: 10, space: 9 };
+
 /** Writing space as ruled lines, squares, millimetre paper or empty space, with as many rows as the students need. */
 export const Lines = Node.create({
 	name: "lines",
@@ -229,24 +232,47 @@ export const Lines = Node.create({
 		return ({ node, getPos, editor }) => {
 			const dom = document.createElement("div");
 			dom.className = "lines";
-			const rows = document.createElement("input");
+			const tools = dom.appendChild(document.createElement("span"));
+			tools.className = "lines-tools";
+			tools.contentEditable = "false";
+			let current = node;
+			const kindButtons = lineKinds.map(kind => {
+				const button = tools.appendChild(document.createElement("button"));
+				button.type = "button";
+				button.className = "icon-button";
+				button.title = t({ lines: "Writing lines", grid: "Grid", mm: "Millimetre paper", space: "Empty space" }[kind]);
+				button.dataset.kind = kind;
+				const icon = button.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+				icon.classList.add("icon");
+				icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", `#i-${kind}`);
+				button.addEventListener("mousedown", event => event.preventDefault());
+				button.addEventListener("click", () => {
+					const rows = Math.round(current.attrs.rows * rowHeights[current.attrs.kind as keyof typeof rowHeights] / rowHeights[kind]);
+					setAttrs(editor, getPos, { kind, rows: Math.min(maxRows, Math.max(1, rows)) });
+				});
+				return button;
+			});
+			const rows = tools.appendChild(document.createElement("input"));
 			rows.type = "number";
 			rows.min = "1";
 			rows.max = String(maxRows);
 			rows.className = "lines-rows";
 			rows.title = t("Rows");
 			rows.addEventListener("change", () => setAttrs(editor, getPos, { rows: Math.min(maxRows, Math.max(1, Math.round(Number(rows.value)) || 1)) }));
-			dom.append(rows);
-			const render = (current: PmNode) => {
-				dom.dataset.kind = current.attrs.kind;
-				dom.style.setProperty("--rows", String(current.attrs.rows));
-				rows.value = String(current.attrs.rows);
+			const render = (updated: PmNode) => {
+				current = updated;
+				dom.dataset.kind = updated.attrs.kind;
+				dom.style.setProperty("--rows", String(updated.attrs.rows));
+				rows.value = String(updated.attrs.rows);
+				for (const button of kindButtons) {
+					button.setAttribute("aria-pressed", String(button.dataset.kind === updated.attrs.kind));
+				}
 			};
 			render(node);
 			return {
 				dom,
 				update: updated => updated.type === node.type && (render(updated), true),
-				stopEvent: event => event.target === rows,
+				stopEvent: event => tools.contains(event.target as globalThis.Node),
 				ignoreMutation: () => true,
 			};
 		};
