@@ -947,6 +947,18 @@ describe("blocks menu", () => {
 		expect(element("block-restart").hidden).toBe(true);
 	});
 
+	it("shows the block tools of the task the cursor is in and keeps the cursor for typing", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Do it." }] }] }]);
+		editor.commands.setTextSelection(4);
+
+		expect(element("block-tools").hidden).toBe(false);
+		expect(element("block-points").hidden).toBe(false);
+		click("#block-points");
+		expect(editor.getJSON().content![0].attrs!.points).toBe(1);
+		editor.commands.insertContent("X");
+		expect(editor.getJSON().content![0].content![0]).toEqual({ type: "paragraph", content: [{ type: "text", text: "DoX it." }] });
+	});
+
 	it("puts a selected block of a task beside the previous one from the block tools", () => {
 		editor.commands.setContent([{ type: "task", content: [
 			{ type: "paragraph", content: [{ type: "text", text: "Look." }] },

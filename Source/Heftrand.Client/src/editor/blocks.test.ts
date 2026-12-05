@@ -126,6 +126,17 @@ describe("block tools", () => {
 		expect(selectedBlock(editor)?.node.type.name).toBe("task");
 	});
 
+	it("keeps a text cursor in the task when its points or numbering change", () => {
+		load(":::task\nDo it.\n:::\n");
+		editor.commands.setTextSelection(4);
+
+		toggleBlockPoints(editor, blockAtCursor(editor)!);
+		toggleTaskRestart(editor, blockAtCursor(editor)!);
+
+		expect(markdown()).toBe(":::task{restart points=1 label=P}\nDo it.\n:::\n");
+		expect(editor.state.selection.toJSON()).toEqual({ type: "text", anchor: 4, head: 4 });
+	});
+
 	it("restarts the numbering at a task and keeps it through the Markdown", () => {
 		load(":::task\nFirst.\n:::\n\n:::task{points=2 label=P}\nSecond.\n:::\n");
 		const second = () => editor.view.dom.querySelectorAll<HTMLElement>(".task")[1];

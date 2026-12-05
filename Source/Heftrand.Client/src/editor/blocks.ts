@@ -1,6 +1,6 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { type BlockStyle, boxBlocks, styleKeys } from "../format/markdown";
 import { enableDrag } from "./drag";
 
@@ -134,16 +134,19 @@ export function rememberPointsLabel(label: string) {
 	localStorage.setItem(pointsLabelKey, label);
 }
 
+/** A text cursor stays where it is, so the teacher keeps typing in the task instead of replacing it. */
+function keepSelection(editor: Editor, tr: Transaction, pos: number) {
+	editor.view.dispatch(editor.state.selection instanceof TextSelection ? tr : tr.setSelection(NodeSelection.create(tr.doc, pos)));
+}
+
 /** Points are off at 0, so a task without points stays plain in the Markdown; turning them on starts at one point. */
 export function toggleBlockPoints(editor: Editor, block: Block) {
 	const attrs = hasPoints(block) ? { points: 0, label: "" } : { points: 1, label: lastPointsLabel() };
-	const tr = editor.state.tr.setNodeMarkup(block.pos, undefined, { ...block.node.attrs, ...attrs });
-	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, block.pos)));
+	keepSelection(editor, editor.state.tr.setNodeMarkup(block.pos, undefined, { ...block.node.attrs, ...attrs }), block.pos);
 }
 
 export function toggleTaskRestart(editor: Editor, block: Block) {
-	const tr = editor.state.tr.setNodeAttribute(block.pos, "restart", !block.node.attrs.restart);
-	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, block.pos)));
+	keepSelection(editor, editor.state.tr.setNodeAttribute(block.pos, "restart", !block.node.attrs.restart), block.pos);
 }
 
 export function duplicateBlock(editor: Editor, block: Block) {
@@ -190,7 +193,8 @@ export const ColumnsCleanup = Extension.create({
 
 /**
  * Shows a handle next to the block under the mouse, which selects the block on a click and moves it
- * on a drag, and a toolbar above the selected block. Both sit in the sheet, so they scroll with it.
+ * on a drag, and a toolbar above the selected block or else the block the cursor is in, so its actions
+ * are found without the handle. Both sit in the sheet, so they scroll with it.
  */
 export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLElement, tools: HTMLElement, onSelect: (block: Block | undefined) => void) {
 	let hovered: Block | undefined;
@@ -226,7 +230,7 @@ export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLE
 		return block && { node: block.node, pos: block.pos, label: labelOf(block.node) };
 	});
 	const update = () => {
-		const block = selectedBlock(editor);
+		const block = selectedBlock(editor) ?? blockAtCursor(editor);
 		tools.hidden = !block;
 		if (block) {
 			const rect = block.dom.getBoundingClientRect();
