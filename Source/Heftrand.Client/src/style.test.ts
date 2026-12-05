@@ -14,4 +14,9 @@ describe("solution switch", () => {
 		expect([color(".gap"), color('[data-mode="worksheet"] .choice-item input:checked::after')]).toEqual(["var(--muted)", "var(--muted)"]);
 		expect([color('[data-mode="solution"] .gap'), color(".choice-item input:checked::after")]).toEqual(["var(--solution)", "var(--solution)"]);
 	});
+
+	it("shows solution steps only with the solution, marked in the colour of the solution", () => {
+		expect(rules.findLast(rule => rule.selectorText === '[data-mode="worksheet"] .solution-steps')?.style.display).toBe("none");
+		expect(rules.findLast(rule => rule.selectorText === ".solution-steps")?.style.borderLeft).toContain("var(--solution)");
+	});
 });

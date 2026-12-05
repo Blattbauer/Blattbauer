@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
@@ -34,7 +34,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|figure|arithmetic|columns)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|figure|arithmetic|columns|solution)+",
 	defining: true,
 	addAttributes() {
 		return {
@@ -137,6 +137,20 @@ export const Box = Node.create({
 	},
 	renderHTML({ HTMLAttributes }) {
 		return ["div", mergeAttributes(HTMLAttributes, { class: "box" }), 0];
+	},
+});
+
+/** A worked solution of a task, which the style sheet shows only in the solution. */
+export const Solution = Node.create({
+	name: "solution",
+	group: "block",
+	content: `(${solutionBlocks.join("|")})+`,
+	defining: true,
+	parseHTML() {
+		return [{ tag: "div.solution-steps" }];
+	},
+	renderHTML() {
+		return ["div", { class: "solution-steps", "data-label": t("Solution steps") }, 0];
 	},
 });
 
@@ -1767,6 +1781,7 @@ export const extensions = [
 	TextSize,
 	Task,
 	Box,
+	Solution,
 	Columns,
 	ColumnsCleanup,
 	Lines,

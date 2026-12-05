@@ -799,14 +799,18 @@ const insertTaskPart = (template: JSONContent) => {
 	editor.commands.setTextSelection($from.start(depth) + 1);
 };
 
-/** Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction. */
+/**
+ * Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction.
+ * A table, list, image or figure goes into the solution steps the cursor is in, as they hold such blocks too.
+ */
 const insertInTaskOrAfter = (content: JSONContent) => {
 	const { selection } = editor.state;
 	const { $from } = selection;
 	/** A selected block lies one level deeper than the position before it, as the paragraph a cursor is in does. */
 	const blockDepth = selection instanceof NodeSelection ? $from.depth + 1 : $from.depth;
 	for (let depth = blockDepth - 1; depth > 0; depth--) {
-		if ($from.node(depth).type.name === "task") {
+		const parent = $from.node(depth);
+		if (parent.type.name === "task" || (parent.type.name === "solution" && parent.canReplaceWith(0, 0, editor.schema.nodes[content.type!]))) {
 			const position = isEmptyParagraph($from, depth + 1) && $from.index(depth) > 0
 				? { from: $from.before(depth + 1), to: $from.after(depth + 1) }
 				: depth + 1 === blockDepth && selection instanceof NodeSelection ? selection.to : $from.after(depth + 1);
@@ -832,6 +836,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	bullets: { type: "bulletList", content: [{ type: "bulletItem" }] },
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	note: { type: "note", content: [{ type: "paragraph" }] },
+	solution: { type: "solution", content: [{ type: "paragraph" }] },
 	/** The texts go onto the sheet, so they are in the language of the worksheet, read when the summary is added. */
 	get score(): JSONContent {
 		const to = sheetLanguage(meta.language);
@@ -899,6 +904,16 @@ const commands: Record<string, () => void> = {
 		insertInTaskOrAfter(blockTemplates.note);
 		const { $from } = editor.state.selection;
 		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "note")!;
+		editor.commands.setTextSelection($from.start(depth) + 1);
+	},
+	/** The solution switch goes on, as the steps would vanish from the sheet without it. */
+	solution: () => {
+		if (!solutionSwitch.checked) {
+			solutionSwitch.click();
+		}
+		insertInTaskOrAfter(blockTemplates.solution);
+		const { $from } = editor.state.selection;
+		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "solution")!;
 		editor.commands.setTextSelection($from.start(depth) + 1);
 	},
 	bullets: () => {

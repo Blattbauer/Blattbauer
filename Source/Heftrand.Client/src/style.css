@@ -2195,6 +2195,25 @@ button.primary:hover {
 	transform: rotate(1.5deg);
 }
 
+.solution-steps {
+	margin: 0.5rem 0;
+	padding-left: 0.75rem;
+	border-left: 3px solid var(--solution);
+	print-color-adjust: exact;
+}
+
+.solution-steps::before {
+	content: attr(data-label);
+	display: block;
+	color: var(--solution);
+	font-size: 0.8rem;
+	font-weight: 600;
+}
+
+[data-mode="worksheet"] .solution-steps {
+	display: none;
+}
+
 .score {
 	position: relative;
 	margin: 1rem 0;
@@ -4334,6 +4353,7 @@ dialog {
 
 	.timeline-time::before,
 	.timeline-text::before,
+	.solution-steps::before,
 	.empty-line-hint::before {
 		content: none;
 	}

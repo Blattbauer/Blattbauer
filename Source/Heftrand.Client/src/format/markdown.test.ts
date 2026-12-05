@@ -617,6 +617,26 @@ Watch the video first.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes solution steps with formulas, a list and a table inside a task and after it", () => {
+		const source = "::::task{points=2}\nSolve $2x + 1 = 7$.\n\n1. Find $x$.\n\n:::solution\n$2x = 6$\n\n- Divide by 2: $x = 3$\n\n| x | 2x + 1 |\n| --- | --- |\n| 3 | 7 |\n:::\n::::\n\n:::solution\nCheck: $2 \\cdot 3 + 1 = 7$\n:::\n";
+		const [task, after] = parseWorksheet(source).content.content!;
+
+		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "subtasks", "solution"]);
+		expect(task.content![2].content!.map(block => block.type)).toEqual(["paragraph", "bulletList", "table"]);
+		expect(after.type).toBe("solution");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("keeps blocks that solution steps cannot hold as they are inside them, so they still show only in the solution", () => {
+		const source = ":::solution\n## Steps\n\n1. First\n2. Second\n:::\n";
+		const solution = parseWorksheet(source).content.content![0];
+
+		expect(solution.type).toBe("solution");
+		expect(solution.content!.map(block => block.type)).toEqual(["raw", "raw"]);
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(":::solution\n:::\n").content.content![0]).toEqual({ type: "solution", content: [{ type: "paragraph" }] });
+	});
+
 	it("reads and writes a point summary with the places Heftrand fills in", () => {
 		const source = ":::score{pass=9 background=none}\nDu hast :field von **:total** Punkten (bestanden bei :pass).\n\n:circle[] bestanden Datum: :field{fill}\n:::\n";
 		const score = parseWorksheet(source).content.content![0];

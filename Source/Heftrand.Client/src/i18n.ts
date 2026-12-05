@@ -120,6 +120,8 @@ const german: Record<string, string> = {
 	"Multiple choice": "Multiple Choice",
 	"Subtasks a), b), c)": "Teilaufgaben a), b), c)",
 	"Subtasks": "Teilaufgaben",
+	"Worked solution, shown only in the solution": "Ausführliche Lösung, nur in der Lösung sichtbar",
+	"Solution steps": "Lösungsweg",
 	"Bullet list": "Aufzählung",
 	"Timeline with dates or times": "Zeitleiste mit Daten oder Uhrzeiten",
 	"Timeline": "Zeitleiste",

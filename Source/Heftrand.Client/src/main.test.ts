@@ -789,7 +789,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Point summary", "Bullet list", "Timeline", "Sticky note", "Writing space", "Table", "Figure", "Written calculation", "QR code", "Image", "Page break",
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Bullet list", "Timeline", "Sticky note", "Writing space", "Table", "Figure", "Written calculation", "QR code", "Image", "Page break",
 			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
@@ -1550,6 +1550,20 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("Denk an die Einheiten!");
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Before.\n\n:::note\nDenk an die Einheiten!\n:::\n");
+	});
+
+	it("adds solution steps into the task the cursor is in with the solution switched on, and a table into the steps", () => {
+		const solutionSwitch = element<HTMLInputElement>("solution-switch");
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Solve." }] }] }]);
+		editor.commands.setTextSelection(3);
+		click("[data-command=solution]");
+		editor.commands.insertContent("x = 3");
+		click("[data-command=table]");
+		const mode = document.body.dataset.mode;
+		solutionSwitch.click();
+
+		expect(mode).toBe("solution");
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toMatch(/^::::task\nSolve\.\n\n:::solution\nx = 3\n\n\| .*\|\n(.*\n){3}:::\n::::\n$/);
 	});
 
 	it("adds a point summary after the current block with texts in the language of the page", () => {

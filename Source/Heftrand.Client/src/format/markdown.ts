@@ -127,6 +127,13 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					return { type: "box", attrs: styleOf(node), content };
 				}
 			}
+			if (node.name === "solution" && Object.keys(node.attributes ?? {}).length === 0) {
+				const content = (node.children ?? []).map(child => {
+					const block = parseBlock(child, source, "top");
+					return solutionBlocks.includes(block.type!) ? block : { type: "raw", attrs: { source: sourceOf(child, source) } };
+				});
+				return { type: "solution", content: content.length > 0 ? content : [{ type: "paragraph" }] };
+			}
 			if (node.name === "note" && isNote(node)) {
 				return {
 					type: "note",
@@ -348,6 +355,9 @@ export type BlockStyle = Record<typeof styleKeys[number], string | null>;
 /** The blocks a styled box can hold. */
 export const boxBlocks = ["paragraph", "heading", "table", "image", "lines"];
 
+/** The blocks of a worked solution. Other blocks are kept as source inside it, so they still show only in the solution. */
+export const solutionBlocks = ["paragraph", "bulletList", "table", "image", "figure", "raw"];
+
 function styleOf(node: MdNode): BlockStyle {
 	return Object.fromEntries(styleKeys.map(key => [key, node.attributes?.[key] || null])) as BlockStyle;
 }
@@ -558,6 +568,8 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		}
 		case "box":
 			return container("block", styleAttributes(node), serializeBlocks(node.content ?? []));
+		case "solution":
+			return container("solution", [], serializeBlocks(node.content ?? []));
 		case "columns":
 			return container("columns", [validWidths(node.attrs?.widths, node.content?.length ?? 0) ? `widths=${node.attrs!.widths.join(",")}` : ""], serializeBlocks(node.content ?? []));
 		case "choice":

@@ -41,6 +41,10 @@ describe("editor schema", () => {
 			":::arithmetic\n347 + 285\n936 : 4\n:::\n\n:::::task\nCalculate.\n\n::::columns\n:::arithmetic\n56 · 34\n:::\n\nInfo.\n::::\n:::::\n",
 		],
 		[
+			"solution steps with formulas, lists and tables, inside tasks and after them",
+			"::::task\nSolve $2x = 6$.\n\n:::solution\n$x = \\frac{6}{2} = 3$\n\n- Check: $2 \\cdot 3 = 6$\n\n| x | 2x |\n| --- | --- |\n| 3 | 6 |\n:::\n::::\n\n:::solution\nAnother way.\n:::\n",
+		],
+		[
 			"page breaks",
 			"Page one.\n\n::pagebreak\n\nPage two.\n",
 		],
