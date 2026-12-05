@@ -195,8 +195,13 @@ function load(markdown: string) {
 }
 
 function showPrintDetails() {
-	const header = element("sheet-header");
-	const sheet = document.querySelector<HTMLElement>(".sheet")!;
+	showSheetLook(document.querySelector<HTMLElement>(".sheet")!, meta);
+	showFooter(typeof meta.footer === "string" ? meta.footer : "");
+}
+
+/** The header color and the language of a worksheet, shared by the sheet and the preview of a version. */
+function showSheetLook(sheet: HTMLElement, meta: Record<string, unknown>) {
+	const header = sheet.querySelector<HTMLElement>(".sheet-header")!;
 	if (typeof meta.color === "string") {
 		header.dataset.color = meta.color;
 		sheet.dataset.headerColor = meta.color;
@@ -204,7 +209,6 @@ function showPrintDetails() {
 		delete header.dataset.color;
 		delete sheet.dataset.headerColor;
 	}
-	showFooter(typeof meta.footer === "string" ? meta.footer : "");
 	if (typeof meta.language === "string") {
 		sheet.lang = meta.language;
 	} else {
@@ -351,11 +355,9 @@ async function showHistory() {
 		button.addEventListener("focus", preview);
 		button.addEventListener("mouseleave", hidePreview);
 		button.addEventListener("blur", hidePreview);
-		button.addEventListener("click", async () => {
-			if (await confirmDialog(t("Restore the version from {date}? Your current version stays in the history.", { date: version.date.toLocaleString() }), t("Restore"))) {
-				load(await repository!.readVersion(version.oid, file));
-				await save();
-			}
+		button.addEventListener("click", () => {
+			hidePreview();
+			void showVersion(file, version.oid, version.named ? version.message : t("Automatic save"), version.date);
 		});
 		const item = document.createElement("li");
 		item.append(button);
@@ -460,7 +462,7 @@ function showPreview(button: HTMLElement, title: string, since: string | undefin
 	} else if (comparison.changes.length > previewLength) {
 		lines.push(Object.assign(document.createElement("p"), { className: "history-note", textContent: t("+{count} more", { count: String(comparison.changes.length - previewLength) }) }));
 	}
-	const hint = Object.assign(document.createElement("small"), { textContent: t("Click to restore this version") });
+	const hint = Object.assign(document.createElement("small"), { textContent: t("Click to see this version") });
 	card.replaceChildren(heading, ...caption, ...lines, hint);
 	card.hidden = false;
 	card.style.left = `${Math.max(8, element("history-menu").getBoundingClientRect().left - card.offsetWidth - 8)}px`;
@@ -473,6 +475,26 @@ let previewed: HTMLElement | undefined;
 function hidePreview() {
 	previewed = undefined;
 	element("history-preview").hidden = true;
+}
+
+const versionDialog = element<HTMLDialogElement>("version-preview");
+/** Not editable, so looking at an old version never changes it; only the restore button takes it over. */
+const versionEditor = new Editor({ element: element("version-preview-editor"), extensions, editable: false });
+/** The Markdown of the version in the preview, which the restore button loads. */
+let shownVersion: string | undefined;
+
+async function showVersion(file: string, oid: string, name: string, date: Date) {
+	const markdown = await repository!.readVersion(oid, file);
+	const worksheet = parseWorksheet(markdown);
+	element("version-preview-title").textContent = name;
+	element("version-preview-date").textContent = date.toLocaleString();
+	element("version-preview-sheet-title").textContent = String(worksheet.meta.title ?? "");
+	element("version-preview-sheet-subtitle").textContent = String(worksheet.meta.subtitle ?? "");
+	showSheetLook(versionDialog.querySelector(".sheet")!, worksheet.meta);
+	versionEditor.commands.setContent(worksheet.content);
+	shownVersion = markdown;
+	versionDialog.returnValue = "";
+	versionDialog.showModal();
 }
 
 /** Keeps only the unchanged words next to a change, so the change itself fits on the card. */
@@ -1235,6 +1257,18 @@ element("licenses").addEventListener("close", () => {
 	element("show-licenses").focus();
 });
 element("history-menu").addEventListener("toggle", hidePreview);
+element("version-preview-close").addEventListener("click", () => versionDialog.close());
+element("version-preview-restore").addEventListener("click", async () => {
+	versionDialog.close("restore");
+	load(shownVersion!);
+	await save();
+});
+/** Showing the modal closed the history, so closing the preview without restoring goes back there to look at another version. */
+versionDialog.addEventListener("close", () => {
+	if (versionDialog.returnValue !== "restore") {
+		element("history-menu").showPopover();
+	}
+});
 element("history-button").addEventListener("click", event => {
 	if (!repository) {
 		event.preventDefault();

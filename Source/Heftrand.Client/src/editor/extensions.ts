@@ -1665,9 +1665,13 @@ export const LineEdges = Extension.create({
 export const EmptyLineHint = Extension.create({
 	name: "emptyLineHint",
 	addProseMirrorPlugins() {
+		const { editor } = this;
 		return [new Plugin({
 			props: {
 				decorations: ({ doc, selection: { $from, empty } }) => {
+					if (!editor.isEditable) {
+						return null;
+					}
 					const isEmptySheet = doc.childCount === 1 && doc.firstChild!.type.name === "paragraph" && doc.firstChild!.content.size === 0;
 					const position = isEmptySheet ? 0
 						: empty && $from.depth === 1 && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 ? $from.before() : null;

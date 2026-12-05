@@ -22,6 +22,7 @@ afterAll(() => server.stop());
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = () => element("status").textContent;
+const versionDialog = () => element<HTMLDialogElement>("version-preview");
 const form = element<HTMLFormElement>("details");
 const details = {
 	get folder() {
@@ -141,6 +142,7 @@ describe("first worksheet", () => {
 
 		expect([...preview.querySelectorAll("p")].map(line => line.textContent)).toEqual(["grade: 6", "difficulty: 2", "topics:", "Fractions", "+1 more"]);
 		expect(preview.querySelectorAll("ins")).toHaveLength(4);
+		expect(preview.lastElementChild!.textContent).toBe("Click to see this version");
 
 		document.querySelector("#history .history-auto")!.dispatchEvent(new MouseEvent("mouseleave"));
 
@@ -981,11 +983,87 @@ describe("blocks menu", () => {
 		expect(server.show("other", src.slice(1))).toBeUndefined();
 
 		versions()[1].click();
-		await answer(true);
+		await until(() => versionDialog().open, "the preview");
+		element("version-preview-restore").click();
 		await until(() => editor.getJSON().content!.some(block => block.type === "image"), "the restored image");
+		await until(() => status() === "Saved in this browser", "the save");
 		await saveAndSync();
 
 		expect(server.show("other", src.slice(1))).toBe("crane bytes");
+	});
+
+	describe("preview of a version", () => {
+		const versions = () => document.querySelectorAll<HTMLButtonElement>("#history .history-auto, #history .history-named");
+		const previewEditor = () => (element("version-preview-editor").querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
+
+		beforeAll(async () => {
+			const count = versions().length;
+			editor.commands.setContent("<p>The newest text.</p>");
+			await until(() => status() === "Saved in this browser", "the save");
+			await saveAndSync();
+			await until(() => versions().length > count, "the newest version");
+		});
+
+		it("shows the old version as a read-only sheet when its entry is clicked, without restoring it", async () => {
+			const confirm = vi.spyOn(window, "confirm");
+			versions()[1].click();
+			await until(() => versionDialog().open, "the preview");
+
+			expect(previewEditor().getText()).toContain("With a crane.");
+			expect(previewEditor().isEditable).toBe(false);
+			expect(element("version-preview-title").textContent).toBe("Automatic save");
+			expect(element("version-preview-sheet-title").textContent).toBe(element<HTMLInputElement>("title").value);
+			expect(editor.getText()).toBe("The newest text.");
+			expect(status()).toBe("Saved on GitHub");
+			expect(confirm).not.toHaveBeenCalled();
+			confirm.mockRestore();
+		});
+
+		it("keeps the worksheet when the preview is closed", () => {
+			element("version-preview-close").click();
+
+			expect(versionDialog().open).toBe(false);
+			expect(editor.getText()).toBe("The newest text.");
+			expect(status()).toBe("Saved on GitHub");
+		});
+
+		it("restores the version with the button in the preview", async () => {
+			versions()[1].click();
+			await until(() => versionDialog().open, "the preview");
+			element("version-preview-restore").click();
+
+			expect(versionDialog().open).toBe(false);
+			await until(() => editor.getText().includes("With a crane."), "the restored version");
+			await until(() => status() === "Saved in this browser", "the save of the restored version");
+		});
+
+		it("shows an image removed since from the history without putting it back into the repository", async () => {
+			await saveAndSync();
+			const file = `${decodeURIComponent(location.pathname.slice("/library/".length))}.md`;
+			const current = server.show("other", file)!;
+			server.commit("other", "images/ladder.png", "ladder bytes");
+			server.commit("other", file, `${current}\nWith a ladder.\n\n![Ladder](/images/ladder.png)\n`);
+			server.commit("other", file, current);
+			await saveAndSync();
+			editor.commands.setContent("<p>After the ladder.</p>");
+			await until(() => status() === "Saved in this browser", "the save");
+			await saveAndSync();
+			expect(server.show("other", "images/ladder.png")).toBeUndefined();
+			await until(() => versions().length > 2, "the history");
+
+			versions()[2].click();
+			await until(() => versionDialog().open, "the preview");
+			expect(previewEditor().getText()).toContain("With a ladder.");
+			const image = element("version-preview-editor").querySelector<HTMLImageElement>("img[alt=Ladder]")!;
+			await until(() => image.src.startsWith("blob:"), "the image from the history");
+			element("version-preview-close").click();
+			editor.commands.setContent("<p>After looking at the ladder.</p>");
+			await until(() => status() === "Saved in this browser", "the save");
+			await saveAndSync();
+
+			expect(server.show("other", file)).toContain("After looking at the ladder.");
+			expect(server.show("other", "images/ladder.png")).toBeUndefined();
+		}, 30000);
 	});
 
 	it("adds a placeholder with the image button whose button chooses the image", async () => {
@@ -1473,10 +1551,10 @@ describe("blocks menu", () => {
 		click("[data-table-align=center]");
 		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | :---: | --- |\n|  |  |  |\n|  |  |  |\n");
 		expect(pressed()).toEqual(["false", "true", "false"]);
-		expect(document.querySelectorAll(".ProseMirror [data-align=center]")).toHaveLength(3);
+		expect(document.querySelectorAll("#editor [data-align=center]")).toHaveLength(3);
 
 		click("[data-table=addRowAfter]");
-		expect(document.querySelectorAll(".ProseMirror [data-align=center]")).toHaveLength(4);
+		expect(document.querySelectorAll("#editor [data-align=center]")).toHaveLength(4);
 		click("[data-table-align=right]");
 		expect(markdown()).toBe("Before.\n\n|  |  |  |\n| --- | ---: | --- |\n|  |  |  |\n|  |  |  |\n|  |  |  |\n");
 

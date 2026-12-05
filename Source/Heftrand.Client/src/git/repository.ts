@@ -123,28 +123,36 @@ export class Repository {
 		return await this.pfs.readFile(`${dir}/${file}`, { encoding: "utf8" }) as string;
 	}
 
+	/** Reads an image removed as unused from the history without writing it back, so only showing a worksheet or a version never changes the repository; the commit of a worksheet that uses it again brings it back. */
 	async readBinary(file: string): Promise<Uint8Array> {
 		try {
 			return await this.pfs.readFile(`${dir}/${file}`) as Uint8Array;
 		} catch (error) {
-			const restored = await this.restoreImage(file);
-			if (!restored) {
+			const removed = await this.removedImage(file);
+			if (!removed) {
 				throw error;
 			}
-			return restored;
+			return removed;
 		}
 	}
 
-	/** Writes back an image removed as unused from the latest commit that has it; its name stands for its content. */
-	private async restoreImage(file: string): Promise<Uint8Array | undefined> {
+	/** The image from the latest commit that has it; its name stands for its content. */
+	private async removedImage(file: string): Promise<Uint8Array | undefined> {
 		for (const { oid } of await git.log({ fs: this.fs, dir, filepath: file, force: true }).catch(() => [])) {
 			const blob = await git.readBlob({ fs: this.fs, dir, oid, filepath: file }).then(({ blob }) => blob, () => undefined);
 			if (blob) {
-				await this.write(file, blob);
 				return blob;
 			}
 		}
 		return undefined;
+	}
+
+	/** Writes back an image removed as unused. */
+	private async restoreImage(file: string) {
+		const blob = await this.removedImage(file);
+		if (blob) {
+			await this.write(file, blob);
+		}
 	}
 
 	/**

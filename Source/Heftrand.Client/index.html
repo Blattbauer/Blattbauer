@@ -437,6 +437,26 @@
 		<p class="about">Heftrand uses these open source libraries under the following licenses.</p>
 		<div id="licenses-list" class="licenses-list"></div>
 	</dialog>
+	<dialog id="version-preview" class="version-preview" aria-labelledby="version-preview-title">
+		<header class="version-preview-header">
+			<div>
+				<h2 id="version-preview-title"></h2>
+				<p id="version-preview-date" class="version"></p>
+			</div>
+			<div class="dialog-buttons">
+				<button type="button" id="version-preview-close">Close</button>
+				<button type="button" id="version-preview-restore" class="primary">Restore this version</button>
+			</div>
+		</header>
+		<p class="version-preview-hint">Your current version stays in the history.</p>
+		<article class="sheet">
+			<header class="sheet-header">
+				<span id="version-preview-sheet-title" class="sheet-title"></span>
+				<span id="version-preview-sheet-subtitle" class="sheet-subtitle"></span>
+			</header>
+			<div id="version-preview-editor"></div>
+		</article>
+	</dialog>
 	<script type="module" src="/src/main.ts"></script>
 </body>
 </html>
