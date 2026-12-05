@@ -1,6 +1,26 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { footerContent, headerPage, type HeaderLook, showFooter, solutionCopy } from "./print";
+import { footerContent, headerPage, type HeaderLook, hintCardLabel, showFooter, showHintCards, solutionCopy } from "./print";
+
+describe("hint cards", () => {
+	it("collects the hints on cards after their sheet, labelled with their task in the language of the sheet", () => {
+		const sheet = document.createElement("article");
+		sheet.lang = "de";
+		sheet.innerHTML = `<div class="hint-block" data-mode="card" data-task="3"><select class="hint-mode"></select><div class="hint-body"><p>Kürze zuerst.</p></div></div>`
+			+ `<div class="hint-block" data-mode="upside" data-task="3"><div class="hint-body"><p>Oben</p></div></div>`
+			+ `<div class="hint-block" data-mode="card" data-task="4" data-number="2"><div class="hint-body"><p>Zeichne.</p></div></div>`;
+
+		showHintCards([sheet, document.createElement("article")]);
+
+		expect(sheet.lastElementChild!.className).toBe("hint-cards");
+		expect([...sheet.querySelectorAll(".hint-card")].map(card => card.innerHTML))
+			.toEqual(["<strong>Tipp zu Aufgabe 3</strong><p>Kürze zuerst.</p>", "<strong>Tipp 2 zu Aufgabe 4</strong><p>Zeichne.</p>"]);
+	});
+
+	it("labels hints before the first task without a task", () => {
+		expect([hintCardLabel(undefined, undefined, "en"), hintCardLabel(undefined, "2", "de"), hintCardLabel("1", "2", "en")]).toEqual(["Hint", "Tipp 2", "Hint 2 on task 1"]);
+	});
+});
 
 describe("solution copy", () => {
 	it("copies the sheet in solution mode with the ticked answers and without its ids", () => {

@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, hintModes, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
@@ -34,7 +34,7 @@ const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "(paragraph|choice|subtasks|bulletList|timeline|note|lines|table|qr|image|figure|arithmetic|columns|solution)+",
+	content: "(paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|columns|solution)+",
 	defining: true,
 	addAttributes() {
 		return {
@@ -895,6 +895,84 @@ export const Note = Node.create({
 				ignoreMutation: mutation => colors.tools.contains(mutation.target),
 			};
 		};
+	},
+});
+
+const hintModeLabels: Record<typeof hintModes[number], string> = { upside: "Upside down", fold: "Fold-over", card: "On a hint card" };
+
+/**
+ * The task each hint belongs to, as the sheet numbers it: the task it is in or the last one before it, or none before the first task.
+ * Hints are numbered only where a task has several of them.
+ */
+export function hintNumbers(doc: PmNode): Map<number, { task: number | null; number: number | null }> {
+	const groups: { task: number | null; hints: number[] }[] = [{ task: null, hints: [] }];
+	let task = 0;
+	doc.descendants((node, position) => {
+		if (node.type.name === "task") {
+			task = node.attrs.restart ? 1 : task + 1;
+			groups.push({ task, hints: [] });
+		} else if (node.type.name === "hint") {
+			groups.at(-1)!.hints.push(position);
+			return false;
+		}
+		return true;
+	});
+	return new Map(groups.flatMap(({ task, hints }) => hints.map((position, index) => [position, { task, number: hints.length > 1 ? index + 1 : null }])));
+}
+
+/** A hint students help themselves with, whose mode chooses how it is printed; its label and task number come from the sheet. */
+export const Hint = Node.create({
+	name: "hint",
+	group: "block",
+	content: "paragraph+",
+	defining: true,
+	addAttributes() {
+		return { mode: { default: "upside" } };
+	},
+	parseHTML() {
+		return [{ tag: "div.hint-block", getAttrs: element => ({ mode: element.dataset.mode }) }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "hint-block", "data-mode": node.attrs.mode }, 0];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "hint-block";
+			const mode = document.createElement("select");
+			mode.className = "hint-mode";
+			mode.contentEditable = "false";
+			mode.title = t("How the hint is printed");
+			mode.disabled = !editor.isEditable;
+			mode.append(...hintModes.map(value => new Option(t(hintModeLabels[value]), value)));
+			mode.addEventListener("change", () => setAttrs(editor, getPos, { mode: mode.value }));
+			const contentDOM = document.createElement("div");
+			contentDOM.className = "hint-body";
+			dom.append(mode, contentDOM);
+			const render = (current: PmNode) => {
+				dom.dataset.mode = current.attrs.mode;
+				mode.value = current.attrs.mode;
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => event.target === mode,
+				ignoreMutation: mutation => mutation.target === mode,
+			};
+		};
+	},
+	addProseMirrorPlugins() {
+		return [new Plugin({
+			props: {
+				decorations: ({ doc }) => DecorationSet.create(doc, [...hintNumbers(doc)].map(([position, { task, number }]) =>
+					Decoration.node(position, position + doc.nodeAt(position)!.nodeSize, {
+						...task ? { "data-task": String(task) } : {},
+						...number ? { "data-number": String(number) } : {},
+					}))),
+			},
+		})];
 	},
 });
 
@@ -1802,6 +1880,7 @@ export const extensions = [
 	BulletList,
 	BulletItem,
 	Note,
+	Hint,
 	Score,
 	ScoreLine,
 	ScoreElement,

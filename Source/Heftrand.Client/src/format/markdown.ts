@@ -143,6 +143,15 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 						: [{ type: "paragraph" }],
 				};
 			}
+			if (node.name === "hint" && isHint(node)) {
+				return {
+					type: "hint",
+					attrs: { mode: node.attributes?.mode ?? "upside" },
+					content: node.children?.length
+						? node.children.map(child => withContent({ type: "paragraph" }, parseInline(child.children ?? [], source, [])))
+						: [{ type: "paragraph" }],
+				};
+			}
 			if (node.name === "score" && !inTask && isScore(node)) {
 				return {
 					type: "score",
@@ -265,6 +274,16 @@ function isNote(node: MdNode): boolean {
 	return Object.keys(other).length === 0
 		&& (noteColors as readonly (string | null)[]).includes(color)
 		&& (align === undefined || align === "center" || align === "right")
+		&& (node.children ?? []).every(child => child.type === "paragraph" && !imageOf(child));
+}
+
+/** How a hint is printed: upside down below its task, on a strip to fold over, or on a card to cut out at the end; upside down is the default. */
+export const hintModes = ["upside", "fold", "card"] as const;
+
+function isHint(node: MdNode): boolean {
+	const { mode = "upside", ...other } = node.attributes ?? {};
+	return Object.keys(other).length === 0
+		&& (hintModes as readonly (string | null)[]).includes(mode)
 		&& (node.children ?? []).every(child => child.type === "paragraph" && !imageOf(child));
 }
 
@@ -586,6 +605,8 @@ function serializeBlock(node: JSONContent, marker: string): string {
 				.join("\n");
 		case "note":
 			return container("note", [node.attrs?.color && node.attrs.color !== "yellow" ? `color=${node.attrs.color}` : "", node.attrs?.align ? `align=${node.attrs.align}` : ""], serializeBlocks(node.content ?? []));
+		case "hint":
+			return container("hint", [node.attrs?.mode && node.attrs.mode !== "upside" ? `mode=${node.attrs.mode}` : ""], serializeBlocks(node.content ?? []));
 		case "timeline":
 			return container("timeline", [node.attrs?.color && node.attrs.color !== "blue" ? `color=${node.attrs.color}` : ""], (node.content ?? []).map(serializeTimelineEntry).join("\n"));
 		case "lines":

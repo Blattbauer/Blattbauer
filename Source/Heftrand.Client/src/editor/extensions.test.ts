@@ -550,6 +550,34 @@ describe("sticky note", () => {
 	});
 });
 
+describe("hint", () => {
+	const hints = () => [...editor!.view.dom.querySelectorAll<HTMLElement>(".hint-block")];
+
+	it("keeps hints unchanged and gives each the task it belongs to, numbered where a task has several", () => {
+		const source = ":::hint\nVorab\n:::\n\n::::task\nEins\n\n:::hint\nA\n:::\n::::\n\n:::hint{mode=fold}\nB\n:::\n\n:::task\nZwei\n:::\n\n::::task{restart}\nDrei\n\n:::hint{mode=card}\nC\n:::\n::::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect(hints().map(hint => [hint.dataset.mode, hint.dataset.task, hint.dataset.number])).toEqual([
+			["upside", undefined, undefined],
+			["upside", "1", "1"],
+			["fold", "1", "2"],
+			["card", "1", undefined],
+		]);
+	});
+
+	it("changes the print mode with its menu", () => {
+		load(":::task\nEins\n:::\n\n:::hint\nTipp\n:::\n");
+		const mode = hints()[0].querySelector<HTMLSelectElement>(".hint-mode")!;
+		expect(mode.value).toBe("upside");
+
+		mode.value = "card";
+		mode.dispatchEvent(new Event("change"));
+
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::task\nEins\n:::\n\n:::hint{mode=card}\nTipp\n:::\n");
+		expect(hints()[0].dataset.mode).toBe("card");
+	});
+});
+
 describe("point summary", () => {
 	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
 	const values = () => [...editor!.view.dom.querySelectorAll<HTMLElement>(".score-line .score-element:is([data-kind=total], [data-kind=pass])")]

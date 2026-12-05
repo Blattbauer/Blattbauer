@@ -637,6 +637,25 @@ Watch the video first.
 		expect(parseWorksheet(":::solution\n:::\n").content.content![0]).toEqual({ type: "solution", content: [{ type: "paragraph" }] });
 	});
 
+	it("reads and writes hints in and after a task with their print mode", () => {
+		const source = "::::task\nRechne aus.\n\n:::hint{mode=card}\nDenk an die **Einheiten**.\n:::\n\n:::hint{mode=fold}\nErst kürzen.\n:::\n::::\n\n:::hint\nSchau ins Heft.\n:::\n";
+		const [task, after] = parseWorksheet(source).content.content!;
+
+		expect(task.content!.slice(1).map(hint => [hint.type, hint.attrs!.mode])).toEqual([["hint", "card"], ["hint", "fold"]]);
+		expect([after.type, after.attrs]).toEqual(["hint", { mode: "upside" }]);
+		expect(roundTrip(source)).toBe(source);
+		expect(roundTrip(":::hint{mode=upside}\nTipp\n:::\n")).toBe(":::hint\nTipp\n:::\n");
+	});
+
+	it.each([
+		["an unknown mode", ":::hint{mode=hidden}\nTipp\n:::\n"],
+		["other attributes", ":::hint{color=pink}\nTipp\n:::\n"],
+		["a list", ":::hint\n- Tipp\n:::\n"],
+	])("keeps a hint with %s as it is", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("reads and writes a point summary with the places Heftrand fills in", () => {
 		const source = ":::score{pass=9 background=none}\nDu hast :field von **:total** Punkten (bestanden bei :pass).\n\n:circle[] bestanden Datum: :field{fill}\n:::\n";
 		const score = parseWorksheet(source).content.content![0];

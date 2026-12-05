@@ -2214,6 +2214,43 @@ button.primary:hover {
 	display: none;
 }
 
+.hint-block {
+	position: relative;
+	margin: 0.75rem 0;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid #e2c88f;
+	border-radius: 6px;
+	background: #faeeda;
+	print-color-adjust: exact;
+	break-inside: avoid;
+}
+
+/** The label is drawn by the style sheet, so it takes the language of the sheet and the number the editor gives each hint of a task. */
+.hint-block::before {
+	content: var(--hint-label) " " attr(data-number);
+	display: block;
+	padding-left: 1.6rem;
+	background: var(--block-icon) left center / 1.2rem no-repeat;
+	font-weight: 600;
+}
+
+.hint-mode {
+	position: absolute;
+	top: 0.4rem;
+	right: 0.5rem;
+	font: inherit;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+
+.hint-body p {
+	margin: 0.25rem 0 0;
+}
+
+.hint-cards {
+	display: none;
+}
+
 .score {
 	position: relative;
 	margin: 1rem 0;
@@ -2569,7 +2606,8 @@ button.primary:hover {
 	border-radius: 50% 50% 50% 0;
 }
 
-[data-icon="idea"] {
+[data-icon="idea"],
+.hint-block {
 	--block-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c98a00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'/></svg>");
 }
 
@@ -4445,5 +4483,57 @@ dialog {
 		border: none;
 		background: none;
 		color: inherit;
+	}
+
+	.hint-mode,
+	.hint-block[data-mode="card"] {
+		display: none;
+	}
+
+	/* A column puts the hints last in their task, wherever the teacher wrote them. */
+	.task-body:has(> .hint-block[data-mode="upside"]) {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.hint-block[data-mode="upside"] {
+		order: 1;
+		transform: rotate(180deg);
+	}
+
+	.task-body:has(> .hint-block[data-mode="fold"]) {
+		display: flow-root;
+	}
+
+	/* The dashed border is the line to fold the strip back along, so the hint is hidden until it is folded open. */
+	.hint-block[data-mode="fold"] {
+		float: right;
+		clear: right;
+		width: 5cm;
+		margin: 0 0 0.5rem 0.75rem;
+		border: none;
+		border-left: 1px dashed var(--ink);
+		border-radius: 0;
+		/* Writing space beside the strip runs on under it. */
+		z-index: 1;
+		background: white;
+	}
+
+	.hint-cards {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		break-before: page;
+	}
+
+	/* Neighbouring cards share their dashed border, so one cut separates them. */
+	.hint-card {
+		margin: 0 -1px -1px 0;
+		padding: 0.75rem 1rem;
+		border: 1px dashed var(--ink);
+		break-inside: avoid;
+	}
+
+	.hint-card p {
+		margin: 0.25rem 0 0;
 	}
 }

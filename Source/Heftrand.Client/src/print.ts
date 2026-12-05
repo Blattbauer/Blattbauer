@@ -1,3 +1,5 @@
+import { type Language, sheetLanguage, t } from "./i18n";
+
 /** The CSS `content` of a footer text, with `{page}` and `{pages}` as the page counters of the printout and `{date}` as the day it is printed. */
 export function footerContent(text: string, date = new Date()): string {
 	const day = date.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -15,6 +17,32 @@ export function solutionCopy(sheet: HTMLElement): HTMLElement {
 	copy.classList.add("print-copy");
 	copy.dataset.mode = "solution";
 	return copy;
+}
+
+/** The label of a hint card, such as "Tipp 2 zu Aufgabe 3"; the number only where a task has several hints, the task only after the first one. */
+export function hintCardLabel(task: string | undefined, number: string | undefined, to: Language): string {
+	const text = task ? number ? "Hint {number} on task {task}" : "Hint on task {task}" : number ? "Hint {number}" : "Hint";
+	return t(text, { task: task ?? "", number: number ?? "" }, to);
+}
+
+/** Hints on cards print after their sheet, on cards to cut out, labelled in the language of the sheet with the task number the sheet shows. */
+export function showHintCards(sheets: HTMLElement[]) {
+	for (const sheet of sheets) {
+		const hints = [...sheet.querySelectorAll<HTMLElement>(".hint-block[data-mode=card]")];
+		if (hints.length === 0) {
+			continue;
+		}
+		const cards = sheet.appendChild(document.createElement("div"));
+		cards.className = "hint-cards";
+		cards.append(...hints.map(hint => {
+			const card = document.createElement("div");
+			card.className = "hint-card";
+			const label = card.appendChild(document.createElement("strong"));
+			label.textContent = hintCardLabel(hint.dataset.task, hint.dataset.number, sheetLanguage(sheet.lang));
+			card.append(...[...hint.querySelector(".hint-body")!.childNodes].map(node => node.cloneNode(true)));
+			return card;
+		}));
+	}
 }
 
 const style =document.head.appendChild(document.createElement("style"));

@@ -16,7 +16,7 @@ import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, onDetailChange, setSuggestions, showDetails } from "./details";
 import { parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
-import { showFooter, showHeaders, solutionCopy } from "./print";
+import { showFooter, showHeaders, showHintCards, solutionCopy } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
 import { Repository, type Settings } from "./git/repository";
@@ -25,6 +25,8 @@ import { type Language, language, setLanguage, sheetLanguage, shortDate, t, tran
 import { showLicenses } from "./licenses";
 
 translatePage(document.body);
+/** Each sheet sets the label of its hints in its own language; this is the label before a worksheet is loaded. */
+document.documentElement.style.setProperty("--hint-label", JSON.stringify(t("Hint")));
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const title = element<HTMLInputElement>("title");
@@ -231,6 +233,7 @@ function showSheetLook(sheet: HTMLElement, meta: Record<string, unknown>) {
 	} else {
 		sheet.removeAttribute("lang");
 	}
+	sheet.style.setProperty("--hint-label", JSON.stringify(t("Hint", {}, sheetLanguage(meta.language))));
 }
 
 /** Opening another worksheet adds a step to the browser's history, so going back returns to the one before. */
@@ -837,6 +840,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	note: { type: "note", content: [{ type: "paragraph" }] },
 	solution: { type: "solution", content: [{ type: "paragraph" }] },
+	hint: { type: "hint", content: [{ type: "paragraph" }] },
 	/** The texts go onto the sheet, so they are in the language of the worksheet, read when the summary is added. */
 	get score(): JSONContent {
 		const to = sheetLanguage(meta.language);
@@ -914,6 +918,12 @@ const commands: Record<string, () => void> = {
 		insertInTaskOrAfter(blockTemplates.solution);
 		const { $from } = editor.state.selection;
 		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "solution")!;
+		editor.commands.setTextSelection($from.start(depth) + 1);
+	},
+	hint: () => {
+		insertInTaskOrAfter(blockTemplates.hint);
+		const { $from } = editor.state.selection;
+		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "hint")!;
 		editor.commands.setTextSelection($from.start(depth) + 1);
 	},
 	bullets: () => {
@@ -1481,6 +1491,7 @@ window.addEventListener("afterprint", () => {
 		document.body.classList.remove("printing-package");
 	}
 	document.querySelector(".print-copy")?.remove();
+	document.querySelectorAll(".hint-cards").forEach(cards => cards.remove());
 	delete openSheet().dataset.mode;
 	document.body.dataset.mode = solutionSwitch.checked ? "solution" : "worksheet";
 });
@@ -1509,7 +1520,9 @@ window.addEventListener("beforeprint", () => {
 		delete document.body.dataset.mode;
 		showFooter("");
 	}
-	showHeaders(printingPackage?.sheets ?? [...document.querySelectorAll<HTMLElement>("main .sheet")], printingPackage?.footers);
+	const sheets = printingPackage?.sheets ?? [...document.querySelectorAll<HTMLElement>("main .sheet")];
+	showHeaders(sheets, printingPackage?.footers);
+	showHintCards(sheets);
 });
 
 /** The sheets of the package being printed, each with its own footer, and their editors, which go away after printing. */
