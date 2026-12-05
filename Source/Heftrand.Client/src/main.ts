@@ -857,6 +857,10 @@ const blockTemplates: Record<string, JSONContent> = {
 			})),
 		};
 	},
+	/** Each self-check gets its own seed, so two of them do not shuffle alike. */
+	get selfCheck(): JSONContent {
+		return { type: "selfCheck", attrs: { seed: Math.floor(Math.random() * 1000000) } };
+	},
 	lines: { type: "lines", attrs: { kind: "lines", rows: 3 } },
 	pagebreak: { type: "pageBreak" },
 	table: {
@@ -880,6 +884,7 @@ const commands: Record<string, () => void> = {
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
 	score: () => insertAfterCurrentBlock(blockTemplates.score),
+	selfCheck: () => insertAfterCurrentBlock(blockTemplates.selfCheck),
 	qr: async () => {
 		const url = await editValue(editor, caret(editor.state.selection.from), { ...qrOptions, value: "" });
 		if (url) {

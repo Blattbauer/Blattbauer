@@ -941,3 +941,35 @@ describe("reading only the front matter", () => {
 		expect(readMeta(source)).toEqual({});
 	});
 });
+
+describe("self-check", () => {
+	it("reads and writes a solution word with its answer = letter pairs and its seed", () => {
+		const source = ":::selfcheck{mode=word seed=42}\n- 42 = L\n- $\\frac{1}{2}$ = Ö\n- x = 3 = S\n:::\n";
+
+		expect(parseWorksheet(source).content.content![0]).toEqual({
+			type: "selfCheck",
+			attrs: { mode: "word", seed: 42, pairs: [{ answer: "42", letter: "L" }, { answer: "$\\frac{1}{2}$", letter: "Ö" }, { answer: "x = 3", letter: "S" }], extras: [] },
+		});
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("reads and writes an answer pool with its extra wrong answers, also escaped ones and none", () => {
+		const source = ":::selfcheck{seed=7}\n- 99\n- \\*13\n- 1\\. Place\n:::\n";
+
+		expect(parseWorksheet(source).content.content![0].attrs).toEqual({ mode: "pool", seed: 7, pairs: [], extras: ["99", "*13", "1. Place"] });
+		expect(roundTrip(source)).toBe(source);
+		expect(roundTrip(":::selfcheck{seed=7}\n\n:::\n")).toBe(":::selfcheck{seed=7}\n\n:::\n");
+		expect(roundTrip(":::selfcheck\n- 5\n:::\n")).toBe(":::selfcheck{seed=1}\n- 5\n:::\n");
+	});
+
+	it.each([
+		["an unknown mode", ":::selfcheck{mode=quiz seed=1}\n:::\n"],
+		["a seed that is no number", ":::selfcheck{seed=abc}\n:::\n"],
+		["a pair without a letter", ":::selfcheck{mode=word seed=1}\n- 42\n:::\n"],
+		["styled text", ":::selfcheck{seed=1}\n- **13**\n:::\n"],
+		["more than a list", ":::selfcheck{seed=1}\nText\n:::\n"],
+	])("keeps a self-check with %s as it is", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+});

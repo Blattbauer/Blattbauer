@@ -7,7 +7,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, hintModes, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, hintModes, isPassMark, lineKinds, maxGapWidth, maxImageHeight, maxRows, minColumnWidth, minGapWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
 import { t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
@@ -646,6 +646,134 @@ export const Arithmetic = Node.create({
 					return true;
 				},
 				ignoreMutation: () => true,
+			};
+		};
+	},
+});
+
+/** A seeded shuffle, so the printed order stays the same across saves and changes only with the items. */
+export function shuffled<T>(items: T[], seed: number): T[] {
+	const result = [...items];
+	let state = seed;
+	const random = () => {
+		state = (state + 0x6d2b79f5) | 0;
+		let value = Math.imul(state ^ (state >>> 15), 1 | state);
+		value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+		return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+	};
+	for (let index = result.length - 1; index > 0; index--) {
+		const other = Math.floor(random() * (index + 1));
+		[result[index], result[other]] = [result[other], result[index]];
+	}
+	return result;
+}
+
+/** The answers of all gaps on the sheet and the extra wrong ones, each once, as an answer that occurs twice would give itself away. */
+export function poolAnswers(doc: PmNode, extras: string[]): string[] {
+	const answers: string[] = [];
+	doc.descendants(node => {
+		if (node.type.name === "gap") {
+			answers.push(node.attrs.answer);
+		}
+	});
+	return [...new Set([...answers, ...extras].filter(Boolean))];
+}
+
+/**
+ * Lets students check their answers alone: a shuffled answer = letter table with boxes for the solution word, whose letters
+ * show only on the solution, or a shuffled pool of the answers of all gaps. Its heading is in the language of the sheet.
+ */
+export const SelfCheck = Node.create({
+	name: "selfCheck",
+	group: "block",
+	atom: true,
+	addAttributes() {
+		return { mode: { default: "pool" }, seed: { default: 1 }, pairs: { default: [] }, extras: { default: [] } };
+	},
+	parseHTML() {
+		return [{ tag: "div.self-check", getAttrs: element => JSON.parse(element.dataset.check ?? "{}") }];
+	},
+	renderHTML({ node }) {
+		return ["div", { class: "self-check", "data-check": JSON.stringify(node.attrs) }];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "self-check";
+			const title = dom.appendChild(document.createElement("div"));
+			title.className = "self-check-title";
+			const items = dom.appendChild(document.createElement("div"));
+			items.className = "self-check-items";
+			const word = dom.appendChild(document.createElement("div"));
+			word.className = "self-check-word";
+			const tools = dom.appendChild(document.createElement("div"));
+			tools.className = "self-check-tools";
+			tools.contentEditable = "false";
+			const modeButtons = (["word", "pool"] as const).map(mode => {
+				const button = tools.appendChild(document.createElement("button"));
+				button.type = "button";
+				button.dataset.mode = mode;
+				button.textContent = t({ word: "Solution word", pool: "Answer pool" }[mode]);
+				button.addEventListener("mousedown", event => event.preventDefault());
+				button.addEventListener("click", () => setAttrs(editor, getPos, { mode }));
+				return button;
+			});
+			const input = tools.appendChild(document.createElement("textarea"));
+			input.rows = 3;
+			input.addEventListener("change", () => {
+				const lines = input.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+				setAttrs(editor, getPos, node.attrs.mode === "word" ? { pairs: lines.map(splitPair).filter(Boolean) } : { extras: lines });
+			});
+			const cell = (className: string, render: (element: HTMLElement) => void) => {
+				const element = document.createElement("span");
+				element.className = className;
+				render(element);
+				return element;
+			};
+			const show = () => {
+				const { mode, seed, pairs, extras } = node.attrs as { mode: string; seed: number; pairs: { answer: string; letter: string }[]; extras: string[] };
+				const isWord = mode === "word";
+				const heading = isWord ? "Solution word:" : "These answers occur:";
+				dom.dataset.kind = mode;
+				title.dataset.en = heading;
+				title.dataset.de = t(heading, {}, "de");
+				items.replaceChildren(...isWord
+					? shuffled(pairs, seed).map(pair => cell("self-check-pair", element => element.append(
+						cell("self-check-answer", answer => renderAnswer(answer, pair.answer)),
+						cell("self-check-letter", letter => letter.textContent = pair.letter))))
+					: shuffled(poolAnswers(editor.state.doc, extras), seed).map(answer => cell("self-check-answer", element => renderAnswer(element, answer))));
+				word.replaceChildren(...isWord ? pairs.map(pair => cell("self-check-box", box => box.textContent = pair.letter)) : []);
+				word.hidden = !isWord;
+				input.placeholder = t(isWord ? "One answer = letter per line, in the order of the solution word" : "Extra wrong answers, one per line");
+				input.setAttribute("aria-label", input.placeholder);
+				if (document.activeElement !== input) {
+					input.value = isWord ? pairs.map(pair => `${pair.answer} = ${pair.letter}`).join("\n") : extras.join("\n");
+				}
+				for (const button of modeButtons) {
+					button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+				}
+			};
+			show();
+			/** The pool follows the gaps of the whole sheet, which change outside of this block. */
+			const refresh = ({ transaction }: { transaction: Transaction }) => {
+				if (transaction.docChanged && node.attrs.mode === "pool") {
+					show();
+				}
+			};
+			editor.on("transaction", refresh);
+			return {
+				dom,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					node = updated;
+					show();
+					return true;
+				},
+				stopEvent: event => tools.contains(event.target as globalThis.Node),
+				ignoreMutation: () => true,
+				destroy: () => editor.off("transaction", refresh),
 			};
 		};
 	},
@@ -1871,6 +1999,7 @@ export const extensions = [
 	Circle,
 	Qr,
 	Arithmetic,
+	SelfCheck,
 	Figure,
 	Image,
 	Choice,

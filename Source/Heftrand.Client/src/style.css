@@ -3152,8 +3152,83 @@ body.dragging {
 	width: 4.5cm;
 }
 
-/* Floats below the code, so the tools never take room from the code or its caption. */
-.qr-tools {
+.self-check {
+	position: relative;
+	margin: 0.5rem 0 1rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--ink);
+	border-radius: 6px;
+	break-inside: avoid;
+}
+
+.self-check-title {
+	margin-bottom: 0.4rem;
+	font-weight: 600;
+}
+
+/* The heading is in the language of the sheet, which the sheet's lang attribute gives, or else the page's. */
+.self-check-title::before {
+	content: attr(data-en);
+}
+
+.self-check-title:lang(de)::before {
+	content: attr(data-de);
+}
+
+.self-check-items {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 1.25rem;
+	min-height: 1.4em;
+}
+
+.self-check-pair {
+	display: inline-flex;
+	border: 1px solid var(--ink);
+}
+
+.self-check-pair > span {
+	padding: 0.1rem 0.5rem;
+}
+
+.self-check-letter {
+	border-left: 1px solid var(--ink);
+	font-weight: 600;
+}
+
+.self-check-word {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	margin-top: 0.75rem;
+}
+
+.self-check-box {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.8em;
+	height: 1.8em;
+	border: 1px solid var(--ink);
+	color: var(--muted);
+}
+
+[data-mode="solution"] .self-check-box {
+	color: var(--solution);
+}
+
+.self-check-tools textarea {
+	flex: 1 1 14rem;
+	min-width: 0;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	font: inherit;
+	resize: vertical;
+}
+
+/* Floats below the block, so the tools never take room from what it prints. */
+.qr-tools,
+.self-check-tools {
 	position: absolute;
 	top: 100%;
 	left: 0;
@@ -3175,7 +3250,10 @@ body.dragging {
 
 .qr:hover .qr-tools,
 .qr.ProseMirror-selectednode .qr-tools,
-.qr-tools:focus-within {
+.qr-tools:focus-within,
+.self-check:hover .self-check-tools,
+.self-check.ProseMirror-selectednode .self-check-tools,
+.self-check-tools:focus-within {
 	opacity: 1;
 	pointer-events: auto;
 }
@@ -4380,6 +4458,7 @@ dialog {
 	.image-resize,
 	.image-choose,
 	.qr-tools,
+	.self-check-tools,
 	.block-colors,
 	.figure-tools,
 	.figure-hint,
@@ -4467,7 +4546,7 @@ dialog {
 		content: none;
 	}
 
-	[data-mode="worksheet"] .gap {
+	[data-mode="worksheet"] :is(.gap, .self-check-box) {
 		color: transparent;
 	}
 

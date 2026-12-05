@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
 import { addMissingBrowserApis } from "../test/page";
-import { extensions } from "./extensions";
+import { extensions, shuffled } from "./extensions";
 import { setImageSource } from "./images";
 
 addMissingBrowserApis();
@@ -783,5 +783,62 @@ describe("Home and End", () => {
 		expect(editor!.state.selection.from).toBe(2);
 		press("End");
 		expect(editor!.state.selection.from, "the points float at the right end of the first line, from 250 on, outside the text").toBe(11);
+	});
+});
+
+describe("self-check", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const texts = (elements: NodeListOf<Element>) => [...elements].map(element => element.textContent);
+
+	it("shuffles the same way for the same seed and keeps every item", () => {
+		const items = [1, 2, 3, 4, 5, 6, 7, 8];
+
+		expect(shuffled(items, 3)).toEqual(shuffled(items, 3));
+		expect(shuffled(items, 3)).not.toEqual(items);
+		expect([...shuffled(items, 3)].sort()).toEqual(items);
+	});
+
+	it("prints the shuffled answer = letter table and boxes whose letters spell the solution word", () => {
+		load(":::selfcheck{mode=word seed=5}\n- 42 = L\n- 17 = Ö\n- 8 = W\n- 3 = E\n:::\n");
+		const check = editor!.view.dom.querySelector<HTMLElement>(".self-check")!;
+
+		expect(check.dataset.kind).toBe("word");
+		expect(check.querySelector<HTMLElement>(".self-check-title")!.dataset).toMatchObject({ en: "Solution word:", de: "Lösungswort:" });
+		expect(texts(check.querySelectorAll(".self-check-pair"))).toEqual(shuffled(["42L", "17Ö", "8W", "3E"], 5));
+		expect(texts(check.querySelectorAll(".self-check-box")), "the boxes spell the word, which the style sheet shows only on the solution").toEqual(["L", "Ö", "W", "E"]);
+	});
+
+	it("collects the answers of all gaps once, with the extra wrong ones, and follows changes to the gaps", () => {
+		load("A [[4]] and [[$\\frac{1}{2}$]] and [[4]].\n\n:::selfcheck{seed=9}\n- 13\n:::\n");
+		const check = editor!.view.dom.querySelector<HTMLElement>(".self-check")!;
+		const answers = () => [...check.querySelectorAll(".self-check-answer")].map(answer => answer.querySelector(".katex") ? "formula" : answer.textContent);
+
+		expect(check.querySelector<HTMLElement>(".self-check-title")!.dataset).toMatchObject({ en: "These answers occur:", de: "Diese Antworten kommen vor:" });
+		expect(answers().sort()).toEqual(["13", "4", "formula"]);
+		expect(answers()).toEqual(shuffled(["4", "formula", "13"], 9));
+		expect(check.querySelector<HTMLElement>(".self-check-word")!.hidden).toBe(true);
+
+		editor!.commands.insertContentAt(1, { type: "gap", attrs: { answer: "7" } });
+		expect(answers().sort()).toEqual(["13", "4", "7", "formula"]);
+		expect(markdown(), "the gaps are not stored in the block").toContain(":::selfcheck{seed=9}\n- 13\n:::");
+	});
+
+	it("switches its mode and edits its pairs and extra answers with its tools", () => {
+		load(":::selfcheck{seed=2}\n:::\n");
+		const check = editor!.view.dom.querySelector<HTMLElement>(".self-check")!;
+		const input = check.querySelector<HTMLTextAreaElement>(".self-check-tools textarea")!;
+		const mode = (value: string) => check.querySelector<HTMLButtonElement>(`.self-check-tools [data-mode=${value}]`)!;
+		expect(mode("pool").getAttribute("aria-pressed")).toBe("true");
+
+		input.value = " 99 \r\n\r\n12";
+		input.dispatchEvent(new Event("change"));
+		expect(markdown()).toBe(":::selfcheck{seed=2}\n- 99\n- 12\n:::\n");
+
+		mode("word").click();
+		input.value = "42 = L\nno letter\n17=Ö";
+		input.dispatchEvent(new Event("change"));
+		expect(markdown(), "a line without a letter is left out").toBe(":::selfcheck{mode=word seed=2}\n- 42 = L\n- 17 = Ö\n:::\n");
+		expect(mode("word").getAttribute("aria-pressed")).toBe("true");
+		expect(input.value).toBe("42 = L\n17 = Ö");
 	});
 });

@@ -166,6 +166,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 						: [{ type: "scoreLine" }],
 				};
 			}
+			if (node.name === "selfcheck" && !inTask) {
+				const check = selfCheckOf(node, source);
+				if (check) {
+					return check;
+				}
+			}
 			if (node.name === "figure" && Object.keys(node.attributes ?? {}).length === 0) {
 				return { type: "figure", attrs: { source: figureSourceOf(sourceOf(node, source)) } };
 			}
@@ -308,6 +314,37 @@ function isScore(node: MdNode): boolean {
 		&& (align == null || align === "center" || align === "right")
 		&& (size == null || size === "small")
 		&& (node.children ?? []).every(child => child.type === "paragraph" && !imageOf(child));
+}
+
+/**
+ * A self-check lists its answer = letter pairs, or the extra wrong answers of its answer pool, as one bullet per item.
+ * The seed keeps the printed order the same across saves. Items with more than text and formulas are kept as they are.
+ */
+function selfCheckOf(node: MdNode, source: string): JSONContent | undefined {
+	const { mode, seed = "1", ...other } = node.attributes ?? {};
+	const [list, ...rest] = node.children ?? [];
+	if (Object.keys(other).length > 0 || (mode != null && mode !== "word") || !/^\d+$/.test(seed ?? "") || rest.length > 0 || (list && (list.type !== "list" || !isBulletList(list)))) {
+		return undefined;
+	}
+	const items = (list?.children ?? []).map(item => {
+		const nodes = parseInline(item.children?.[0]?.children ?? [], source, []);
+		return nodes.every(part => (part.type === "text" && !part.marks) || part.type === "math")
+			? nodes.map(part => part.type === "math" ? `$${part.attrs?.latex}$` : part.text).join("").trim()
+			: "";
+	});
+	const pairs = mode === "word" ? items.map(splitPair) : [];
+	if (items.some(item => !item) || pairs.some(pair => !pair)) {
+		return undefined;
+	}
+	return { type: "selfCheck", attrs: { mode: mode ?? "pool", seed: Number(seed), pairs, extras: mode === "word" ? [] : items } };
+}
+
+/** The letter follows the last `=`, as an answer may hold one itself, such as `x = 3 = L`. */
+export function splitPair(line: string): { answer: string; letter: string } | undefined {
+	const at = line.lastIndexOf("=");
+	const answer = line.slice(0, at).trim();
+	const letter = line.slice(at + 1).trim();
+	return at > 0 && answer && letter ? { answer, letter } : undefined;
 }
 
 /** Codes 2, 3 and 4.5 cm wide; medium is the default. */
@@ -636,6 +673,13 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			];
 			return `::qr{${options.filter(Boolean).join(" ")}}`;
 		}
+		case "selfCheck": {
+			const word = node.attrs?.mode === "word";
+			const items: string[] = word
+				? (node.attrs?.pairs ?? []).map((pair: { answer: string; letter: string }) => `${escapeAnswer(pair.answer)} = ${escapeText(pair.letter)}`)
+				: (node.attrs?.extras ?? []).map(escapeAnswer);
+			return container("selfcheck", [word ? "mode=word" : "", `seed=${node.attrs?.seed ?? 1}`], items.map(item => `- ${escapeLineStart(item)}`).join("\n"));
+		}
 		case "table": {
 			const [header = [], ...body] = (node.content ?? []).map(row => (row.content ?? []).map(serializeCell));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
@@ -838,10 +882,8 @@ function serializeInlineNode(node: JSONContent): string {
 			return escapeText(node.text ?? "");
 		case "math":
 			return `$${node.attrs?.latex ?? ""}$`;
-		case "gap": {
-			const answer = String(node.attrs?.answer ?? "").split(/(\$[^$]+\$)/).map((part, index) => index % 2 ? part : escapeText(part)).join("");
-			return `[[${answer}]]${node.attrs?.width ? `{width=${node.attrs.width}}` : ""}`;
-		}
+		case "gap":
+			return `[[${escapeAnswer(String(node.attrs?.answer ?? ""))}]]${node.attrs?.width ? `{width=${node.attrs.width}}` : ""}`;
 		case "answerLine":
 			return `:line[]${node.attrs?.width ? `{width=${node.attrs.width}}` : ""}`;
 		case "hardBreak":
@@ -863,6 +905,11 @@ function serializeInlineNode(node: JSONContent): string {
  */
 function escapeText(value: string): string {
 	return value.replace(/[\\*_$[\]`<~&{]/g, "\\$&").replace(/:(?=(?:total|pass|field)(?![\w-]))/g, "\\:");
+}
+
+/** An answer is text with formulas between `$` signs, which stay unescaped. */
+function escapeAnswer(answer: string): string {
+	return answer.split(/(\$[^$]+\$)/).map((part, index) => index % 2 ? part : escapeText(part)).join("");
 }
 
 function escapeLineStart(value: string): string {
