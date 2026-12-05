@@ -4837,6 +4837,94 @@ dialog {
 	border-radius: 6px;
 }
 
+.task-bank {
+	width: min(40rem, 92vw);
+	max-height: 80vh;
+	padding: 1rem;
+	flex-direction: column;
+	gap: 0.6rem;
+}
+
+.task-bank[open] {
+	display: flex;
+}
+
+.task-bank::backdrop {
+	background: rgb(0 0 0 / 0.2);
+}
+
+.task-bank header,
+.task-bank-filters {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.task-bank input,
+.task-bank select {
+	font: inherit;
+	padding: 0.4rem 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+
+.task-bank input {
+	flex: 1;
+}
+
+.task-bank-back .icon {
+	rotate: 90deg;
+}
+
+.task-bank [hidden] {
+	display: none;
+}
+
+.task-bank-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+}
+
+.task-bank-list:empty::after {
+	content: attr(data-empty);
+	color: var(--muted);
+}
+
+.task-bank-list button {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 0.15rem 0.75rem;
+	width: 100%;
+	padding: 0.5rem 0.6rem;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.task-bank-list button:hover,
+.task-bank-list button:focus-visible {
+	background: var(--hover);
+}
+
+.task-bank-line {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.task-bank-points {
+	color: var(--muted);
+}
+
+.task-bank-list small {
+	grid-column: 1 / -1;
+	color: var(--muted);
+}
+
 .math:hover,
 .gap:hover {
 	background: var(--hover);

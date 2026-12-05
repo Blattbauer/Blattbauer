@@ -25,6 +25,7 @@ import { Repository, type Settings } from "./git/repository";
 import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
 import { showLicenses } from "./licenses";
+import { type BankTask, pickTask, tasksIn } from "./task-bank";
 
 translatePage(document.body);
 /** Each sheet sets the label of its hints in its own language; this is the label before a worksheet is loaded. */
@@ -893,6 +894,19 @@ const commands: Record<string, () => void> = {
 	score: () => insertAfterCurrentBlock(blockTemplates.score),
 	selfCheck: () => insertAfterCurrentBlock(blockTemplates.selfCheck),
 	grades: () => insertAfterCurrentBlock({ type: "gradingScale" }),
+	taskBank: async () => {
+		const tasks: BankTask[] = [];
+		for (const file of await repository?.listWorksheets() ?? []) {
+			if (file !== currentFile) {
+				const markdown = await repository!.read(file);
+				tasks.push(...tasksIn(entryOf(file, readMeta(markdown)), markdown));
+			}
+		}
+		const task = await pickTask(tasks);
+		if (task) {
+			insertAfterCurrentBlock(task);
+		}
+	},
 	qr: async () => {
 		const url = await editValue(editor, caret(editor.state.selection.from), { ...qrOptions, value: "" });
 		if (url) {

@@ -800,7 +800,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Primary maths", "Exercise set", "Self-check", "QR code", "Image", "Page break",
+		expect(shown()).toEqual(["Heading", "Info text", "Task", "Multiple choice", "Subtasks", "Solution steps", "Point summary", "Grading scale", "Bullet list", "Timeline", "Sticky note", "Hint", "Writing space", "Table", "Figure", "Written calculation", "Primary maths", "Exercise set", "Self-check", "QR code", "Image", "Page break", "Task from another worksheet…",
 			"Link", "Formula", "Gap", "Answer circle", "Answer line"]);
 		press(editor.view.dom, "ArrowDown");
 		press(editor.view.dom, "ArrowDown");
@@ -2160,5 +2160,27 @@ describe("header and footer", () => {
 		language.value = "";
 		fire(language, "change");
 		expect(sheet.hasAttribute("lang")).toBe(false);
+	});
+});
+
+describe("task from another worksheet", () => {
+	it("inserts a copy of a task from another worksheet of the library at the cursor", async () => {
+		server.commit("other", "Physics/levers.md", "---\ntitle: Levers\nsubject: Physics\ngrade: 8\n---\n\n:::task{points=3 label=P}\nName the parts.\n\n![](/images/lever.png)\n:::\n");
+		await saveAndSync();
+		const editor = (document.querySelector("main .ProseMirror") as HTMLElement & { editor: Editor }).editor;
+		editor.commands.setContent("<p>Start</p>");
+		editor.commands.setTextSelection(1);
+		document.querySelector<HTMLButtonElement>(".palette [data-command=taskBank]")!.click();
+		await until(() => document.querySelector("dialog.task-bank li") !== null, "the task picker");
+
+		expect(document.querySelector("dialog.task-bank li")!.textContent).toBe("Levers1 taskPhysics · Grade 8");
+
+		document.querySelector<HTMLButtonElement>("dialog.task-bank li button")!.click();
+		expect(document.querySelector("dialog.task-bank li")!.textContent).toBe("Name the parts.3 P");
+
+		document.querySelector<HTMLButtonElement>("dialog.task-bank li button")!.click();
+		await until(() => editor.getJSON().content!.length > 1, "the inserted task");
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Start\n\n:::task{points=3 label=P}\nName the parts.\n\n![](/images/lever.png)\n:::\n");
 	});
 });
