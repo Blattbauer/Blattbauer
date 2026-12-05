@@ -173,6 +173,38 @@ describe("figures", () => {
 		expect(renderFigure(parseFigure("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C"))).not.toContain("figure-fill");
 	});
 
+	it("draws axes with a number at every unit, one unit to the centimetre", () => {
+		const figure = parseFigure("axes x=-2..3 y=-1..2");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(texts(svg, "figure-number")).toEqual(["-2", "-1", "1", "2", "3", "-1", "1", "2", "0"]);
+		expect(texts(svg, "figure-label")).toEqual(["x", "y"]);
+		expect(svg).toContain('<line x1="-2" y1="0" x2="3.5" y2="0"/><line x1="0" y1="1" x2="0" y2="-2.5"/>');
+		expect(place(svg, "figure-number", "3")).toMatchObject({ x: 3 });
+		expect(parseFigure("axes x=4..-4 y=0..2").errors[0].message).toBe("Write the axes like axes x=-4..4 y=-2..6");
+	});
+
+	it("draws a graph over the axes above it, only where it stays between their bottom and top", () => {
+		const figure = parseFigure("axes x=-3..3 y=-1..4\ngraph y = x^2 color=blue\ngraph y=1/x solution\nB = (1, 1)");
+		const svg = renderFigure(figure);
+		const path = (line: number) => new RegExp(`<g data-line="${line}"[^>]*><path d="([^"]*)"`).exec(svg)![1];
+		const ys = (line: number) => [...path(line).matchAll(/[ML]-?[\d.]+ (-?[\d.]+)/g)].map(match => -Number(match[1]));
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[1]).toMatchObject({ kind: "graph", formula: "x^2", solution: false, x: [-3, 3], y: [-1, 4] });
+		expect(figure.shapes[2]).toMatchObject({ kind: "graph", formula: "1/x", solution: true });
+		expect(path(1)).toMatch(/^M-2 -4L/);
+		expect(Math.max(...ys(1))).toBe(4);
+		expect(svg).toContain('<g data-line="2" class="figure-solution">');
+		expect(Math.min(...ys(2))).toBe(-1);
+		expect(Math.max(...ys(2))).toBe(4);
+		expect(path(2).match(/M/g), "the branches on either side of 0 stay apart").toHaveLength(2);
+		expect(parseFigure("graph y = x").errors[0].message).toBe("A graph needs axes in a line above it");
+		expect(parseFigure("axes x=-1..1 y=-1..1\ngraph y = 2z").errors[0].message).toBe("Write the function like y = 0.5x^2 - 1");
+		expect(linesOf(figure, 0)).toEqual([0, 1, 2]);
+	});
+
 	it("draws an empty figure as room to draw into only while editing", () => {
 		expect(renderFigure(parseFigure(""))).toBe("");
 		expect(renderFigure(parseFigure(""), { handles: true })).toContain('width="5.3cm"');

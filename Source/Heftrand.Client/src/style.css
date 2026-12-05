@@ -2923,6 +2923,22 @@ body.dragging {
 	display: none;
 }
 
+.figure-drawing .figure-number {
+	font-size: 0.3px;
+}
+
+.figure-shapes .figure-solution {
+	display: none;
+}
+
+.figure-shapes .figure-solution:not([data-color]) path {
+	stroke: var(--solution);
+}
+
+[data-mode="solution"] .figure-shapes .figure-solution {
+	display: inline;
+}
+
 .figure-handle {
 	fill: white;
 	stroke: var(--accent);

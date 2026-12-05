@@ -1,9 +1,11 @@
 import { language, t } from "../i18n";
+import { parseFormula } from "./formula";
 
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
  * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
- * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"` and `grid`.
+ * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid`,
+ * `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1`, which `solution` shows only in the solution.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
  * a light fill of one, like `triangle A B C fill=green`.
  */
@@ -33,7 +35,12 @@ type ShapeData =
 	| { kind: "circle"; center: string; radius: number; fill?: string }
 	| { kind: "arc"; center: string; radius: number; from: Direction; to: Direction }
 	| { kind: "angle"; vertex: string; from: Direction; to: Direction; reflex: boolean; right: boolean; corner: boolean; label?: string; solution?: string }
-	| { kind: "text"; at: { x: number; y: number } | string; text: string };
+	| { kind: "text"; at: { x: number; y: number } | string; text: string }
+	| { kind: "axes"; x: Range; y: Range }
+	| { kind: "graph"; formula: string; term: (x: number) => number; solution: boolean; x: Range; y: Range };
+
+/** From and to on an axis, one unit to the centimetre. */
+type Range = [number, number];
 
 /** An element of the figure and the line of the source it is written in, counted from 0. */
 export type Shape = ShapeData & { line: number; color?: string };
@@ -55,7 +62,7 @@ export function parseFigure(source: string): Figure {
 			return;
 		}
 		try {
-			readLine(figure, tokens, index);
+			readLine(figure, tokens, index, text);
 		} catch (error) {
 			figure.errors.push({ line: index + 1, message: (error as Error).message });
 		}
@@ -65,7 +72,7 @@ export function parseFigure(source: string): Figure {
 
 type Token = { key?: string; value?: string; quoted?: string; pair?: string; word?: string };
 
-function readLine(figure: Figure, tokens: Token[], line: number) {
+function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 	const words = tokens.filter(token => token.word !== undefined).map(token => token.word!);
 	const quoted = tokens.find(token => token.quoted !== undefined)?.quoted;
 	const option = (name: string) => tokens.find(token => token.key === name)?.value;
@@ -151,6 +158,30 @@ function readLine(figure: Figure, tokens: Token[], line: number) {
 		case "grid":
 			figure.grid = true;
 			return;
+		case "axes": {
+			const range = (name: string): Range => {
+				const [, from, to] = /^(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)$/.exec(option(name) ?? "") ?? [];
+				if (from === undefined || Number(from) >= Number(to)) {
+					throw new Error(t("Write the axes like axes x=-4..4 y=-2..6"));
+				}
+				return [Number(from), Number(to)];
+			};
+			add({ kind: "axes", x: range("x"), y: range("y") });
+			return;
+		}
+		case "graph": {
+			const axes = figure.shapes.filter(shape => shape.kind === "axes").at(-1);
+			if (axes?.kind !== "axes") {
+				throw new Error(t("A graph needs axes in a line above it"));
+			}
+			let formula = text.trim().replace(/^graph\s+(?:y\s*=)?/, "");
+			while (/\s(?:color=\S+|solution)$/.test(formula)) {
+				formula = formula.replace(/\s+\S+$/, "");
+			}
+			formula = formula.trim();
+			add({ kind: "graph", formula, term: parseFormula(formula), solution: words.includes("solution"), x: axes.x, y: axes.y });
+			return;
+		}
 	}
 	throw new Error(t("Not understood: {line}", { line: command ?? "" }));
 }
@@ -239,13 +270,17 @@ function pointsOf(shape: Shape): string[] {
 		case "arc": return [shape.center, ...toward(shape.from), ...toward(shape.to)];
 		case "angle": return [shape.vertex, ...toward(shape.from), ...toward(shape.to)];
 		case "text": return typeof shape.at === "string" ? [shape.at] : [];
+		case "axes":
+		case "graph": return [];
 	}
 }
 
-/** The line and, when it names a point, every line using that point, so removing them leaves no line broken. */
+/** The line and, when it names a point or draws axes, every line using that point or those axes, so removing them leaves no line broken. */
 export function linesOf(figure: Figure, line: number): number[] {
 	const point = [...figure.points].find(([, candidate]) => candidate.line === line)?.[0];
-	return [line, ...point === undefined ? [] : figure.shapes.filter(shape => pointsOf(shape).includes(point)).map(shape => shape.line)];
+	const axes = figure.shapes.some(shape => shape.line === line && shape.kind === "axes");
+	const graphs = axes ? figure.shapes.filter(shape => shape.kind === "graph" && shape.line > line) : [];
+	return [line, ...point === undefined ? [] : figure.shapes.filter(shape => pointsOf(shape).includes(point)).map(shape => shape.line), ...graphs.map(shape => shape.line)];
 }
 
 const sameDirection = (a: number, b: number) => Math.abs(((a - b) % 360 + 540) % 360 - 180) < 1e-6;
@@ -355,6 +390,7 @@ export const directionOf = (from: { x: number; y: number }, to: { x: number; y: 
 const directionTo = (figure: Figure, from: { x: number; y: number }, toward: Direction) => "degrees" in toward ? toward.degrees : directionOf(from, figure.points.get(toward.point)!);
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const n = (value: number) => String(Math.round(value * 1000) / 1000);
+const number = (value: number) => value.toLocaleString(language);
 
 /**
  * Draws the figure as SVG in centimetres. Labels with an answer are drawn twice, as asked on the worksheet
@@ -392,7 +428,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	 * measures no text, so the size is estimated from the font sizes of the style sheet and an average glyph width.
 	 */
 	const text = (content: string, className: string, places: (w: number, h: number) => { x: number; y: number }[]) => {
-		const font = className === "figure-point" ? 0.36 : 0.42;
+		const font = className === "figure-point" ? 0.36 : className === "figure-number" ? 0.3 : 0.42;
 		const w = content.length * font * 0.3;
 		const h = font / 2;
 		const selected = current !== undefined && current === options.selected ? " figure-selected" : "";
@@ -417,7 +453,8 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	for (const shape of figure.shapes) {
 		current = shape.line;
 		color = shape.color;
-		parts.push(`<g data-line="${shape.line}"${shape.line === options.selected ? ` class="figure-selected"` : ""}${color ? ` data-color="${color}"` : ""}>`);
+		const classes = [shape.line === options.selected && "figure-selected", shape.kind === "graph" && shape.solution && "figure-solution"].filter(Boolean).join(" ");
+		parts.push(`<g data-line="${shape.line}"${classes ? ` class="${classes}"` : ""}${color ? ` data-color="${color}"` : ""}>`);
 		switch (shape.kind) {
 			case "segment": {
 				const a = at(shape.from);
@@ -538,6 +575,67 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				text(shape.text, "figure-label", () => [place]);
 				break;
 			}
+			case "axes": {
+				const [[left, right], [bottom, top]] = [shape.x, shape.y];
+				const origin = { x: Math.min(Math.max(0, left), right), y: Math.min(Math.max(0, bottom), top) };
+				const xEnd = { x: right + 0.5, y: origin.y };
+				const yEnd = { x: origin.x, y: top + 0.5 };
+				const arrow = (end: { x: number; y: number }, along: { x: number; y: number }) => {
+					const wing = (side: number) => `${n(end.x - 0.2 * along.x - side * 0.1 * along.y)} ${n(-(end.y - 0.2 * along.y + side * 0.1 * along.x))}`;
+					parts.push(`<path d="M${wing(1)} L${n(end.x)} ${n(-end.y)} L${wing(-1)}"/>`);
+				};
+				line({ x: left, y: origin.y }, xEnd);
+				line({ x: origin.x, y: bottom }, yEnd);
+				arrow(xEnd, { x: 1, y: 0 });
+				arrow(yEnd, { x: 0, y: 1 });
+				const tick = 0.08;
+				for (let x = Math.ceil(left); x <= right; x++) {
+					if (x !== origin.x) {
+						parts.push(`<line x1="${n(x)}" y1="${n(-origin.y + tick)}" x2="${n(x)}" y2="${n(-origin.y - tick)}"/>`);
+						text(number(x), "figure-number", (w, h) => [{ x, y: origin.y - tick - labelGap - h }]);
+					}
+				}
+				for (let y = Math.ceil(bottom); y <= top; y++) {
+					if (y !== origin.y) {
+						parts.push(`<line x1="${n(origin.x - tick)}" y1="${n(-y)}" x2="${n(origin.x + tick)}" y2="${n(-y)}"/>`);
+						text(number(y), "figure-number", w => [{ x: origin.x - tick - labelGap - w, y }]);
+					}
+				}
+				if (origin.x === 0 && origin.y === 0) {
+					text("0", "figure-number", (w, h) => [{ x: -labelGap - w, y: -labelGap - h }]);
+				}
+				text("x", "figure-label", (w, h) => [{ x: xEnd.x, y: origin.y - 0.15 - labelGap - h }]);
+				text("y", "figure-label", w => [{ x: origin.x - 0.15 - labelGap - w, y: yEnd.y }]);
+				break;
+			}
+			case "graph": {
+				const [[left, right], [bottom, top]] = [shape.x, shape.y];
+				const steps = Math.ceil((right - left) * 20);
+				const at = (step: number) => {
+					const x = left + (right - left) * step / steps;
+					const y = shape.term(x);
+					return Number.isFinite(y) ? { x, y } : undefined;
+				};
+				let path = "";
+				let open = false;
+				let previous = at(0);
+				for (let step = 1; step <= steps; step++) {
+					const next = at(step);
+					const piece = previous && next && clip(previous, next, bottom, top);
+					if (piece) {
+						path += `${open && piece[0] === previous ? "" : `M${n(piece[0].x)} ${n(-piece[0].y)}`}L${n(piece[1].x)} ${n(-piece[1].y)}`;
+						strokes.push(piece);
+						extend(piece[0]);
+						extend(piece[1]);
+					}
+					open = !!piece && piece[1] === next;
+					previous = next;
+				}
+				if (path) {
+					parts.push(`<path d="${path}"/>`);
+				}
+				break;
+			}
 		}
 		parts.push("</g>");
 	}
@@ -650,6 +748,22 @@ function crossing(a: { x: number; y: number }, b: { x: number; y: number }, box:
 	return end > start ? (end - start) * Math.hypot(dx, dy) : 0;
 }
 
+/**
+ * The part of a step of a graph between the bottom and the top of the axes, keeping a and b where they lie inside.
+ * Nothing when both lie outside, since the steps are so short that the graph then jumps rather than runs across.
+ */
+function clip(a: { x: number; y: number }, b: { x: number; y: number }, bottom: number, top: number): [{ x: number; y: number }, { x: number; y: number }] | undefined {
+	const outside = (p: { y: number }) => p.y < bottom || p.y > top;
+	if (outside(a) && outside(b)) {
+		return undefined;
+	}
+	const inside = (p: { x: number; y: number }) => {
+		const y = p.y < bottom ? bottom : p.y > top ? top : p.y;
+		return y === p.y ? p : { x: a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y), y };
+	};
+	return [inside(a), inside(b)];
+}
+
 /** The area two labels share. */
 function shared(a: Box, b: Box) {
 	return Math.max(0, Math.min(a.w + b.w - Math.abs(a.x - b.x), 2 * a.w, 2 * b.w)) * Math.max(0, Math.min(a.h + b.h - Math.abs(a.y - b.y), 2 * a.h, 2 * b.h));
@@ -666,4 +780,7 @@ export const figureTemplates: { name: string; source: string }[] = [
 	{ name: "Perpendicular bisector", source: "A = (0, 0)\nB = (4, 0)\nC = (2, 2.24)\nD = (2, -2.24)\nM = (2, 0) hidden\nsegment A B\narc A 3 -65° 65° color=gray\narc B 3 115° 245° color=gray\nline M C color=red" },
 	{ name: "Circle", source: "M = (0, 0)\nP = (2, 0) hidden\ncircle M 2\nsegment M P \"r = 2 cm\"" },
 	{ name: "Empty with grid", source: "grid\nA = (0, 0) hidden\nB = (5, 3) hidden" },
+	{ name: "Coordinate system", source: "grid\naxes x=-4..4 y=-3..3" },
+	{ name: "Linear function", source: "grid\naxes x=-4..4 y=-3..4\ngraph y = 0.5x + 1 color=blue" },
+	{ name: "Parabola", source: "grid\naxes x=-4..4 y=-2..5\ngraph y = 0.5x^2 - 1 color=blue" },
 ];

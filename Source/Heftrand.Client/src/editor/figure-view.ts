@@ -149,6 +149,10 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 		}
 		case "text":
 			return { icon: "text", name: t("Free text"), note: shape.text };
+		case "axes":
+			return { icon: "axes", name: t("Coordinate system"), note: `x ${shape.x.map(number).join(" … ")}, y ${shape.y.map(number).join(" … ")}` };
+		case "graph":
+			return { icon: "graph", name: `y = ${shape.formula}`, note: shape.solution ? t("only in the solution") : "" };
 	}
 }
 
@@ -288,9 +292,10 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			{ title: t("Lines and shapes"), items: [] },
 			{ title: t("Angles"), items: [] },
 			{ title: t("Texts"), items: [] },
+			{ title: t("Functions"), items: [] },
 		];
 		for (const shape of figure.shapes) {
-			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : 1;
+			const group = shape.kind === "angle" ? 2 : shape.kind === "text" ? 3 : shape.kind === "axes" || shape.kind === "graph" ? 4 : 1;
 			groups[group].items.push({ line: shape.line, ...describe(figure, shape) });
 		}
 		const parts = element("div", "figure-parts");
@@ -371,6 +376,22 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			box.append(field(t("Radius in centimetres"), String(shape.radius), value => change(tokens => tokens.map((token, index) => index === 2 && Number(value) > 0 ? String(round(Number(value))) : token)), { type: "number" }));
 		} else if (shape?.kind === "text") {
 			box.append(field(t("Free text"), shape.text, value => change(tokens => withQuoted(tokens, value))));
+		} else if (shape?.kind === "axes") {
+			for (const axis of ["x", "y"] as const) {
+				const [from, to] = shape[axis];
+				const range = (low: number, high: number) => low < high && change(tokens => withOption(tokens, axis, `${low}..${high}`));
+				const pair = box.appendChild(element("div", "pair"));
+				pair.append(
+					field(t("{axis} from", { axis }), String(from), value => range(Math.round(Number(value) || 0), to), { type: "number" }),
+					field(t("{axis} to", { axis }), String(to), value => range(from, Math.round(Number(value) || 0)), { type: "number" }),
+				);
+			}
+		} else if (shape?.kind === "graph") {
+			const options = (tokens: string[]) => tokens.filter(token => token === "solution" || token.startsWith("color="));
+			box.append(
+				field("y =", shape.formula, value => change(tokens => ["graph", "y", "=", value.trim(), ...options(tokens)])),
+				checkbox(t("Only in the solution"), shape.solution, on => change(tokens => on ? [...tokens, "solution"] : tokens.filter(token => token !== "solution"))),
+			);
 		} else if (shape?.kind === "angle") {
 			const measured = degrees(angleSpan(figure, shape).span);
 			const { from, to } = shape;
