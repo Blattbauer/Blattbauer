@@ -2,7 +2,7 @@ import { language, t } from "../i18n";
 
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
- * `A = (0, 0)`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
+ * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"` and `grid`.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`.
  */
@@ -17,6 +17,8 @@ export interface Point {
 	x: number;
 	y: number;
 	hidden: boolean;
+	/** Where the name goes when placing it automatically would not do, one of {@link labelPositions}. */
+	label?: string;
 	/** The line of the source that names the point, counted from 0. */
 	line: number;
 }
@@ -40,6 +42,8 @@ const colors = ["red", "blue", "green", "orange", "purple", "gray"];
 const defaultLength = 3;
 const tokenPattern = /([\w-]+)=(?:"([^"]*)"|([^\s"]+))|"([^"]*)"|\(([^)]*)\)|(\S+)/g;
 const degreesPattern = /^(-?\d+(?:\.\d+)?)°?$/;
+/** The positions of a point's name, counterclockwise from the right in steps of 45°. */
+export const labelPositions = ["right", "above-right", "above", "above-left", "left", "below-left", "below", "below-right"];
 
 export function parseFigure(source: string): Figure {
 	const figure: Figure = { points: new Map(), shapes: [], grid: false, errors: [] };
@@ -86,7 +90,11 @@ function readLine(figure: Figure, tokens: Token[], line: number) {
 		if (!/^[A-Za-z][A-Za-z0-9']*$/.test(command)) {
 			throw new Error(t("Points are named with letters, like A or P1"));
 		}
-		figure.points.set(command, { ...coordinates(tokens[2].pair), hidden: words.includes("hidden"), line });
+		const label = option("label");
+		if (label !== undefined && !labelPositions.includes(label)) {
+			throw new Error(t("Place labels above, below, left, right or like above-left"));
+		}
+		figure.points.set(command, { ...coordinates(tokens[2].pair), hidden: words.includes("hidden"), label, line });
 		return;
 	}
 	const color = option("color");
@@ -360,19 +368,34 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	};
 	const at = (name: string) => figure.points.get(name)!;
 	const along = (from: Point, toward: Direction) => directionTo(figure, from, toward);
+	const strokes: [{ x: number; y: number }, { x: number; y: number }][] = [];
 	const line = (a: { x: number; y: number }, b: { x: number; y: number }) => {
 		extend(a);
 		extend(b);
+		strokes.push([a, b]);
 		parts.push(`<line x1="${n(a.x)}" y1="${n(-a.y)}" x2="${n(b.x)}" y2="${n(-b.y)}"/>`);
+	};
+	const curve = (centre: { x: number; y: number }, radius: number, from: number, span: number) => {
+		const around = (step: number) => ({ x: centre.x + unit(from + span * step / 12).x * radius, y: centre.y + unit(from + span * step / 12).y * radius });
+		for (let step = 0; step < 12; step++) {
+			strokes.push([around(step), around(step + 1)]);
+		}
 	};
 	let current: number | undefined;
 	let color: string | undefined;
-	const text = (p: { x: number; y: number }, content: string, className: string) => {
-		extend(p, 0.3);
+	const pending: { candidates: Box[]; content: string; attributes: string }[] = [];
+	/**
+	 * Queues a label with the places it may go, best first, given half the width and height of its text. jsdom
+	 * measures no text, so the size is estimated from the font sizes of the style sheet and an average glyph width.
+	 */
+	const text = (content: string, className: string, places: (w: number, h: number) => { x: number; y: number }[]) => {
+		const font = className === "figure-point" ? 0.36 : 0.42;
+		const w = content.length * font * 0.3;
+		const h = font / 2;
 		const selected = current !== undefined && current === options.selected ? " figure-selected" : "";
 		const data = current !== undefined ? ` data-line="${current}"` : "";
 		const tint = color && className !== "figure-answer" ? ` data-color="${color}"` : "";
-		labels.push(`<text x="${n(p.x)}" y="${n(-p.y)}" class="${className}${selected}"${data}${tint}>${escape(content)}</text>`);
+		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, attributes: `class="${className}${selected}"${data}${tint}` });
 	};
 	const ends: string[] = [];
 	const away = new Map<string, { x: number; y: number }>([...figure.points.keys()].map(name => [name, { x: 0, y: 0 }]));
@@ -401,7 +424,9 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				push(shape.to, directionOf(b, a));
 				used.add(shape.from).add(shape.to);
 				if (shape.label) {
-					text(outward({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, centre, 0.3), shape.label, "figure-label");
+					const normal = across(a, b);
+					const side = normal.x * ((a.x + b.x) / 2 - centre.x) + normal.y * ((a.y + b.y) / 2 - centre.y) < 0 ? -1 : 1;
+					text(shape.label, "figure-label", (w, h) => beside(a, b, side, w, h));
 				}
 				break;
 			}
@@ -429,14 +454,16 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				corners.forEach(corner => extend(corner));
 				parts.push(`<polygon points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"/>`);
 				const middle = { x: corners.reduce((sum, c) => sum + c.x, 0) / corners.length, y: corners.reduce((sum, c) => sum + c.y, 0) / corners.length };
+				const area = corners.reduce((sum, c, index) => sum + c.x * corners[(index + 1) % corners.length].y - corners[(index + 1) % corners.length].x * c.y, 0);
 				shape.points.forEach((name, index) => {
 					push(name, directionOf(middle, at(name)) + 180);
 					used.add(name);
+					const a = corners[index];
+					const b = corners[(index + 1) % corners.length];
+					strokes.push([a, b]);
 					if (shape.sides) {
-						const a = corners[index];
-						const b = corners[(index + 1) % corners.length];
 						const side = shape.points.length === 3 ? shape.points[(index + 2) % 3] : name;
-						text(outward({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, middle, 0.3), side.toLowerCase(), "figure-label");
+						text(side.toLowerCase(), "figure-label", (w, h) => beside(a, b, area > 0 ? -1 : 1, w, h));
 					}
 				});
 				break;
@@ -444,6 +471,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 			case "circle": {
 				const centreOf = at(shape.center);
 				extend(centreOf, shape.radius);
+				curve(centreOf, shape.radius, 0, 360);
 				parts.push(`<circle cx="${n(centreOf.x)}" cy="${n(-centreOf.y)}" r="${n(shape.radius)}"/>`);
 				used.add(shape.center);
 				break;
@@ -456,6 +484,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const start = on(from);
 				const end = on(from + span);
 				[start, end, ...[0, 90, 180, 270].filter(degrees => (degrees - from + 360) % 360 <= span).map(on)].forEach(p => extend(p));
+				curve(centreOf, shape.radius, from, span);
 				parts.push(`<path d="M${n(start.x)} ${n(-start.y)} A${n(shape.radius)} ${n(shape.radius)} 0 ${span > 180 ? 1 : 0} 0 ${n(end.x)} ${n(-end.y)}"/>`);
 				used.add(shape.center);
 				break;
@@ -469,26 +498,33 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const start = unit(from);
 				const end = unit(from + span);
 				extend(vertex, radius);
+				curve(vertex, radius, from, span);
 				parts.push(`<path class="figure-arc" d="M${n(vertex.x + start.x * radius)} ${n(-(vertex.y + start.y * radius))} A${n(radius)} ${n(radius)} 0 ${span > 180 ? 1 : 0} 0 ${n(vertex.x + end.x * radius)} ${n(-(vertex.y + end.y * radius))}"/>`);
 				const middle = unit(from + span / 2);
 				if (shape.right) {
 					parts.push(`<circle class="figure-dot" cx="${n(vertex.x + middle.x * radius * 0.45)}" cy="${n(-(vertex.y + middle.y * radius * 0.45))}" r="0.04"/>`);
 					break;
 				}
-				const distance = radius + (span < 35 ? 0.5 : 0.32);
-				const place = { x: vertex.x + middle.x * distance, y: vertex.y + middle.y * distance };
+				const place = (w: number, h: number) => {
+					const clear = Math.max(...[from, from + span].map(side => {
+						const normal = unit(side + 90);
+						return labelGap + Math.abs(normal.x) * w + Math.abs(normal.y) * h;
+					})) / Math.sin(Math.min(span, 180) / 360 * Math.PI);
+					const distance = Math.max(radius + (span < 35 ? 0.5 : 0.32), Math.min(clear, radius + 1.2));
+					return [{ x: vertex.x + middle.x * distance, y: vertex.y + middle.y * distance }];
+				};
 				const measured = `${(Math.round(span * 10) / 10).toLocaleString(language)}°`;
 				if (shape.label === "?" || shape.solution !== undefined) {
-					text(place, shape.label ?? "?", "figure-ask");
-					text(place, shape.solution ?? measured, "figure-answer");
+					text(shape.label ?? "?", "figure-ask", place);
+					text(shape.solution ?? measured, "figure-answer", place);
 				} else if (shape.label !== "") {
-					text(place, shape.label ?? measured, "figure-label");
+					text(shape.label ?? measured, "figure-label", place);
 				}
 				break;
 			}
 			case "text": {
 				const place = typeof shape.at === "string" ? at(shape.at) : shape.at;
-				text(place, shape.text, "figure-label");
+				text(shape.text, "figure-label", () => [place]);
 				break;
 			}
 		}
@@ -504,10 +540,26 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		}
 		if (!point.hidden) {
 			const sum = away.get(name)!;
-			const length = Math.hypot(sum.x, sum.y);
-			const direction = length < 0.01 ? unit(45) : { x: -sum.x / length, y: -sum.y / length };
-			text({ x: point.x + direction.x * 0.32, y: point.y + direction.y * 0.32 }, name, "figure-point");
+			const directions = point.label !== undefined
+				? [labelPositions.indexOf(point.label) * 45]
+				: [...Math.hypot(sum.x, sum.y) < 0.01 ? [] : [directionOf(sum, { x: 0, y: 0 })], ...[0, 45, 90, 135, 180, 225, 270, 315]
+					.sort((a, b) => preference(a, sum) - preference(b, sum))];
+			text(name, "figure-point", (w, h) => directions.map(degrees => {
+				const direction = unit(degrees);
+				const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap) / Math.abs(direction.y));
+				return { x: point.x + direction.x * distance, y: point.y + direction.y * distance };
+			}));
 		}
+	}
+
+	const placed: Box[] = [];
+	for (const label of pending) {
+		const overlap = (box: Box) => strokes.reduce((sum, [a, b]) => sum + crossing(a, b, box), 0) + placed.reduce((sum, other) => sum + 20 * shared(box, other), 0);
+		const box = label.candidates.reduce((best, candidate) => overlap(candidate) < overlap(best) - 1e-6 ? candidate : best);
+		placed.push(box);
+		extend({ x: box.x - box.w, y: box.y - box.h });
+		extend({ x: box.x + box.w, y: box.y + box.h });
+		labels.push(`<text x="${n(box.x)}" y="${n(-box.y)}" ${label.attributes}>${escape(label.content)}</text>`);
 	}
 
 	if (xs.length === 0 && !options.handles) {
@@ -542,12 +594,54 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		+ `<g class="figure-shapes">${parts.join("")}</g>${labels.join("")}${handles.join("")}</svg>`;
 }
 
-/** Moves a label from the middle of a side away from the middle of the figure, so it sits outside. */
-function outward(p: { x: number; y: number }, middle: { x: number; y: number }, distance: number) {
-	const dx = p.x - middle.x;
-	const dy = p.y - middle.y;
-	const length = Math.hypot(dx, dy) || 1;
-	return { x: p.x + dx / length * distance, y: p.y + dy / length * distance };
+/** A label's centre and half its width and height. */
+type Box = { x: number; y: number; w: number; h: number };
+
+const labelGap = 0.08;
+
+/** The unit normal to the left of the way from a to b. */
+function across(a: { x: number; y: number }, b: { x: number; y: number }) {
+	const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+	return { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
+}
+
+/** The middle of a side, moved first to the given side of it and then to the other, so far that the text does not touch it. */
+function beside(a: { x: number; y: number }, b: { x: number; y: number }, side: number, w: number, h: number) {
+	const normal = across(a, b);
+	const distance = labelGap + Math.abs(normal.x) * w + Math.abs(normal.y) * h;
+	return [side, -side].map(sign => ({ x: (a.x + b.x) / 2 + sign * normal.x * distance, y: (a.y + b.y) / 2 + sign * normal.y * distance }));
+}
+
+/** Lower for the directions away from where the lines at a point leave it, and above right among equals. */
+function preference(degrees: number, away: { x: number; y: number }) {
+	const direction = unit(degrees);
+	return direction.x * away.x + direction.y * away.y - 0.01 * (direction.x + direction.y);
+}
+
+/** How long a piece of a line runs through a box, with a little room around the text. */
+function crossing(a: { x: number; y: number }, b: { x: number; y: number }, box: Box) {
+	const room = labelGap / 2;
+	const dx = b.x - a.x;
+	const dy = b.y - a.y;
+	let start = 0;
+	let end = 1;
+	for (const [p, q] of [[-dx, a.x - box.x + box.w + room], [dx, box.x + box.w + room - a.x], [-dy, a.y - box.y + box.h + room], [dy, box.y + box.h + room - a.y]]) {
+		if (p === 0) {
+			if (q < 0) {
+				return 0;
+			}
+		} else if (p < 0) {
+			start = Math.max(start, q / p);
+		} else {
+			end = Math.min(end, q / p);
+		}
+	}
+	return end > start ? (end - start) * Math.hypot(dx, dy) : 0;
+}
+
+/** The area two labels share. */
+function shared(a: Box, b: Box) {
+	return Math.max(0, Math.min(a.w + b.w - Math.abs(a.x - b.x), 2 * a.w, 2 * b.w)) * Math.max(0, Math.min(a.h + b.h - Math.abs(a.y - b.y), 2 * a.h, 2 * b.h));
 }
 
 export const figureTemplates: { name: string; source: string }[] = [

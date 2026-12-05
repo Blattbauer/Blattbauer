@@ -331,13 +331,19 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}));
 		head.lastElementChild!.append(icon("delete"));
 		if (point) {
-			const [name, { x, y, hidden }] = point;
+			const [name, { x, y, hidden, label }] = point;
 			const pair = box.appendChild(element("div", "pair"));
 			pair.append(
 				field("x", String(x), value => commit(movePoint(source, name, Number(value) || 0, y)), { type: "number" }),
 				field("y", String(y), value => commit(movePoint(source, name, x, Number(value) || 0)), { type: "number" }),
 			);
 			box.append(checkbox(t("Hidden"), hidden, on => change(tokens => on ? [...tokens, "hidden"] : tokens.filter(token => token !== "hidden"))));
+			const position = box.appendChild(element("label", "", t("Position of the name")));
+			const select = position.appendChild(element("select"));
+			for (const [value, text] of [["", t("Automatic")], ["above", t("Above")], ["below", t("Below")], ["left", t("Left")], ["right", t("Right")], ["above-left", t("Above left")], ["above-right", t("Above right")], ["below-left", t("Below left")], ["below-right", t("Below right")]]) {
+				select.append(Object.assign(element("option", "", text), { value, selected: value === (label ?? "") }));
+			}
+			select.addEventListener("change", () => change(tokens => withOption(tokens, "label", select.value || undefined)));
 		} else if (shape?.kind === "segment") {
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
 		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {

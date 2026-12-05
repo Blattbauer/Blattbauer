@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { addLines, angleAt, editLine, figureTemplates, linesOf, movePoint, nextPointName, parseFigure, renderFigure, turnRay, withOption, withQuoted } from "./figure";
 
 const texts = (svg: string, className: string) => [...svg.matchAll(new RegExp(`class="${className}"[^>]*>([^<]*)<`, "g"))].map(match => match[1]);
+const place = (svg: string, className: string, text: string) => {
+	const [, x, y] = new RegExp(`<text x="([^"]+)" y="([^"]+)" class="${className}"[^>]*>${text}<`).exec(svg)!;
+	return { x: Number(x), y: -Number(y) };
+};
 
 describe("figures", () => {
 	it("reads points, shapes and labels", () => {
@@ -30,6 +34,31 @@ describe("figures", () => {
 		expect(texts(svg, "figure-point")).toEqual(["A", "B", "C"]);
 		expect(texts(svg, "figure-label")).toEqual(["c", "a", "b"]);
 		expect(svg).toMatch(/viewBox="\S+ \S+ ([\d.]+) ([\d.]+)" width="\1cm" height="\2cm"/);
+	});
+
+	it("puts side labels outside, clear of the side", () => {
+		const triangle = renderFigure(parseFigure("A = (0, 0)\nB = (4, 0)\nC = (0, 3)\ntriangle A B C sides"));
+		const arrow = renderFigure(parseFigure("A = (0, 0)\nB = (3, 0)\nC = (4, 1)\nD = (3, 2)\nE = (0, 2)\npolygon A B C D E\nsegment B C \"1,4\""));
+		const label = place(arrow, "figure-label", "1,4");
+
+		expect(place(triangle, "figure-label", "c").y).toBeLessThan(-0.25);
+		expect(label.x - label.y).toBeGreaterThan(3 + 0.4 * Math.SQRT2);
+	});
+
+	it("puts the name of a point away from the lines at it and off lines running through it", () => {
+		const corner = renderFigure(parseFigure("S = (0, 0)\nA = (2, 0)\nB = (0, 2)\nsegment S A\nsegment S B"));
+		const onRay = renderFigure(parseFigure("S = (0, 0) hidden\nA = (2, 0)\nray S 0°"));
+
+		expect(place(corner, "figure-point", "S").x).toBeLessThan(0);
+		expect(place(corner, "figure-point", "S").y).toBeLessThan(0);
+		expect(Math.abs(place(onRay, "figure-point", "A").y)).toBeGreaterThan(0.25);
+	});
+
+	it("puts the name of a point where the teacher placed it", () => {
+		const figure = parseFigure("A = (0, 0) label=below\nB = (2, 0)\nsegment A B");
+
+		expect(place(renderFigure(figure), "figure-point", "A")).toEqual({ x: 0, y: -0.26 });
+		expect(parseFigure("A = (0, 0) label=sideways").errors[0].message).toBe("Place labels above, below, left, right or like above-left");
 	});
 
 	it("shows a measured angle, and asks for one with its answer for the solution", () => {
