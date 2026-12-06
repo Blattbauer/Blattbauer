@@ -9,7 +9,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, taskRangesPattern, timelineColors } from "../format/markdown";
 import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
@@ -783,13 +783,37 @@ export function shuffled<T>(items: T[], seed: number): T[] {
 	return result;
 }
 
-/** The answers of all gaps on the sheet and the extra wrong ones, each once, as an answer that occurs twice would give itself away. */
-export function poolAnswers(doc: PmNode, extras: string[]): string[] {
+function inTaskRanges(ranges: string, task: number): boolean {
+	return ranges.split(",").some(range => {
+		const [from, to = from] = range.split("-").map(Number);
+		return task >= from && task <= to;
+	});
+}
+
+/**
+ * The answers of the gaps and the extra wrong ones, each once, as an answer that occurs twice would give itself away.
+ * Without task ranges the gaps come from the whole sheet, with them only from the tasks of those numbers, as the sheet numbers them.
+ */
+export function poolAnswers(doc: PmNode, extras: string[], tasks = ""): string[] {
 	const answers: string[] = [];
-	doc.descendants(node => {
+	let task = 0;
+	const collect = (node: PmNode) => {
 		if (node.type.name === "gap") {
 			answers.push(node.attrs.answer);
 		}
+	};
+	doc.descendants(node => {
+		if (node.type.name === "task") {
+			task = node.attrs.restart ? 1 : task + 1;
+			if (!tasks || inTaskRanges(tasks, task)) {
+				node.descendants(collect);
+			}
+			return false;
+		}
+		if (!tasks) {
+			collect(node);
+		}
+		return true;
 	});
 	return [...new Set([...answers, ...extras].filter(Boolean))];
 }
@@ -803,7 +827,7 @@ export const SelfCheck = Node.create({
 	group: "block",
 	atom: true,
 	addAttributes() {
-		return { mode: { default: "pool" }, seed: { default: 1 }, pairs: { default: [] }, extras: { default: [] } };
+		return { mode: { default: "pool" }, seed: { default: 1 }, pairs: { default: [] }, extras: { default: [] }, tasks: { default: "" } };
 	},
 	parseHTML() {
 		return [{ tag: "div.self-check", getAttrs: element => JSON.parse(element.dataset.check ?? "{}") }];
@@ -839,6 +863,17 @@ export const SelfCheck = Node.create({
 				const lines = input.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 				setAttrs(editor, getPos, node.attrs.mode === "word" ? { pairs: lines.map(splitPair).filter(Boolean) } : { extras: lines });
 			});
+			const taskInput = tools.appendChild(document.createElement("input"));
+			taskInput.className = "self-check-tasks";
+			taskInput.placeholder = t("Tasks, such as 1-3, 5 (empty: whole sheet)");
+			taskInput.setAttribute("aria-label", taskInput.placeholder);
+			taskInput.addEventListener("change", () => {
+				const tasks = taskInput.value.replace(/\s/g, "");
+				if (!tasks || taskRangesPattern.test(tasks)) {
+					setAttrs(editor, getPos, { tasks });
+				}
+				taskInput.value = node.attrs.tasks;
+			});
 			const cell = (className: string, render: (element: HTMLElement) => void) => {
 				const element = document.createElement("span");
 				element.className = className;
@@ -846,7 +881,7 @@ export const SelfCheck = Node.create({
 				return element;
 			};
 			const show = () => {
-				const { mode, seed, pairs, extras } = node.attrs as { mode: string; seed: number; pairs: { answer: string; letter: string }[]; extras: string[] };
+				const { mode, seed, pairs, extras, tasks } = node.attrs as { mode: string; seed: number; pairs: { answer: string; letter: string }[]; extras: string[]; tasks: string };
 				const isWord = mode === "word";
 				const heading = isWord ? "Solution word:" : "These answers occur:";
 				dom.dataset.kind = mode;
@@ -856,9 +891,13 @@ export const SelfCheck = Node.create({
 					? shuffled(pairs, seed).map(pair => cell("self-check-pair", element => element.append(
 						cell("self-check-answer", answer => renderAnswer(answer, pair.answer)),
 						cell("self-check-letter", letter => letter.textContent = pair.letter))))
-					: shuffled(poolAnswers(editor.state.doc, extras), seed).map(answer => cell("self-check-answer", element => renderAnswer(element, answer))));
+					: shuffled(poolAnswers(editor.state.doc, extras, tasks), seed).map(answer => cell("self-check-answer", element => renderAnswer(element, answer))));
 				word.replaceChildren(...isWord ? pairs.map(pair => cell("self-check-box", box => box.textContent = pair.letter)) : []);
 				word.hidden = !isWord;
+				taskInput.hidden = isWord;
+				if (document.activeElement !== taskInput) {
+					taskInput.value = tasks;
+				}
 				input.placeholder = t(isWord ? "One answer = letter per line, in the order of the solution word" : "Extra wrong answers, one per line");
 				input.setAttribute("aria-label", input.placeholder);
 				if (document.activeElement !== input) {

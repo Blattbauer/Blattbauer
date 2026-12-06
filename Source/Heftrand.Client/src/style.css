@@ -3513,6 +3513,14 @@ body.dragging {
 	color: var(--solution);
 }
 
+.self-check-tools input {
+	flex: 1 1 100%;
+	min-width: 0;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	font: inherit;
+}
+
 .self-check-tools textarea {
 	flex: 1 1 14rem;
 	min-width: 0;

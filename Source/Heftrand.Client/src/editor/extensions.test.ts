@@ -1014,6 +1014,30 @@ describe("self-check", () => {
 		expect(markdown(), "the gaps are not stored in the block").toContain(":::selfcheck{seed=9}\n- 13\n:::");
 	});
 
+	it("collects only the gaps of the chosen tasks, as the sheet numbers them", () => {
+		load("Before [[0]].\n\n:::task\n[[1]]\n:::\n\n:::task\n[[2]]\n:::\n\n:::task{restart}\n[[3]]\n:::\n\n:::selfcheck{seed=4 tasks=1}\n:::\n");
+		const check = editor!.view.dom.querySelector<HTMLElement>(".self-check")!;
+		const answers = () => texts(check.querySelectorAll(".self-check-answer")).sort();
+		const tasks = check.querySelector<HTMLInputElement>(".self-check-tools input")!;
+
+		expect(answers(), "a restarted task counts as task 1 again, and gaps outside of tasks are left out").toEqual(["1", "3"]);
+		expect(tasks.value).toBe("1");
+
+		tasks.value = " 2 - 2 ";
+		tasks.dispatchEvent(new Event("change"));
+		expect(answers()).toEqual(["2"]);
+		expect(markdown()).toContain(":::selfcheck{seed=4 tasks=2-2}");
+
+		tasks.value = "two";
+		tasks.dispatchEvent(new Event("change"));
+		expect(tasks.value, "an entry that is no task numbers is undone").toBe("2-2");
+
+		tasks.value = "";
+		tasks.dispatchEvent(new Event("change"));
+		expect(answers()).toEqual(["0", "1", "2", "3"]);
+		expect(markdown()).toContain(":::selfcheck{seed=4}");
+	});
+
 	it("switches its mode and edits its pairs and extra answers with its tools", () => {
 		load(":::selfcheck{seed=2}\n:::\n");
 		const check = editor!.view.dom.querySelector<HTMLElement>(".self-check")!;

@@ -341,9 +341,10 @@ function isScore(node: MdNode): boolean {
  * The seed keeps the printed order the same across saves. Items with more than text and formulas are kept as they are.
  */
 function selfCheckOf(node: MdNode, source: string): JSONContent | undefined {
-	const { mode, seed = "1", ...other } = node.attributes ?? {};
+	const { mode, seed = "1", tasks, ...other } = node.attributes ?? {};
 	const [list, ...rest] = node.children ?? [];
-	if (Object.keys(other).length > 0 || (mode != null && mode !== "word") || !/^\d+$/.test(seed ?? "") || rest.length > 0 || (list && (list.type !== "list" || !isBulletList(list)))) {
+	if (Object.keys(other).length > 0 || (mode != null && mode !== "word") || !/^\d+$/.test(seed ?? "") || (tasks != null && !taskRangesPattern.test(tasks))
+		|| rest.length > 0 || (list && (list.type !== "list" || !isBulletList(list)))) {
 		return undefined;
 	}
 	const items = (list?.children ?? []).map(item => {
@@ -356,8 +357,11 @@ function selfCheckOf(node: MdNode, source: string): JSONContent | undefined {
 	if (items.some(item => !item) || pairs.some(pair => !pair)) {
 		return undefined;
 	}
-	return { type: "selfCheck", attrs: { mode: mode ?? "pool", seed: Number(seed), pairs, extras: mode === "word" ? [] : items } };
+	return { type: "selfCheck", attrs: { mode: mode ?? "pool", seed: Number(seed), pairs, extras: mode === "word" ? [] : items, tasks: tasks ?? "" } };
 }
+
+/** The tasks an answer pool collects its gaps from, such as `1-3,5`. */
+export const taskRangesPattern = /^\d+(-\d+)?(,\d+(-\d+)?)*$/;
 
 /** The letter follows the last `=`, as an answer may hold one itself, such as `x = 3 = L`. */
 export function splitPair(line: string): { answer: string; letter: string } | undefined {
@@ -801,7 +805,7 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			const items: string[] = word
 				? (node.attrs?.pairs ?? []).map((pair: { answer: string; letter: string }) => `${escapeAnswer(pair.answer)} = ${escapeText(pair.letter)}`)
 				: (node.attrs?.extras ?? []).map(escapeAnswer);
-			return container("selfcheck", [word ? "mode=word" : "", `seed=${node.attrs?.seed ?? 1}`], items.map(item => `- ${escapeLineStart(item)}`).join("\n"));
+			return container("selfcheck", [word ? "mode=word" : "", `seed=${node.attrs?.seed ?? 1}`, node.attrs?.tasks ? `tasks=${node.attrs.tasks}` : ""], items.map(item => `- ${escapeLineStart(item)}`).join("\n"));
 		}
 		case "gradingScale":
 			return `::grades{scale=${node.attrs?.scale}${node.attrs?.thresholds ? ` thresholds=${node.attrs.thresholds.join(",")}` : ""}}`;

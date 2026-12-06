@@ -566,6 +566,7 @@ const german: Record<string, string> = {
 	"These answers occur:": "Diese Antworten kommen vor:",
 	"One answer = letter per line, in the order of the solution word": "Eine Antwort = Buchstabe pro Zeile, in der Reihenfolge des Lösungsworts",
 	"Extra wrong answers, one per line": "Zusätzliche falsche Antworten, eine pro Zeile",
+	"Tasks, such as 1-3, 5 (empty: whole sheet)": "Aufgaben, z. B. 1-3, 5 (leer: ganzes Blatt)",
 	"Correct answer": "Richtige Antwort",
 	"Formula (LaTeX)": "Formel (LaTeX)",
 	"Formula in LaTeX": "Formel in LaTeX",
