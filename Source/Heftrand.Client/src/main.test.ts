@@ -710,6 +710,16 @@ describe("text format", () => {
 		expect(editor.getJSON().content![0].content![1].marks).toEqual([{ type: "underline" }]);
 	});
 
+	it("sets text in a heading back to black, as headings take the header color", () => {
+		editor.commands.setContent("<h2>Fractions</h2>");
+		editor.commands.setTextSelection({ from: 1, to: 10 });
+
+		click("#color-menu [data-color=black]");
+
+		expect(element("color-value").dataset.color).toBe("black");
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("## :color[Fractions]{c=black}\n");
+	});
+
 	it("links the selected text or adds the address as a link, and removes a link again", async () => {
 		editor.commands.setContent("<p>Watch the video.</p>");
 		editor.commands.setTextSelection({ from: 11, to: 16 });

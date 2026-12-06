@@ -20,3 +20,16 @@ describe("solution switch", () => {
 		expect(rules.findLast(rule => rule.selectorText === ".solution-steps")?.style.borderLeft).toContain("var(--solution)");
 	});
 });
+
+describe("headings", () => {
+	it("take the header color of the sheet, and the blue of sheets without one", () => {
+		const colorOf = (header: string) => rules.find(rule => rule.selectorText.includes(`.sheet[data-header-color="${header}"] :is(`) && rule.selectorText.includes(".ProseMirror h2"))?.style.getPropertyValue("--text-color").trim();
+
+		expect(color(".ProseMirror h2")).toBe("var(--text-color, var(--sheet-accent))");
+		expect(["blue", "green", "red", "orange", "purple", "gray"].map(colorOf)).toEqual(["#2f6fdb", "#2e7d32", "#c0392b", "#d9730d", "#7b3fb5", "#5f6b7a"]);
+	});
+
+	it("can have text set back to black, in the color of body text", () => {
+		expect(rules.find(rule => rule.selectorText === '[data-color="black"]')?.style.getPropertyValue("--text-color").trim()).toBe("var(--ink)");
+	});
+});

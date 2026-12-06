@@ -493,6 +493,7 @@ const german: Record<string, string> = {
 	"Red": "Rot",
 	"Orange": "Orange",
 	"Purple": "Lila",
+	"Black": "Schwarz",
 	"Title": "Titel",
 	"Subheadline, for example Mathematics · Numbers · Grade 7": "Unterzeile, zum Beispiel Mathematik · Zahlen · 7. Klasse",
 	"Select this block": "Diesen Block auswählen",

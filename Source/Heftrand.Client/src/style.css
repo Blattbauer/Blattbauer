@@ -2021,7 +2021,7 @@ button.primary:hover {
 .ProseMirror h2 {
 	margin: 1.5rem 0 0.5rem;
 	font-size: 1.2rem;
-	color: var(--sheet-accent);
+	color: var(--text-color, var(--sheet-accent));
 	border-bottom: 1px solid var(--ink);
 }
 
@@ -5240,33 +5240,37 @@ body.dragging {
 	print-color-adjust: exact;
 }
 
+[data-color="black"] {
+	--text-color: var(--ink);
+}
+
 [data-color="red"],
-.sheet[data-header-color="red"] :is(.score, .stamp-card) {
+.sheet[data-header-color="red"] :is(.score, .stamp-card, .ProseMirror h2) {
 	--text-color: #c0392b;
 }
 
 [data-color="blue"],
-.sheet[data-header-color="blue"] :is(.score, .stamp-card) {
+.sheet[data-header-color="blue"] :is(.score, .stamp-card, .ProseMirror h2) {
 	--text-color: #2f6fdb;
 }
 
 [data-color="green"],
-.sheet[data-header-color="green"] :is(.score, .stamp-card) {
+.sheet[data-header-color="green"] :is(.score, .stamp-card, .ProseMirror h2) {
 	--text-color: #2e7d32;
 }
 
 [data-color="orange"],
-.sheet[data-header-color="orange"] :is(.score, .stamp-card) {
+.sheet[data-header-color="orange"] :is(.score, .stamp-card, .ProseMirror h2) {
 	--text-color: #d9730d;
 }
 
 [data-color="purple"],
-.sheet[data-header-color="purple"] :is(.score, .stamp-card) {
+.sheet[data-header-color="purple"] :is(.score, .stamp-card, .ProseMirror h2) {
 	--text-color: #7b3fb5;
 }
 
 [data-color="gray"],
-.sheet[data-header-color="gray"] :is(.score, .stamp-card) {
+.sheet[data-header-color="gray"] :is(.score, .stamp-card, .ProseMirror h2) {
 	--text-color: #5f6b7a;
 }
 
@@ -5277,6 +5281,14 @@ body.dragging {
 	height: 0.9rem;
 	border-radius: 50%;
 	background: var(--text-color, var(--ink));
+}
+
+/* Default takes the color around the text, the header color in a heading, so it must not look like black. */
+#color-menu [data-color=""] .swatch,
+#color-value[data-color=""],
+#header-color-menu [data-header-color=""] .swatch {
+	border: 1.5px solid var(--muted);
+	background: transparent;
 }
 
 .text-size[data-size="small"] {

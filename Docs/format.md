@@ -40,7 +40,7 @@ An optional YAML block at the top.
 |---|---|
 | `title` | Title of the worksheet, shown in the page header. |
 | `subtitle` | Subheadline, shown below the title, for example `Mathematik · Zahlen · M 7`. |
-| `color` | Background of the page header: `blue`, `green`, `red`, `orange`, `purple` or `gray`, with white text. Without it the header has no background. |
+| `color` | Background of the page header: `blue`, `green`, `red`, `orange`, `purple` or `gray`, with white text, and headings in the same color. Without it the header has no background and headings are blue. |
 | `font` | Font of the worksheet: `andika`, with the letters as children learn to write them, or `playpen`, which looks handwritten. Without it the worksheet is set in Atkinson Hyperlegible Next. |
 | `footer` | Text printed at the bottom of every page. `{page}` and `{pages}` become the page number and the number of pages, for example `Seite {page} / {pages}`. |
 | `subject` | Subject, used to find worksheets. Not printed. |
@@ -101,7 +101,7 @@ Backgrounds, patterns and icons are printed even when the browser leaves out bac
 | Bold, italic | `**bold**`, `*italic*` | |
 | Underline | `:u[text]` | |
 | Highlight | `:mark[text]` | A marker-pen background. |
-| Color | `:color[text]{c=red}` | `red`, `blue`, `green`, `orange` or `purple`. |
+| Color | `:color[text]{c=red}` | `black`, `red`, `blue`, `green`, `orange` or `purple`. `black` sets text in a heading back to black, which otherwise takes the header color. |
 | Size | `:small[text]`, `:large[text]` | |
 | Formula | `$\frac{1}{2}$` | LaTeX, rendered with KaTeX. |
 | Gap | `[[answer]]` | A blank on the worksheet, filled with the answer on the solution sheet. Formulas in the answer stand between `$` signs, for example `[[$\frac{5}{6}$]]`. `[[answer]]{width=4}` gives the blank a fixed width of 1 to 18 cm in steps of 0.5, so it does not give away the length of the answer. |
