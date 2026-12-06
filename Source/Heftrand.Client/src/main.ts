@@ -628,6 +628,7 @@ async function newWorksheet(folder: string) {
 	if (!name || !slug) {
 		return;
 	}
+	hideLibrary();
 	const file = `${folder ? `${folder}/` : ""}${slug}.md`;
 	if ((await repository.listWorksheets()).includes(file)) {
 		await open(file);
@@ -674,6 +675,7 @@ async function copyWorksheet(file: string) {
 	if (!name || !slug) {
 		return;
 	}
+	hideLibrary();
 	const copy = await unusedFileName(folderOf(file), slug);
 	await queue(() => repository!.write(copy, serializeWorksheet({ ...original, meta: { ...original.meta, title: name.trim() } })));
 	await open(copy);

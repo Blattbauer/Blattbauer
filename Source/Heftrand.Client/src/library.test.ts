@@ -229,12 +229,12 @@ describe("library", () => {
 			expect(actions.move).not.toHaveBeenCalled();
 		});
 
-		it("copies a worksheet and closes", () => {
+		it("copies a worksheet and stays open behind the name prompt", () => {
 			choose("Forces", "copy");
 
 			expect(actions.copy).toHaveBeenCalledWith("Physics/forces.md");
 			expect(actions.open).not.toHaveBeenCalled();
-			expect(isLibraryOpen()).toBe(false);
+			expect(isLibraryOpen()).toBe(true);
 		});
 
 		it("deletes a worksheet and stays open", () => {
@@ -252,7 +252,7 @@ describe("library", () => {
 		newButton().click();
 
 		expect(actions.create).toHaveBeenCalledWith("");
-		expect(isLibraryOpen()).toBe(false);
+		expect(isLibraryOpen()).toBe(true);
 	});
 
 	it("creates a new worksheet in the selected folder", () => {

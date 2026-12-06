@@ -516,10 +516,7 @@ reset.addEventListener("click", () => {
 	}
 	render();
 });
-newButton.addEventListener("click", () => {
-	hideLibrary();
-	actions.create(folder);
-});
+newButton.addEventListener("click", () => actions.create(folder));
 entryMenu.addEventListener("click", async event => {
 	const action = (event.target as HTMLElement).closest("button")?.dataset.action;
 	const entry = menuEntry;
@@ -532,11 +529,8 @@ entryMenu.addEventListener("click", async event => {
 		if (target !== null && target !== entry.folder) {
 			actions.move(entry.file, target);
 		}
-	} else if (action === "copy") {
-		hideLibrary();
-		actions.copy(entry.file);
 	} else {
-		actions[action as "rename" | "delete"](entry.file);
+		actions[action as "rename" | "copy" | "delete"](entry.file);
 	}
 });
 document.getElementById("library-close")!.addEventListener("click", hideLibrary);
