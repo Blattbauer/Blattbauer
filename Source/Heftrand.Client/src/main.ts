@@ -14,6 +14,7 @@ import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSourc
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { setStampCardFile, setStampCardSource, stampCardsLoaded } from "./editor/stamp-card";
 import { enableSlashMenu } from "./editor/slash-menu";
+import { enableTemplateMenu } from "./editor/template-menu";
 import { showTableTools } from "./editor/table";
 import { enableTextTools } from "./editor/text-tools";
 import { addressOf, fileInAddress } from "./address";
@@ -1189,7 +1190,7 @@ const slashMenuKey = enableSlashMenu(editor, () => [
 	const menu = element(source.getAttribute("popovertarget")!);
 	menuAnchor = caret(editor.state.selection.from);
 	menu.showPopover();
-	menu.querySelector("button")!.focus();
+	menu.querySelector("input")!.focus();
 });
 
 /** Applies a mark with one attribute, or removes it for the empty value that stands for the default. */
@@ -1220,36 +1221,19 @@ for (const menu of templateMenus) {
 			menuAnchor = undefined;
 		}
 	});
-	/** The templates lie in rows of three, so the arrow keys move through the grid. Opened from the slash menu, Escape goes back to where the cursor was. */
+	/** Opened from the slash menu, Escape goes back to where the cursor was. */
 	menu.addEventListener("keydown", event => {
-		const templates = [...menu.querySelectorAll<HTMLButtonElement>("button")];
-		const index = templates.indexOf(document.activeElement as HTMLButtonElement);
-		const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 } as Record<string, number>)[event.key];
 		if (event.key === "Escape" && menuAnchor) {
 			event.preventDefault();
 			menu.hidePopover();
 			editor.view.focus();
-		} else if (step && index >= 0) {
-			event.preventDefault();
-			templates[Math.max(0, Math.min(templates.length - 1, index + step))].focus();
 		}
 	});
 }
-function templateButton(menu: HTMLElement, name: string, preview: string, content: JSONContent) {
-	const button = document.createElement("button");
-	const previewElement = button.appendChild(document.createElement("span"));
-	previewElement.className = "figure-preview";
-	previewElement.innerHTML = preview;
-	button.append(t(name));
-	button.addEventListener("mousedown", event => event.preventDefault());
-	button.addEventListener("click", () => {
-		menu.hidePopover();
-		insertInTaskOrAfter(content);
-	});
-	return button;
-}
-figureMenu.append(...figureTemplates.map(template => templateButton(figureMenu, template.name, renderFigure(parseFigure(template.source)), { type: "figure", attrs: { source: template.source } })));
-mathsMenu.append(...mathsTemplates.map(({ name, kind, data }) => templateButton(mathsMenu, name, renderMaths(kind, data), { type: "maths", attrs: { kind, data } })));
+enableTemplateMenu(figureMenu, figureTemplates.map(({ source, ...template }) => ({ ...template, preview: renderFigure(parseFigure(source)), content: { type: "figure", attrs: { source } } })),
+	"Search, e.g. angle, parabola, cube", insertInTaskOrAfter);
+enableTemplateMenu(mathsMenu, mathsTemplates.map(({ kind, data, ...template }) => ({ ...template, preview: renderMaths(kind, data), content: { type: "maths", attrs: { kind, data } } })),
+	"Search, e.g. fraction, clock, number wall", insertInTaskOrAfter);
 
 function showTextStyle() {
 	for (const button of document.querySelectorAll<HTMLElement>("[data-format]")) {

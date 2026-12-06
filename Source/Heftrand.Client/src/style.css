@@ -3808,11 +3808,14 @@ body.dragging {
 	color: var(--muted);
 }
 
-#maths-menu .figure-preview {
-	zoom: 0.2;
+#maths-menu .template .figure-preview {
+	width: 22rem;
+	height: 16rem;
+	overflow: hidden;
+	zoom: 0.14;
 }
 
-#maths-menu .figure-preview > svg {
+#maths-menu .template .figure-preview > svg {
 	width: auto;
 	height: 16rem;
 }
@@ -4641,20 +4644,108 @@ body.dragging {
 	margin: -0.5rem 0 0.9rem;
 }
 
-.figure-menu:popover-open {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 0.35rem;
-	width: 27rem;
+.template-menu:popover-open {
+	display: flex;
+	flex-direction: column;
+	width: 26rem;
+	max-height: min(34rem, 80vh);
+	padding: 0;
+	overflow: hidden;
 }
 
-.figure-menu button {
-	flex-direction: column;
-	justify-content: flex-end;
+.template-search {
+	margin: 0.5rem;
+	padding: 0.45rem 0.6rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	font: inherit;
+	color: var(--ink);
+}
+
+.template-start {
+	padding: 0 0.5rem 0.5rem;
+	border-bottom: 1px solid var(--line);
+}
+
+.template-row {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
 	gap: 0.3rem;
-	padding: 0.5rem 0.3rem;
-	font-size: 0.8rem;
+}
+
+.template-menu h3 {
+	margin: 0.5rem 0.4rem 0.25rem;
+	color: var(--muted);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.template-start h3 {
+	margin-top: 0;
+}
+
+.template-list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 0.35rem 0.35rem;
+}
+
+.template-list .template {
+	width: 100%;
+	gap: 0.75rem;
+	padding: 0.2rem 0.4rem;
+	border-color: transparent;
+	text-align: left;
+}
+
+.template-list .template > span:last-of-type {
+	flex: 1;
+}
+
+.template small {
+	color: var(--muted);
+	font-size: 0.75rem;
+}
+
+.template.first {
+	background: var(--hover);
+}
+
+.template-row .template {
+	flex-direction: column;
+	gap: 0.2rem;
+	padding: 0.35rem 0.2rem;
+	font-size: 0.75rem;
 	text-align: center;
+}
+
+.template .figure-preview {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 3.2rem;
+	height: 2.2rem;
+}
+
+.template .figure-preview > svg {
+	width: 100%;
+	height: 100%;
+}
+
+.template-row .figure-preview {
+	width: 100%;
+	border: 1px dashed var(--line);
+	border-radius: 4px;
+}
+
+.template-keys {
+	margin: 0;
+	padding: 0.35rem 0.6rem;
+	border-top: 1px solid var(--line);
+	color: var(--muted);
+	font-size: 0.75rem;
 }
 
 .image-menu {
@@ -4751,12 +4842,6 @@ body.dragging {
 	color: var(--muted);
 	font-size: 0.8rem;
 	text-align: center;
-}
-
-.figure-preview svg {
-	width: auto;
-	max-width: 100%;
-	height: 3.2rem;
 }
 
 .qr svg {

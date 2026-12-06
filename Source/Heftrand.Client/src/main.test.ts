@@ -1105,21 +1105,20 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["figure", "paragraph"]);
 	});
 
-	it("moves the focus into the figure templates opened from the slash menu and goes back to the cursor with Escape", () => {
+	it("moves the focus into the search of the figure templates opened from the slash menu and goes back to the cursor with Escape", () => {
 		const figureMenu = document.getElementById("figure-menu")!;
-		const templates = [...figureMenu.querySelectorAll<HTMLButtonElement>("button")];
+		const search = figureMenu.querySelector("input")!;
 		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
 		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
 		editor.commands.insertContent("/");
 		editor.commands.insertContent("fig");
 		press(editor.view.dom, "Enter");
 
-		expect(document.activeElement).toBe(templates[0]);
-		press(templates[0], "ArrowDown");
-		expect(document.activeElement).toBe(templates[3]);
-		press(templates[3], "ArrowLeft");
-		expect(document.activeElement).toBe(templates[2]);
-		const escape = press(templates[2], "Escape");
+		expect(document.activeElement).toBe(search);
+		press(search, "ArrowDown");
+		const first = figureMenu.querySelector(".template")!;
+		expect(document.activeElement).toBe(first);
+		const escape = press(first, "Escape");
 
 		expect(escape.defaultPrevented).toBe(true);
 		expect("popoverOpen" in figureMenu.dataset).toBe(false);
@@ -1136,8 +1135,9 @@ describe("blocks menu", () => {
 		press(editor.view.dom, "Enter");
 
 		expect("popoverOpen" in mathsMenu.dataset).toBe(true);
-		expect([...mathsMenu.querySelectorAll("button")].map(button => button.lastChild!.textContent)).toEqual(["Hundred square", "Place-value table", "Number wall", "Arithmetic chain",
-			"Arithmetic triangle", "Magic square", "Fraction bar", "Fraction circle", "Clock face"]);
+		expect(document.activeElement).toBe(mathsMenu.querySelector("input"));
+		expect([...mathsMenu.querySelectorAll(".template-list > *")].map(item => item.lastChild!.textContent)).toEqual(["Numbers", "Hundred square", "Place-value table", "Calculating", "Number wall", "Arithmetic chain",
+			"Arithmetic triangle", "Magic square", "Fractions", "Fraction bar", "Fraction circle", "Time", "Clock face"]);
 		[...mathsMenu.querySelectorAll<HTMLButtonElement>("button")].find(button => button.lastChild!.textContent === "Number wall")!.click();
 
 		expect("popoverOpen" in mathsMenu.dataset).toBe(false);

@@ -107,17 +107,17 @@ function renderClock(data: MathsData): string {
 	return `<svg class="maths-clock" viewBox="-51 -51 102 102"><circle class="maths-line" r="50"/><g class="maths-line">${ticks.join("")}</g>${numbers.join("")}${hands}<circle r="2"/></svg>`;
 }
 
-/** The formats of the "Primary maths" menu, each with an example the teacher changes. */
-export const mathsTemplates: { name: string; kind: MathsKind; data: MathsData }[] = [
-	{ name: "Hundred square", kind: "hundred", data: { hide: "4 17 28 46 63 81 95" } },
-	{ name: "Place-value table", kind: "placevalue", data: { places: "7", decimals: "0", rows: "3" } },
-	{ name: "Number wall", kind: "numberwall", data: { base: "4 7 2", hide: "3 4 5" } },
-	{ name: "Arithmetic chain", kind: "chain", data: { start: "5", ops: "+3 *2 -6 :2", hide: "1 2 3 4" } },
-	{ name: "Arithmetic triangle", kind: "triangle", data: { inner: "4 7 9", hide: "3 4 5" } },
-	{ name: "Magic square", kind: "magic", data: { numbers: "2 7 6 9 5 1 4 3 8", hide: "1 3 5 7" } },
-	{ name: "Fraction bar", kind: "fraction", data: { shape: "bar", parts: "4", shaded: "1" } },
-	{ name: "Fraction circle", kind: "fraction", data: { shape: "circle", parts: "4", shaded: "1" } },
-	{ name: "Clock face", kind: "clock", data: { time: "3:45" } },
+/** The formats of the "Primary maths" menu by group, each with an example the teacher changes; the keywords, in English and German, are only searched and never shown. */
+export const mathsTemplates: { name: string; group: string; keywords: string; kind: MathsKind; data: MathsData }[] = [
+	{ name: "Hundred square", group: "Numbers", keywords: "100 hunderterfeld", kind: "hundred", data: { hide: "4 17 28 46 63 81 95" } },
+	{ name: "Place-value table", group: "Numbers", keywords: "ones einer tens zehner hundreds hunderter decimal dezimal", kind: "placevalue", data: { places: "7", decimals: "0", rows: "3" } },
+	{ name: "Number wall", group: "Calculating", keywords: "pyramid pyramide addition plus", kind: "numberwall", data: { base: "4 7 2", hide: "3 4 5" } },
+	{ name: "Arithmetic chain", group: "Calculating", keywords: "steps schritte operations", kind: "chain", data: { start: "5", ops: "+3 *2 -6 :2", hide: "1 2 3 4" } },
+	{ name: "Arithmetic triangle", group: "Calculating", keywords: "addition plus", kind: "triangle", data: { inner: "4 7 9", hide: "3 4 5" } },
+	{ name: "Magic square", group: "Calculating", keywords: "sum summe puzzle rätsel", kind: "magic", data: { numbers: "2 7 6 9 5 1 4 3 8", hide: "1 3 5 7" } },
+	{ name: "Fraction bar", group: "Fractions", keywords: "part teil anteil", kind: "fraction", data: { shape: "bar", parts: "4", shaded: "1" } },
+	{ name: "Fraction circle", group: "Fractions", keywords: "part teil anteil", kind: "fraction", data: { shape: "circle", parts: "4", shaded: "1" } },
+	{ name: "Clock face", group: "Time", keywords: "hours stunden minutes minuten", kind: "clock", data: { time: "3:45" } },
 ];
 
 /** The values the teacher sets for each kind, in the order of the tools. */
