@@ -116,6 +116,7 @@ describe("first worksheet", () => {
 	it("invites to start writing in an empty repository", () => {
 		expect(status()).toBe("Connected. Start writing your first worksheet");
 		expect(element("file-name").textContent).toBe("No worksheet");
+		expect(document.title).toBe("Blattbauer");
 	});
 
 	it("saves what is written before a worksheet was created, named after its title", async () => {
@@ -244,6 +245,7 @@ describe("library", () => {
 		await until(() => element("file-name").textContent === "Forces", "opening the worksheet");
 
 		expect(element("library").hidden).toBe(true);
+		expect(document.title, "the tab and the browser history name the open worksheet").toBe("Forces – Blattbauer");
 		expect(element("file-folder").textContent).toBe("Physics");
 		expect(element<HTMLInputElement>("title").value).toBe("Forces");
 		expect(details.folder.value).toBe("Physics");

@@ -290,7 +290,9 @@ async function open(file: string, step = true) {
 /** Refreshes everything that lists the worksheets: the name in the header, the address, the suggestions in the details and the library. */
 async function showFiles() {
 	showInAddress(currentFile);
-	element("file-name").textContent = currentFile ? (title.value.trim() || fileName(currentFile)) : t("No worksheet");
+	const name = currentFile ? (title.value.trim() || fileName(currentFile)) : undefined;
+	element("file-name").textContent = name ?? t("No worksheet");
+	document.title = name ? `${name} – Blattbauer` : "Blattbauer";
 	element("start").hidden = currentFile !== undefined || !repository;
 	element("file-folder").textContent = folderOf(currentFile).split("/").join(" / ");
 	const entries = await catalog();
