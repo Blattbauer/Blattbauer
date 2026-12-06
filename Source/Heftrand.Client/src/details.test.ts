@@ -119,6 +119,22 @@ describe("details", () => {
 		expect(written).toEqual({});
 	});
 
+	it("shows, writes and removes the font of the worksheet, also one the panel does not offer", () => {
+		const written: Record<string, unknown> = { font: "comic" };
+		details.showDetails(written, "");
+		expect(field<HTMLSelectElement>("font").value).toBe("comic");
+
+		field<HTMLSelectElement>("font").value = "playpen";
+		fire(field("font"), "change");
+		details.applyDetail(written, "font");
+		expect(changes).toEqual(["font"]);
+		expect(written).toEqual({ font: "playpen" });
+
+		field<HTMLSelectElement>("font").value = "";
+		details.applyDetail(written, "font");
+		expect(written).toEqual({});
+	});
+
 	it("keeps a value the panel cannot show when another detail changes", () => {
 		const written: Record<string, unknown> = { grade: "5-6", difficulty: "tricky" };
 		details.showDetails(written, "");

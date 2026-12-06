@@ -60,7 +60,7 @@ jobs:
           fi
           echo "Uploading:"
           echo "$changed"
-          echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Heftrand</title><p>Heftrand is being updated and will be back in a minute.</p></html>' > "$RUNNER_TEMP/app_offline.htm"
+          echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Blattbauer</title><p>Blattbauer is being updated and will be back in a minute.</p></html>' > "$RUNNER_TEMP/app_offline.htm"
           # The endpoints manifest only lists the editor files and their dates, so it changes with every build without needing a restart.
           stop_app=$(grep -v -e '^wwwroot/' -e '\.staticwebassets\.endpoints\.json$' <<< "$changed" || true)
           {

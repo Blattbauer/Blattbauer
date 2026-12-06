@@ -1,9 +1,9 @@
-# Heftrand
+# Blattbauer
 
 A WYSIWYG editor for worksheets. Teachers build worksheets from blocks (tasks with points, gap texts, multiple choice, tables, formulas, images and more), keep them as human-readable Markdown in their own Git repository and print them as PDF, with or without solutions.
 
 - **Web app, offline first:** the editor works in the browser and keeps a local Git clone, so it works without a connection and syncs when it is back.
-- **Your repository:** worksheets live in a repository of the teacher's choice, for example on GitHub. Heftrand stores no worksheets itself.
+- **Your repository:** worksheets live in a repository of the teacher's choice, for example on GitHub. Blattbauer stores no worksheets itself.
 - **Server:** an ASP.NET Core app (.NET 10) that serves the editor and relays Git traffic to GitHub, which does not accept Git requests from browsers directly. It keeps no data.
 
 The worksheet format is described in [Docs/format.md](Docs/format.md).
@@ -27,7 +27,7 @@ dotnet run --project Source/Heftrand.Web
 
 While working on the editor, run `npm run dev` in `Source/Heftrand.Client` next to the server: Vite reloads the editor on every change and forwards `/git-proxy` to the server.
 
-To connect a repository, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to that repository only and the permission *Contents: Read and write*. Heftrand keeps the token in the browser's local storage.
+To connect a repository, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to that repository only and the permission *Contents: Read and write*. Blattbauer keeps the token in the browser's local storage.
 
 ## Tests
 

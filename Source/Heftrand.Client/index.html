@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Heftrand</title>
+	<title>Blattbauer</title>
 	<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body data-mode="solution">
@@ -119,7 +119,7 @@
 		<symbol id="i-formula" viewBox="0 0 24 24"><path d="M14 4h-1a3 3 0 0 0-3 3v10a3 3 0 0 1-3 3H6M7 11h7M15 13l5 5M20 13l-5 5"/></symbol>
 	</svg>
 	<header class="toolbar">
-		<button id="open-settings" class="brand" title="About Heftrand and settings"><img class="brand-icon" src="/favicon.svg" alt=""><span class="brand-name" aria-hidden="true">Heft<span class="brand-accent">rand</span></span></button>
+		<button id="open-settings" class="brand" title="About Blattbauer and settings"><img class="brand-icon" src="/favicon.svg" alt=""></button>
 		<button id="file-button" class="file-button" title="Library: find and open worksheets">
 			<span class="library-icon"><svg class="icon"><use href="#i-library"/></svg></span>
 			<span class="file-title"><span id="file-folder" class="file-folder"></span><span id="file-name">No worksheet</span></span>
@@ -143,7 +143,7 @@
 		<button class="narrowest-only" data-command="undo"><svg class="icon"><use href="#i-undo"/></svg>Undo<kbd>Ctrl+Z</kbd></button>
 		<button class="narrowest-only" data-command="redo"><svg class="icon"><use href="#i-redo"/></svg>Redo<kbd>Ctrl+Y</kbd></button>
 		<button data-click="print"><svg class="icon"><use href="#i-print"/></svg>Print or save as PDF</button>
-		<button data-click="open-settings"><svg class="icon"><use href="#i-settings"/></svg>About Heftrand and settings</button>
+		<button data-click="open-settings"><svg class="icon"><use href="#i-settings"/></svg>About Blattbauer and settings</button>
 	</div>
 	<div id="print-menu" class="menu print-menu" popover>
 		<fieldset>
@@ -309,7 +309,7 @@
 					<button popovertarget="figure-menu" title="Figure: geometry, graphs and charts"><svg class="icon"><use href="#i-figure"/></svg><span>Figure</span></button>
 					<button data-command="arithmetic" title="Written calculation in squares: addition, subtraction, multiplication and division"><svg class="icon"><use href="#i-arithmetic"/></svg><span>Written calculation</span></button>
 					<button popovertarget="maths-menu" title="Primary maths: hundred square, number wall, clock and more"><svg class="icon"><use href="#i-maths"/></svg><span>Primary maths</span></button>
-					<button data-command="exercises" title="Exercise set: Heftrand fills in the numbers"><svg class="icon"><use href="#i-exercises"/></svg><span>Exercise set</span></button>
+					<button data-command="exercises" title="Exercise set: Blattbauer fills in the numbers"><svg class="icon"><use href="#i-exercises"/></svg><span>Exercise set</span></button>
 				</div>
 			</section>
 			<section class="block-group" data-group="grading">
@@ -543,7 +543,14 @@
 							<option value="en" lang="en">English</option>
 						</select>
 					</div>
-					<p id="language-info" class="menu info" popover>Printed words are hyphenated by the rules of this language. New point summaries start with texts in this language, or in the language of Heftrand when it is not set.</p>
+					<p id="language-info" class="menu info" popover>Printed words are hyphenated by the rules of this language. New point summaries start with texts in this language, or in the language of Blattbauer when it is not set.</p>
+					<label>Font
+						<select name="font">
+							<option value="">Atkinson Hyperlegible Next</option>
+							<option value="andika">Andika</option>
+							<option value="playpen">Playpen Sans</option>
+						</select>
+					</label>
 					<div class="field"><span id="footer-label" class="field-label">Footer</span><input name="footer" aria-labelledby="footer-label"></div>
 				</details>
 				<datalist id="topic-suggestions"></datalist>
@@ -554,7 +561,7 @@
 		<header class="settings-header">
 			<img class="brand-icon" src="/favicon.svg" alt="">
 			<div>
-				<h2 id="settings-title" class="brand-name">Heft<span class="brand-accent">rand</span></h2>
+				<h2 id="settings-title" class="brand-name">Blatt<span class="brand-accent">bauer</span></h2>
 				<p id="version" class="version"></p>
 			</div>
 		</header>
@@ -567,7 +574,7 @@
 		</fieldset>
 		<h3>Storage location</h3>
 		<div id="first-start" class="start-choice">
-			<p>Heftrand keeps your worksheets in a storage location of your own on GitHub. You can also try it first without one.</p>
+			<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub. You can also try it first without one.</p>
 			<button id="try-first" class="primary">Try it first</button>
 			<p class="hint">Your worksheets stay only in this browser. You can connect GitHub later.</p>
 			<button id="connect-github"><svg class="icon"><use href="#i-github"/></svg>Connect with GitHub</button>
@@ -575,7 +582,7 @@
 		<div id="browser-only" class="start-choice">
 			<p>Your worksheets are only in this browser. Connect GitHub to keep them safe and use them on other devices.</p>
 			<button id="connect-later"><svg class="icon"><use href="#i-github"/></svg>Connect with GitHub</button>
-			<p class="hint">Heftrand moves your worksheets into the storage location if it is still empty.</p>
+			<p class="hint">Blattbauer moves your worksheets into the storage location if it is still empty.</p>
 		</div>
 		<div id="connection" class="connection">
 			<svg class="icon github" aria-label="GitHub" role="img"><use href="#i-github"/></svg>
@@ -586,13 +593,13 @@
 			<button id="edit-connection"><svg class="icon"><use href="#i-edit"/></svg>Edit</button>
 		</div>
 		<form id="connection-form">
-			<p>Heftrand keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
+			<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
 			<label>Address of the storage location<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of the storage location on GitHub, for example https://github.com/you/worksheets" required></label>
 			<label>Access token<input name="token" type="password" required></label>
 			<p class="hint">How to get an access token on GitHub:</p>
 			<ol class="hint token-steps">
 				<li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Open the page for a new token on GitHub</a></li>
-				<li>Enter Heftrand as “Token name” and choose an “Expiration” date.</li>
+				<li>Enter Blattbauer as “Token name” and choose an “Expiration” date.</li>
 				<li>Under “Repository access”, choose “Only select repositories” and select your storage location.</li>
 				<li>Under “Permissions”, add “Contents” and set its access to “Read and write”.</li>
 				<li>Click “Generate token”, copy the token and paste it as the access token. GitHub shows it only once.</li>
@@ -605,7 +612,7 @@
 				<button class="primary">Connect</button>
 			</div>
 		</form>
-		<h3>About Heftrand</h3>
+		<h3>About Blattbauer</h3>
 		<p class="about">Free software under the MIT license.</p>
 		<p class="about about-links"><a href="https://github.com/Heftrand/Heftrand" target="_blank" rel="noopener">Source code on GitHub</a><button id="show-licenses" type="button" class="link-button">Licenses of the libraries used</button></p>
 	</div>
@@ -614,7 +621,7 @@
 			<h2 id="licenses-title">Licenses of the libraries used</h2>
 			<button id="licenses-close" class="icon-button" title="Close (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
 		</header>
-		<p class="about">Heftrand uses these open source libraries under the following licenses.</p>
+		<p class="about">Blattbauer uses these open source libraries under the following licenses.</p>
 		<div id="licenses-list" class="licenses-list"></div>
 	</dialog>
 	<dialog id="version-preview" class="version-preview" aria-labelledby="version-preview-title">

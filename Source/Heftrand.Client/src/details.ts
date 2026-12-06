@@ -1,7 +1,7 @@
 import { footerField, pageBlocks } from "./footer-field";
 import { t } from "./i18n";
 
-export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "language" | "footer";
+export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "language" | "font" | "footer";
 
 const form = document.getElementById("details") as HTMLFormElement;
 const chips = document.getElementById("topics")!;
@@ -9,6 +9,7 @@ const topicInput = document.getElementById("topic-input") as HTMLInputElement;
 const field = <T extends HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(name: string) => form.elements.namedItem(name) as T;
 const grade = field<HTMLSelectElement>("grade");
 const language = field<HTMLSelectElement>("language");
+const font = field<HTMLSelectElement>("font");
 const listeners: ((key: DetailKey) => void)[] = [];
 const closedSectionsKey = "heftrand.closed-detail-sections";
 const folderMenu = document.getElementById("folder-menu")!;
@@ -70,6 +71,11 @@ export function showDetails(meta: Record<string, unknown>, folder: string) {
 		language.add(new Option(worksheetLanguage, worksheetLanguage));
 	}
 	language.value = worksheetLanguage;
+	const worksheetFont = typeof meta.font === "string" ? meta.font : "";
+	if (![...font.options].some(option => option.value === worksheetFont)) {
+		font.add(new Option(worksheetFont, worksheetFont));
+	}
+	font.value = worksheetFont;
 	field<HTMLInputElement>("footer").value = typeof meta.footer === "string" ? meta.footer : "";
 	showFooter();
 	showTopics();
@@ -90,6 +96,7 @@ function showSummaries() {
 		library: [field<HTMLTextAreaElement>("description").value],
 		printout: [
 			language.value && language.selectedOptions[0].textContent,
+			font.value && font.selectedOptions[0].textContent,
 			field<HTMLInputElement>("footer").value && t("Footer"),
 		],
 	};
@@ -110,6 +117,7 @@ export function applyDetail(meta: Record<string, unknown>, key: Exclude<DetailKe
 		topics: topics.length > 0 ? [...topics] : undefined,
 		description: field<HTMLTextAreaElement>("description").value.trim() || undefined,
 		language: language.value || undefined,
+		font: font.value || undefined,
 		footer: field<HTMLInputElement>("footer").value.trim() || undefined,
 	}[key];
 	if (value === undefined) {
@@ -264,7 +272,7 @@ topicInput.addEventListener("keydown", event => {
 topicInput.addEventListener("change", addTopic);
 form.addEventListener("change", event => {
 	const name = (event.target as HTMLInputElement).name;
-	if (name === "folder" || name === "grade" || name === "difficulty" || name === "language") {
+	if (name === "folder" || name === "grade" || name === "difficulty" || name === "language" || name === "font") {
 		changed(name);
 	}
 });

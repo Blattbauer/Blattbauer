@@ -50,7 +50,7 @@ describe("first start", () => {
 		expect(element("status-hint").textContent).toBe("Only in this browser");
 		expect(element("sync").textContent).toBe("Connect GitHub");
 		await until(() => element("file-name").textContent === "First Steps", "the getting started worksheet");
-		expect(document.querySelector(".ProseMirror")!.textContent).toContain("This worksheet shows you how Heftrand works");
+		expect(document.querySelector(".ProseMirror")!.textContent).toContain("This worksheet shows you how Blattbauer works");
 
 		element("file-button").click();
 		await until(() => !element("library").hidden, "the library");
@@ -64,7 +64,7 @@ describe("first start", () => {
 
 		expect([...document.querySelectorAll("#library-list strong")].map(title => title.textContent).sort()).toEqual(["First Steps", "Fractions"]);
 		await until(() => document.querySelectorAll("#history li").length > 0, "the history");
-		expect(fetched).not.toHaveBeenCalled();
+		expect(fetched.mock.calls.map(([url]) => String(url)).filter(url => !url.endsWith(".woff2")), "only the app's own fonts are fetched, which the service worker serves offline").toEqual([]);
 	});
 
 	it("offers to connect GitHub later from the version history", () => {

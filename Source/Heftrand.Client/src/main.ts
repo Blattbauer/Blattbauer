@@ -22,6 +22,7 @@ import { addressOf, fileInAddress } from "./address";
 import { confirmDialog, promptDialog } from "./dialog";
 import { applyDetail, detailFolder, detailsOfFolder, folderOf, normalizeFolder, onDetailChange, setSuggestions, showDetails } from "./details";
 import { boxBlocks, parseWorksheet, readMeta, serializeWorksheet } from "./format/markdown";
+import { embedFont, sheetFont, sheetFonts } from "./fonts";
 import { gettingStarted } from "./getting-started";
 import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
@@ -242,7 +243,7 @@ function showPointsTotal(total: HTMLElement, count: number, meta: Record<string,
 	total.textContent = count === 1 ? t("Total: 1 point", {}, to) : t("Total: {count} points", { count }, to);
 }
 
-/** The header color, the name line and the language of a worksheet, shared by the sheet and the preview of a version. */
+/** The header color, the name line, the language and the font of a worksheet, shared by the sheet and the preview of a version. */
 function showSheetLook(sheet: HTMLElement, meta: Record<string, unknown>) {
 	const header = sheet.querySelector<HTMLElement>(".sheet-header")!;
 	if (typeof meta.color === "string") {
@@ -265,6 +266,12 @@ function showSheetLook(sheet: HTMLElement, meta: Record<string, unknown>) {
 	} else {
 		sheet.removeAttribute("lang");
 	}
+	if (typeof meta.font === "string" && Object.hasOwn(sheetFonts, meta.font)) {
+		sheet.dataset.font = meta.font;
+	} else {
+		delete sheet.dataset.font;
+	}
+	void embedFont(sheetFont(meta.font));
 	sheet.style.setProperty("--hint-label", JSON.stringify(t("Hint", {}, sheetLanguage(meta.language))));
 }
 
@@ -1900,7 +1907,7 @@ async function printPackage(folder: string, files: string[], version: string) {
 	});
 	const container = element("package-sheets");
 	container.replaceChildren(cover, ...printed.sheets);
-	await Promise.all([imagesLoaded(container, worksheets.map(worksheet => worksheet.content)), stampCardsLoaded(container)]);
+	await Promise.all([imagesLoaded(container, worksheets.map(worksheet => worksheet.content)), stampCardsLoaded(container), ...worksheets.map(worksheet => embedFont(sheetFont(worksheet.meta.font))), document.fonts?.ready]);
 	printingPackage = printed;
 	document.body.classList.add("printing-package");
 	window.print();
@@ -2033,7 +2040,7 @@ element("connection-cancel").addEventListener("click", () => {
 	element(settings?.url ? "edit-connection" : settings ? "connect-later" : "connect-github").focus();
 });
 element("try-first").addEventListener("click", () => {
-	const settings: Settings = { url: "", token: "", name: "Heftrand", email: "" };
+	const settings: Settings = { url: "", token: "", name: "Blattbauer", email: "" };
 	localStorage.setItem(settingsKey, JSON.stringify(settings));
 	settingsPanel.hidePopover();
 	void connect(settings);
@@ -2073,7 +2080,7 @@ settingsForm.addEventListener("submit", async event => {
 	try {
 		await Repository.check(settings);
 		if (browserOnly && (await repository!.listWorksheets()).length > 0 && !await Repository.isEmpty(settings)) {
-			error.textContent = t("This storage location already has content. Heftrand can only move the worksheets from this browser into an empty one, so create a new, empty storage location on GitHub.");
+			error.textContent = t("This storage location already has content. Blattbauer can only move the worksheets from this browser into an empty one, so create a new, empty storage location on GitHub.");
 			return;
 		}
 	} catch (failure) {

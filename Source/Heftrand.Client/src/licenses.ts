@@ -21,7 +21,7 @@ export async function showLicenses() {
 		const licenses = await (await fetch("/licenses.json")).json() as License[];
 		list.replaceChildren(...groupByLicense(licenses));
 	} catch {
-		list.textContent = t("Heftrand could not load the licenses.");
+		list.textContent = t("Blattbauer could not load the licenses.");
 	}
 }
 

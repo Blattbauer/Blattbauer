@@ -21,10 +21,10 @@ export default defineConfig({
 		VitePWA({
 			registerType: "autoUpdate",
 			manifest: {
-				name: "Heftrand",
-				short_name: "Heftrand",
+				name: "Blattbauer",
+				short_name: "Blattbauer",
 				description: "Create worksheets, keep them as Markdown in Git and print them as PDF.",
-				theme_color: "#2f6fdb",
+				theme_color: "#07551b",
 				background_color: "#ffffff",
 				icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
 			},

@@ -2,12 +2,17 @@
 	--ink: #1d2733;
 	--muted: #6b7785;
 	--line: #d5dbe2;
-	--accent: #2f6fdb;
+	--accent: #07551b;
+	--sheet-accent: #2f6fdb;
+	--accent-light: #65ad29;
+	--accent-pale: #cde5a9;
+	--accent-tint: #edf5e1;
+	--signal: #ffc400;
 	--solution: #c0392b;
 	--paper-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
 	--hover: #eef1f4;
 	--toolbar-height: 3.5rem;
-	font-family: system-ui, sans-serif;
+	font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif;
 	color: var(--ink);
 }
 
@@ -84,13 +89,9 @@ button:hover {
 }
 
 .brand {
-	margin-right: 0.5rem;
 	padding: 0.25rem 0.4rem;
 	border-color: transparent;
 	background: transparent;
-	font-size: 1rem;
-	font-weight: bold;
-	color: var(--ink);
 }
 
 .brand-icon {
@@ -174,7 +175,6 @@ button:hover {
 }
 
 @media (max-width: 760px) {
-	.brand-name,
 	.wide-only {
 		display: none;
 	}
@@ -246,7 +246,7 @@ button:hover {
 	width: 0.5rem;
 	height: 0.5rem;
 	border-radius: 50%;
-	background: #2e9e6a;
+	background: var(--accent-light);
 }
 
 [data-sync="none"] .dot {
@@ -256,7 +256,7 @@ button:hover {
 
 [data-sync="unsaved"] .dot,
 [data-sync="busy"] .dot {
-	background: #d99a1e;
+	background: var(--signal);
 }
 
 [data-sync="busy"] .dot {
@@ -264,7 +264,7 @@ button:hover {
 }
 
 [data-sync="local"] .dot {
-	border: 2px solid #2e9e6a;
+	border: 2px solid var(--accent-light);
 	background: white;
 }
 
@@ -509,7 +509,7 @@ body[data-opening] :is(.sheet, .file-title) {
 }
 
 .history-preview ins {
-	background: #e3ecfb;
+	background: var(--accent-tint);
 }
 
 .history-preview del {
@@ -966,7 +966,7 @@ main:has(> .start:not([hidden])) > .sheet {
 .footer-block {
 	padding: 0.05rem 0.3rem;
 	border-radius: 4px;
-	background: #e8f0fd;
+	background: var(--accent-tint);
 	color: var(--accent);
 	font-size: 0.85em;
 	white-space: nowrap;
@@ -1192,9 +1192,9 @@ main:has(> .start:not([hidden])) > .sheet {
 }
 
 .filter-button.active {
-	background: #e8f0fc;
-	border-color: #b9cff3;
-	color: #1f56b5;
+	background: var(--accent-tint);
+	border-color: var(--accent-pale);
+	color: var(--accent);
 }
 
 .filter-button.active .icon {
@@ -1235,7 +1235,7 @@ main:has(> .start:not([hidden])) > .sheet {
 }
 
 .toast .link-button {
-	color: #9cc0ff;
+	color: var(--accent-pale);
 	font-weight: 600;
 }
 
@@ -1326,7 +1326,7 @@ main:has(> .start:not([hidden])) > .sheet {
 }
 
 .folder-list [aria-current="true"] {
-	background: #e5eefc;
+	background: var(--accent-tint);
 	color: var(--accent);
 	font-weight: 500;
 }
@@ -1503,7 +1503,7 @@ main:has(> .start:not([hidden])) > .sheet {
 .package-cover-header {
 	margin: 40mm 0 1.5rem;
 	padding-bottom: 0.5rem;
-	border-bottom: 2px solid var(--accent);
+	border-bottom: 2px solid var(--sheet-accent);
 }
 
 .package-cover-header[data-color] {
@@ -1691,7 +1691,7 @@ main:has(> .start:not([hidden])) > .sheet {
 }
 
 .library-list .entry.active {
-	background: #f3f7fe;
+	background: #f5faee;
 }
 
 .entry-main {
@@ -1779,8 +1779,8 @@ main:has(> .start:not([hidden])) > .sheet {
 .entry-topic {
 	padding: 0 0.5rem;
 	border-radius: 999px;
-	background: #e8f0fc;
-	color: #1f56b5;
+	background: var(--accent-tint);
+	color: var(--accent);
 	font-size: 0.8rem;
 	white-space: nowrap;
 }
@@ -1848,7 +1848,7 @@ button.primary {
 }
 
 button.primary:hover {
-	background: #275fc0;
+	background: #043f12;
 }
 
 @media (max-width: 1100px) {
@@ -1897,12 +1897,20 @@ button.primary:hover {
 	flex-direction: column;
 }
 
+.sheet[data-font="andika"] {
+	font-family: Andika, system-ui, sans-serif;
+}
+
+.sheet[data-font="playpen"] {
+	font-family: "Playpen Sans", system-ui, sans-serif;
+}
+
 .sheet-header {
 	display: flex;
 	flex-direction: column;
 	margin-bottom: 1rem;
 	padding-bottom: 0.5rem;
-	border-bottom: 2px solid var(--accent);
+	border-bottom: 2px solid var(--sheet-accent);
 }
 
 .solution-label,
@@ -2013,7 +2021,7 @@ button.primary:hover {
 .ProseMirror h2 {
 	margin: 1.5rem 0 0.5rem;
 	font-size: 1.2rem;
-	color: var(--accent);
+	color: var(--sheet-accent);
 	border-bottom: 1px solid var(--ink);
 }
 
@@ -2448,7 +2456,7 @@ button > .stars {
 	margin: 1rem 0;
 	padding: 0.5rem 1rem;
 	border-radius: 8px;
-	background: var(--text-color, var(--accent));
+	background: var(--text-color, var(--sheet-accent));
 	color: white;
 	print-color-adjust: exact;
 	break-inside: avoid;
@@ -2614,7 +2622,7 @@ button > .stars {
 }
 
 .score-tools .swatch[data-background="header"] {
-	background: var(--text-color, var(--accent));
+	background: var(--text-color, var(--sheet-accent));
 }
 
 /* Only as wide as its table, so it fits in a column beside the point summary. */
@@ -4006,7 +4014,7 @@ body.dragging {
 .exercises-tools input:focus {
 	outline: none;
 	border-color: var(--accent);
-	box-shadow: 0 0 0 2px rgb(47 111 219 / 0.2);
+	box-shadow: 0 0 0 2px rgb(7 85 27 / 0.2);
 }
 
 /* Like a switch with several positions: the chosen one stands out white on grey. */
@@ -4083,7 +4091,7 @@ body.dragging {
 	padding: 0 0.2rem;
 	box-sizing: border-box;
 	border-radius: 4px;
-	background: rgb(47 111 219 / 0.12);
+	background: rgb(7 85 27 / 0.12);
 	color: var(--accent);
 	font-weight: 600;
 	white-space: nowrap;
@@ -4204,7 +4212,7 @@ body.dragging {
 }
 
 .stamp-card-body {
-	--stamp: var(--text-color, var(--accent));
+	--stamp: var(--text-color, var(--sheet-accent));
 }
 
 .stamp-card-group + .stamp-card-group {
@@ -4469,7 +4477,7 @@ body.dragging {
 
 .figure-drawing .figure-point {
 	font-size: 0.36px;
-	fill: var(--accent);
+	fill: var(--sheet-accent);
 }
 
 .figure-drawing text[data-color] {
@@ -4637,8 +4645,8 @@ body.dragging {
 }
 
 .figure-tool[aria-pressed="true"] {
-	background: #e3ecfb;
-	color: #1f56b5;
+	background: var(--accent-tint);
+	color: var(--accent);
 }
 
 .figure-hint {
@@ -4838,7 +4846,7 @@ body.dragging {
 }
 
 .figure-part[aria-pressed="true"] {
-	background: #e3ecfb;
+	background: var(--accent-tint);
 }
 
 .figure-part .icon {
@@ -4848,7 +4856,7 @@ body.dragging {
 }
 
 .figure-part[aria-pressed="true"] .icon {
-	color: #1f56b5;
+	color: var(--accent);
 }
 
 .figure-part span,
@@ -5213,11 +5221,11 @@ body.dragging {
 }
 
 .ProseMirror .selectedCell {
-	background: #dbe8f8;
+	background: var(--accent-pale);
 }
 
 .ProseMirror a {
-	color: var(--accent);
+	color: var(--sheet-accent);
 	print-color-adjust: exact;
 }
 

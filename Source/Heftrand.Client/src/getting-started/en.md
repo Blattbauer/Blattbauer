@@ -3,10 +3,10 @@ title: First Steps
 subtitle: Read me, change me, print me
 color: blue
 footer: Page {page} / {pages}
-description: An example that shows how Heftrand works. You can change or delete it.
+description: An example that shows how Blattbauer works. You can change or delete it.
 ---
 
-This worksheet shows you how Heftrand works in five minutes. Change whatever you like in it. You cannot break anything, and every change is saved by itself.
+This worksheet shows you how Blattbauer works in five minutes. Change whatever you like in it. You cannot break anything, and every change is saved by itself.
 
 ## The library
 

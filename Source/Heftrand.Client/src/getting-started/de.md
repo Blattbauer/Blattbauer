@@ -3,11 +3,11 @@ title: Erste Schritte
 subtitle: Lies mich, ändere mich, drucke mich aus
 color: blue
 footer: Seite {page} / {pages}
-description: Ein Beispiel, das zeigt, wie Heftrand funktioniert. Du kannst es
+description: Ein Beispiel, das zeigt, wie Blattbauer funktioniert. Du kannst es
   ändern oder löschen.
 ---
 
-Dieses Arbeitsblatt zeigt dir in fünf Minuten, wie Heftrand funktioniert. Ändere darin, was du willst. Du kannst nichts kaputt machen, und jede Änderung wird von selbst gespeichert.
+Dieses Arbeitsblatt zeigt dir in fünf Minuten, wie Blattbauer funktioniert. Ändere darin, was du willst. Du kannst nichts kaputt machen, und jede Änderung wird von selbst gespeichert.
 
 ## Die Bibliothek
 

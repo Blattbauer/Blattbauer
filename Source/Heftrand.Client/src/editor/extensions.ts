@@ -2210,7 +2210,7 @@ export const Raw = Node.create({
 		return [{ tag: "pre.raw" }];
 	},
 	renderHTML({ node }) {
-		return ["pre", { class: "raw", title: t("Not supported by Heftrand yet, kept as it is") }, node.attrs.source];
+		return ["pre", { class: "raw", title: t("Not supported by Blattbauer yet, kept as it is") }, node.attrs.source];
 	},
 });
 
@@ -2226,7 +2226,7 @@ export const RawInline = Node.create({
 		return [{ tag: "code.raw" }];
 	},
 	renderHTML({ node }) {
-		return ["code", { class: "raw", title: t("Not supported by Heftrand yet, kept as it is") }, node.attrs.source];
+		return ["code", { class: "raw", title: t("Not supported by Blattbauer yet, kept as it is") }, node.attrs.source];
 	},
 });
 

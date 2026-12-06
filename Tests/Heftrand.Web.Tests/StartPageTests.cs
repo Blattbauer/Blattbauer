@@ -11,6 +11,6 @@ public class StartPageTests
 
 		var page = await factory.CreateClient().GetStringAsync("/");
 
-		await That(page).Contains("<title>Heftrand</title>");
+		await That(page).Contains("<title>Blattbauer</title>");
 	}
 }

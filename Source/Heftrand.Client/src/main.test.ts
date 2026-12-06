@@ -2516,6 +2516,21 @@ describe("header and footer", () => {
 		expect(sheet.hasAttribute("lang")).toBe(false);
 	});
 
+	it("sets the sheet in the font of the worksheet and writes it into the front matter", async () => {
+		const sheet = document.querySelector<HTMLElement>(".sheet")!;
+		const font = form.elements.namedItem("font") as HTMLSelectElement;
+		font.value = "andika";
+		fire(font, "change");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		expect(sheet.dataset.font).toBe("andika");
+		expect(server.show("other", "number-line.md")).toContain("font: andika\n");
+		font.value = "";
+		fire(font, "change");
+		expect(sheet.dataset.font).toBeUndefined();
+	});
+
 	it("shows a name line in the header and prints it, and starts a new worksheet with it when it was used last", async () => {
 		const toggle = element("header-name-line");
 		toggle.click();
@@ -2616,7 +2631,7 @@ describe("new storage location", () => {
 		await until(() => element("file-name").textContent === "First Steps", "opening the getting started worksheet");
 
 		expect(server.show("fresh", "first-steps.md")).toBe(gettingStarted("en").markdown);
-		expect(document.querySelector("main .ProseMirror")!.textContent).toContain("This worksheet shows you how Heftrand works");
+		expect(document.querySelector("main .ProseMirror")!.textContent).toContain("This worksheet shows you how Blattbauer works");
 		expect(element("start").hidden).toBe(true);
 	});
 });

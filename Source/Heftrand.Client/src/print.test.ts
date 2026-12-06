@@ -53,6 +53,13 @@ describe("header", () => {
 		expect(image(rule).querySelector("rect")!.getAttribute("fill")).toBe("#2f6fdb");
 	});
 
+	it("carries the faces of its font, as an image cannot load the fonts of the page", () => {
+		const fontFaces = "@font-face { font-family: \"Andika\"; src: url(\"data:font/woff2;base64,AAAA\") format(\"woff2\"); }";
+
+		expect(image(headerPage("sheet-1", { ...look, fontFaces }, measure)).querySelector("style")!.textContent).toBe(fontFaces);
+		expect(image(headerPage("sheet-1", look, measure)).querySelector("style")).toBeNull();
+	});
+
 	it("draws a colored header as a band with white text", () => {
 		const rule = headerPage("sheet-1", { ...look, fill: "#2e7d32" }, measure);
 

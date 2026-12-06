@@ -1,3 +1,4 @@
+import { embeddedFont, sheetFont } from "./fonts";
 import { type Language, sheetLanguage, t } from "./i18n";
 
 /** The CSS `content` of a footer text, with `{page}` and `{pages}` as the page counters of the printout and `{date}` as the day it is printed. */
@@ -47,7 +48,7 @@ export function showHintCards(sheets: HTMLElement[]) {
 
 const style =document.head.appendChild(document.createElement("style"));
 
-const footerBox = (text: string) => `@bottom-center { content: ${footerContent(text)}; font: 9pt system-ui, sans-serif; color: #555; }`;
+const footerBox = (text: string) => `@bottom-center { content: ${footerContent(text)}; font: 9pt "Atkinson Hyperlegible Next", system-ui, sans-serif; color: #555; }`;
 
 /** Only the page margins of `@page` repeat on every printed page, so the footer is a style rule rather than an element. */
 export function showFooter(text: string) {
@@ -67,6 +68,8 @@ export interface HeaderLook {
 	/** The background of a colored header, empty for the plain header with a line below. */
 	fill: string;
 	font: string;
+	/** The `@font-face` rules of the font with its data, as an image cannot load the fonts of the page. */
+	fontFaces?: string;
 	ink: string;
 	muted: string;
 	accent: string;
@@ -133,7 +136,7 @@ export function headerPage(name: string, look: HeaderLook, measure: Measure, foo
 			`<text x="${left + labelWidth / 2}" y="${middle}" text-anchor="middle" font-size="${rem}" font-weight="600" fill="${ink}">${escape(look.solution)}</text>`,
 		);
 	}
-	const image = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="${escape(look.font)}" dominant-baseline="central">${parts.join("")}</svg>`;
+	const image = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="${escape(look.font)}" dominant-baseline="central">${look.fontFaces ? `<style>${look.fontFaces}</style>` : ""}${parts.join("")}</svg>`;
 	return `[data-page="${name}"] { page: ${name}; }
 @page ${name} { margin-top: calc(15mm + ${height}px + 1rem); @top-center { content: url("data:image/svg+xml,${encodeURIComponent(image)}"); vertical-align: top; padding-top: 15mm; width: 180mm; }${footer ? ` ${footerBox(footer)}` : ""} }`;
 }
@@ -173,9 +176,10 @@ export function showHeaders(sheets: HTMLElement[], footers: string[] = []) {
 			total: header.querySelector(".points-total:not([hidden])")?.textContent ?? "",
 			fill: header.dataset.color ? getComputedStyle(header).getPropertyValue("--text-color").trim() : "",
 			font: getComputedStyle(header).fontFamily,
+			fontFaces: embeddedFont(sheetFont(sheet.dataset.font)),
 			ink: variable("--ink"),
 			muted: variable("--muted"),
-			accent: variable("--accent"),
+			accent: variable("--sheet-accent"),
 		}, measureText, footers[index]);
 	}).join("\n");
 }
