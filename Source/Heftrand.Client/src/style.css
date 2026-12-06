@@ -737,6 +737,7 @@ body[data-opening] :is(.sheet, .file-title) {
 }
 
 .text-tools button[aria-pressed="true"],
+#header-tools button[aria-pressed="true"],
 .format-menu button[aria-pressed="true"],
 .table-menu button[aria-pressed="true"] {
 	background: #dfe5ec;
@@ -760,7 +761,7 @@ body[data-opening] :is(.sheet, .file-title) {
 	max-width: 16rem;
 }
 
-#color-menu:popover-open {
+:is(#color-menu, #header-color-menu):popover-open {
 	display: flex;
 	gap: 0.1rem;
 }
@@ -772,7 +773,7 @@ body[data-opening] :is(.sheet, .file-title) {
 	background: transparent;
 }
 
-#color-menu button {
+:is(#color-menu, #header-color-menu) button {
 	width: auto;
 	padding: 0.45rem;
 }
@@ -1049,8 +1050,7 @@ main:has(> .start:not([hidden])) > .sheet {
 	margin: 0;
 }
 
-.print-menu .print-groups,
-.details .name-line-toggle {
+.print-menu .print-groups {
 	flex-direction: row;
 	align-items: center;
 	color: var(--ink);
@@ -1982,7 +1982,6 @@ button.primary:hover {
 	border-bottom: 1.5px solid currentColor;
 }
 
-.details .header-colors label,
 .print-menu .header-colors label {
 	flex: 1;
 	flex-direction: row;
@@ -2961,8 +2960,20 @@ button > .stars {
 }
 
 /** A column of buttons fits into the right margin of the sheet, where it covers no block. */
-#block-tools {
+#block-tools,
+#header-tools {
 	flex-direction: column;
+}
+
+.sheet-header:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+/** The editor keeps its cursor while the header is selected, so only one toolbar shows what is selected. */
+.sheet:has(> .sheet-header:focus-within) :is(#block-tools, #table-tools) {
+	display: none;
 }
 
 .drop-indicator {

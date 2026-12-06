@@ -62,6 +62,8 @@ export interface HeaderLook {
 	solution: string;
 	/** The word before the line students write their name on, empty without a name line. */
 	name: string;
+	/** The points total below the subtitle, empty without one. */
+	total: string;
 	/** The background of a colored header, empty for the plain header with a line below. */
 	fill: string;
 	font: string;
@@ -96,7 +98,8 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 /** The page rule that draws the header of a sheet into the top margin of each of its pages, as an image that looks like the header on screen, and its own footer if it has one. */
 export function headerPage(name: string, look: HeaderLook, measure: Measure, footer = ""): string {
 	const colored = look.fill !== "";
-	const height = colored ? 4.45 * rem : 3.75 * rem + 2;
+	const totalHeight = look.total ? 1.5 * rem : 0;
+	const height = (colored ? 4.45 * rem : 3.75 * rem + 2) + totalHeight;
 	const inset = colored ? rem : 0;
 	const top = colored ? 0.6 * rem : 0;
 	const ink = colored ? "white" : look.ink;
@@ -111,6 +114,9 @@ export function headerPage(name: string, look: HeaderLook, measure: Measure, foo
 		`<text x="${inset}" y="${top + rem}" font-size="${1.6 * rem}" font-weight="600" fill="${ink}">${escape(fit(look.title, titleFont, room, measure))}</text>`,
 		`<text x="${inset}" y="${top + 2.625 * rem}" font-size="${rem}" fill="${muted}">${escape(fit(look.subtitle, subtitleFont, room - nameWidth, measure))}</text>`,
 	];
+	if (look.total) {
+		parts.push(`<text x="${inset}" y="${top + 4.25 * rem}" font-size="${0.85 * rem}" fill="${muted}">${escape(look.total)}</text>`);
+	}
 	if (look.name) {
 		const right = width - inset - (look.solution ? labelWidth + rem : 0);
 		parts.push(
@@ -164,6 +170,7 @@ export function showHeaders(sheets: HTMLElement[], footers: string[] = []) {
 			].filter(Boolean).join(" · "),
 			// Nobody writes their name on a solution.
 			name: solution ? "" : header.querySelector(".name-line")?.textContent ?? "",
+			total: header.querySelector(".points-total:not([hidden])")?.textContent ?? "",
 			fill: header.dataset.color ? getComputedStyle(header).getPropertyValue("--text-color").trim() : "",
 			font: getComputedStyle(header).fontFamily,
 			ink: variable("--ink"),

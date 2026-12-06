@@ -42,6 +42,7 @@
 		<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
 		<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
 		<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
+		<symbol id="i-name-line" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M3 18a5 5 0 0 1 10 0M15 18h6"/></symbol>
 		<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></symbol>
 		<symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></symbol>
 		<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
@@ -448,6 +449,20 @@
 					<button class="icon-button" popovertarget="table-columns-menu"><svg class="icon"><use href="#i-column-add"/></svg>Columns<svg class="icon small"><use href="#i-chevron"/></svg></button>
 					<button class="icon-button" popovertarget="table-menu"><svg class="icon"><use href="#i-table"/></svg>Table<svg class="icon small"><use href="#i-chevron"/></svg></button>
 				</div>
+				<div id="header-tools" class="block-tools" hidden>
+					<button id="header-color" class="icon-button" popovertarget="header-color-menu" title="Header color"><svg class="icon"><use href="#i-color"/></svg></button>
+					<button id="header-name-line" class="icon-button" title="Name line" aria-pressed="false"><svg class="icon"><use href="#i-name-line"/></svg></button>
+					<button id="header-points-total" class="icon-button" title="Total points" aria-pressed="false"><svg class="icon"><use href="#i-points"/></svg></button>
+				</div>
+				<div id="header-color-menu" class="menu format-menu" popover>
+					<button data-header-color="" title="No color">None</button>
+					<button data-header-color="blue" title="Blue"><span class="swatch" data-color="blue"></span></button>
+					<button data-header-color="green" title="Green"><span class="swatch" data-color="green"></span></button>
+					<button data-header-color="red" title="Red"><span class="swatch" data-color="red"></span></button>
+					<button data-header-color="orange" title="Orange"><span class="swatch" data-color="orange"></span></button>
+					<button data-header-color="purple" title="Purple"><span class="swatch" data-color="purple"></span></button>
+					<button data-header-color="gray" title="Gray"><span class="swatch" data-color="gray"></span></button>
+				</div>
 				<div id="table-rows-menu" class="menu table-menu" popover>
 					<button data-table="addRowBefore"><svg class="icon"><use href="#i-row-add-above"/></svg>Add row above</button>
 					<button data-table="addRowAfter"><svg class="icon"><use href="#i-row-add"/></svg>Add row below</button>
@@ -529,19 +544,6 @@
 						</select>
 					</div>
 					<p id="language-info" class="menu info" popover>Printed words are hyphenated by the rules of this language. New point summaries start with texts in this language, or in the language of Heftrand when it is not set.</p>
-					<fieldset>
-						<legend>Header color</legend>
-						<span class="segmented header-colors">
-							<label title="No color"><input type="radio" name="color" value="" checked>None</label>
-							<label title="Blue"><input type="radio" name="color" value="blue"><span class="swatch" data-color="blue"></span></label>
-							<label title="Green"><input type="radio" name="color" value="green"><span class="swatch" data-color="green"></span></label>
-							<label title="Red"><input type="radio" name="color" value="red"><span class="swatch" data-color="red"></span></label>
-							<label title="Orange"><input type="radio" name="color" value="orange"><span class="swatch" data-color="orange"></span></label>
-							<label title="Purple"><input type="radio" name="color" value="purple"><span class="swatch" data-color="purple"></span></label>
-							<label title="Gray"><input type="radio" name="color" value="gray"><span class="swatch" data-color="gray"></span></label>
-						</span>
-					</fieldset>
-					<label class="name-line-toggle"><input type="checkbox" name="nameLine">Name line</label>
 					<div class="field"><span id="footer-label" class="field-label">Footer</span><input name="footer" aria-labelledby="footer-label"></div>
 				</details>
 				<datalist id="topic-suggestions"></datalist>

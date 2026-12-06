@@ -131,47 +131,24 @@ describe("details", () => {
 });
 
 describe("print details", () => {
-	const color = () => form.elements.namedItem("color") as RadioNodeList;
+	it("shows the footer of a worksheet", () => {
+		details.showDetails({ footer: "Page {page} of {pages}" }, "");
 
-	it("shows the header color and the footer of a worksheet", () => {
-		details.showDetails({ color: "blue", footer: "Page {page} of {pages}" }, "");
-
-		expect(color().value).toBe("blue");
 		expect(field<HTMLInputElement>("footer").value).toBe("Page {page} of {pages}");
 	});
 
-	it("writes a chosen header color and a typed footer and removes them when cleared", () => {
+	it("writes a typed footer and removes it when cleared", () => {
 		const meta: Record<string, unknown> = {};
-		document.querySelector<HTMLInputElement>("input[name=color][value=green]")!.click();
 		field<HTMLInputElement>("footer").value = " {page} / {pages} ";
 		fire(field("footer"), "input");
-		details.applyDetail(meta, "color");
 		details.applyDetail(meta, "footer");
 
-		expect(changes).toEqual(["color", "footer"]);
-		expect(meta).toEqual({ color: "green", footer: "{page} / {pages}" });
+		expect(changes).toEqual(["footer"]);
+		expect(meta).toEqual({ footer: "{page} / {pages}" });
 
-		document.querySelector<HTMLInputElement>("input[name=color][value='']")!.click();
 		field<HTMLInputElement>("footer").value = "";
-		details.applyDetail(meta, "color");
 		details.applyDetail(meta, "footer");
 		expect(meta).toEqual({});
-	});
-
-	it("shows, writes and removes the name line and sums it up in the closed section", () => {
-		const toggle = field<HTMLInputElement>("nameLine");
-		const summary = () => form.querySelector("details[data-section=printout] .summary")!.textContent;
-		details.showDetails({ nameLine: true }, "");
-		expect([toggle.checked, summary()]).toEqual([true, "Name line"]);
-
-		const meta: Record<string, unknown> = { nameLine: true };
-		toggle.click();
-		details.applyDetail(meta, "nameLine");
-		expect([changes, meta, summary()]).toEqual([["nameLine"], {}, ""]);
-
-		toggle.click();
-		details.applyDetail(meta, "nameLine");
-		expect(meta).toEqual({ nameLine: true });
 	});
 });
 

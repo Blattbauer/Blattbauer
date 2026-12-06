@@ -38,7 +38,7 @@ describe("solution copy", () => {
 });
 
 describe("header", () => {
-	const look: HeaderLook = { title: "Fractions", subtitle: "Grade 6", solution: "", name: "", fill: "", font: "system-ui, sans-serif", ink: "#1d2733", muted: "#6b7785", accent: "#2f6fdb" };
+	const look: HeaderLook = { title: "Fractions", subtitle: "Grade 6", solution: "", name: "", total: "", fill: "", font: "system-ui, sans-serif", ink: "#1d2733", muted: "#6b7785", accent: "#2f6fdb" };
 	/** Ten pixels per character, so a line of 180mm holds 68 of them. */
 	const measure = (text: string) => text.length * 10;
 	const image = (rule: string) => new DOMParser().parseFromString(decodeURIComponent(rule.match(/data:image\/svg\+xml,([^"]*)/)![1]), "image/svg+xml").documentElement;
@@ -88,6 +88,16 @@ describe("header", () => {
 		expect([line(colored).getAttribute("fill"), end(colored)]).toEqual(["white", width - 16]);
 		expect(texts(labelled)).toEqual(["Fractions", "Grade 6", "Name:", "Gruppe A"]);
 		expect(end(labelled)).toBeLessThan(Number(image(labelled).querySelector("rect[rx='5']")!.getAttribute("x")));
+	});
+
+	it("draws the points total below the subtitle and makes the header taller for it", () => {
+		const rule = headerPage("sheet-1", { ...look, total: "Gesamt: 12 Punkte" }, measure);
+		const totalY = Number(image(rule).querySelectorAll("text")[2].getAttribute("y"));
+		const subtitleY = Number(image(rule).querySelectorAll("text")[1].getAttribute("y"));
+
+		expect(texts(rule)).toEqual(["Fractions", "Grade 6", "Gesamt: 12 Punkte"]);
+		expect(totalY).toBeGreaterThan(subtitleY);
+		expect(rule).toContain("margin-top: calc(15mm + 86px + 1rem)");
 	});
 
 	it("gives the pages of a sheet their own footer when it has one", () => {

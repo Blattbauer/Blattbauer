@@ -42,6 +42,7 @@ const subject = element<HTMLInputElement>("subject");
 const subtitle = element<HTMLInputElement>("subtitle");
 const headerColorKey = "heftrand.headerColor";
 const nameLineKey = "heftrand.nameLine";
+const pointsTotalKey = "heftrand.pointsTotal";
 const status = element("status");
 const settingsPanel = element("settings");
 const settingsForm = settingsPanel.querySelector("form")!;
@@ -224,8 +225,21 @@ function openSheet(): HTMLElement {
 
 function showPrintDetails() {
 	showSheetLook(openSheet(), meta);
+	showPointsTotal(element("points-total"), totalPoints(editor.state.doc), meta);
+	element("header-name-line").setAttribute("aria-pressed", String(meta.nameLine === true));
+	element("header-points-total").setAttribute("aria-pressed", String(meta.pointsTotal === true));
+	for (const button of element("header-color-menu").querySelectorAll<HTMLElement>("button")) {
+		button.setAttribute("aria-pressed", String(button.dataset.headerColor === (meta.color ?? "")));
+	}
 	showFooter(typeof meta.footer === "string" ? meta.footer : "");
 	element("sheet-header").querySelector(".solution-label")!.textContent = t("Solution", {}, sheetLanguage(meta.language));
+}
+
+/** In the language of the sheet, as it prints with the sheet. */
+function showPointsTotal(total: HTMLElement, count: number, meta: Record<string, unknown>) {
+	const to = sheetLanguage(meta.language);
+	total.hidden = meta.pointsTotal !== true || count === 0;
+	total.textContent = count === 1 ? t("Total: 1 point", {}, to) : t("Total: {count} points", { count }, to);
 }
 
 /** The header color, the name line and the language of a worksheet, shared by the sheet and the preview of a version. */
@@ -636,7 +650,7 @@ async function newWorksheet(folder: string) {
 		return;
 	}
 	await queue(() => repository!.write(file, serializeWorksheet({
-		meta: { title: name.trim(), ...detailsOfFolder(folder), ...localStorage.getItem(headerColorKey) ? { color: localStorage.getItem(headerColorKey) } : {}, ...localStorage.getItem(nameLineKey) ? { nameLine: true } : {} },
+		meta: { title: name.trim(), ...detailsOfFolder(folder), ...localStorage.getItem(headerColorKey) ? { color: localStorage.getItem(headerColorKey) } : {}, ...localStorage.getItem(nameLineKey) ? { nameLine: true } : {}, ...localStorage.getItem(pointsTotalKey) ? { pointsTotal: true } : {} },
 		content: { type: "doc", content: [{ type: "paragraph" }] },
 	})));
 	await open(file);
@@ -1281,14 +1295,9 @@ for (const button of alignButtons) {
 editor.on("transaction", showTextStyle);
 showTextStyle();
 
-const pointsTotal = element("points-total");
-function showPointsTotal() {
-	const count = totalPoints(editor.state.doc);
-	pointsTotal.hidden = count === 0;
-	pointsTotal.textContent = count === 1 ? t("Total: 1 point") : t("Total: {count} points", { count });
-}
-editor.on("update", showPointsTotal);
-showPointsTotal();
+const showOpenPointsTotal = () => showPointsTotal(element("points-total"), totalPoints(editor.state.doc), meta);
+editor.on("update", showOpenPointsTotal);
+showOpenPointsTotal();
 
 let selected: Block | undefined;
 const styleMenu = element("style-menu");
@@ -1368,6 +1377,52 @@ element("block-beside").addEventListener("click", () => selected && putBesidePre
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
 element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));
+
+const sheetHeader = element("sheet-header");
+const headerTools = element("header-tools");
+const headerColorMenu = element("header-color-menu");
+/** The header is no block of the editor, so its tools show while the cursor is in its title or subheadline, beside it like the tools of a block. */
+function showHeaderTools(focused: boolean) {
+	headerTools.hidden = !focused;
+	if (focused) {
+		const rect = sheetHeader.getBoundingClientRect();
+		const sheetRect = sheetHeader.closest(".sheet")!.getBoundingClientRect();
+		headerTools.style.left = `${rect.right - sheetRect.left + 6}px`;
+		headerTools.style.top = `${rect.top - sheetRect.top}px`;
+	}
+}
+sheetHeader.addEventListener("focusin", () => showHeaderTools(true));
+sheetHeader.addEventListener("focusout", event => showHeaderTools(sheetHeader.contains(event.relatedTarget as Node | null)));
+window.addEventListener("resize", () => showHeaderTools(sheetHeader.contains(document.activeElement)));
+/** A click beside the inputs selects the header too, as it does a block. */
+sheetHeader.addEventListener("mousedown", event => {
+	if (!(event.target instanceof HTMLInputElement)) {
+		event.preventDefault();
+		title.focus();
+	}
+});
+/** Remembers the header for the next new worksheet, as a teacher mostly keeps one look. */
+function setHeaderLook(key: "color" | "nameLine" | "pointsTotal", value: string | true | undefined) {
+	if (value === undefined) {
+		delete meta[key];
+	} else {
+		meta[key] = value;
+	}
+	localStorage.setItem({ color: headerColorKey, nameLine: nameLineKey, pointsTotal: pointsTotalKey }[key], value === undefined ? "" : String(value));
+	showPrintDetails();
+	changed();
+}
+for (const button of [element("header-color"), element("header-name-line"), element("header-points-total"), ...headerColorMenu.querySelectorAll<HTMLElement>("button")]) {
+	button.addEventListener("mousedown", event => event.preventDefault());
+}
+for (const button of headerColorMenu.querySelectorAll<HTMLElement>("button")) {
+	button.addEventListener("click", () => {
+		setHeaderLook("color", button.dataset.headerColor || undefined);
+		headerColorMenu.hidePopover();
+	});
+}
+element("header-name-line").addEventListener("click", () => setHeaderLook("nameLine", meta.nameLine === true ? undefined : true));
+element("header-points-total").addEventListener("click", () => setHeaderLook("pointsTotal", meta.pointsTotal === true ? undefined : true));
 
 setImageSource(async path => repository && await queue(() => repository!.readBinary(path.slice(1))));
 setStampCardSource(file => queue(async () => {
@@ -1677,12 +1732,6 @@ onDetailChange(key => {
 		void moveTo(detailFolder());
 	} else {
 		applyDetail(meta, key);
-		if (key === "color") {
-			localStorage.setItem(headerColorKey, String(meta.color ?? ""));
-		}
-		if (key === "nameLine") {
-			localStorage.setItem(nameLineKey, meta.nameLine ? "true" : "");
-		}
 		showPrintDetails();
 		if (key === "language") {
 			// The grading scale reads the sheet language from the page, so it needs a new state to show it.
@@ -1873,11 +1922,15 @@ function readOnlySheet(worksheet: ReturnType<typeof parseWorksheet>, file: strin
 	const label = document.createElement("span");
 	label.className = "solution-label";
 	label.textContent = t("Solution", {}, sheetLanguage(worksheet.meta.language));
-	header.append(title, subtitle, label);
+	const total = document.createElement("p");
+	total.className = "points-total";
+	header.append(title, subtitle, total, label);
 	const content = document.createElement("div");
 	sheet.append(header, content);
 	showSheetLook(sheet, worksheet.meta);
-	return { sheet, editor: new Editor({ element: content, extensions, editable: false, content: worksheet.content, onBeforeCreate: ({ editor }) => setStampCardFile(editor, file) }) };
+	const editor = new Editor({ element: content, extensions, editable: false, content: worksheet.content, onBeforeCreate: ({ editor }) => setStampCardFile(editor, file) });
+	showPointsTotal(total, totalPoints(editor.state.doc), worksheet.meta);
+	return { sheet, editor };
 }
 
 /** Shows the worksheet as it looks on screen, scaled down by the library, and returns how to remove it again. */
