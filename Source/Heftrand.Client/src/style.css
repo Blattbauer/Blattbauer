@@ -3869,25 +3869,164 @@ body.dragging {
 	content: ":";
 }
 
+.exercise-sign[data-sign="decimal"]::before {
+	content: ".";
+}
+
+:lang(de) .exercise-sign[data-sign="decimal"]::before {
+	content: ",";
+}
+
 .exercises-tools {
 	position: absolute;
 	top: 100%;
 	left: 0;
 	z-index: 1;
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.15rem 0.6rem;
-	padding: 0.25rem 0.4rem;
+	flex-direction: column;
+	gap: 0.55rem;
+	width: max-content;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 0.5rem 0.65rem 0.6rem;
 	border: 1px solid var(--line);
-	border-radius: 6px;
+	border-radius: 10px;
 	background: white;
+	box-shadow: 0 4px 14px rgb(0 0 0 / 0.1);
 	font-size: 0.8rem;
 	opacity: 0;
 	pointer-events: none;
 }
 
-.exercises:hover .exercises-tools,
+.exercises-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.5rem 0.9rem;
+}
+
+.exercises-row:first-child {
+	justify-content: space-between;
+	padding-bottom: 0.5rem;
+	border-bottom: 1px solid var(--line);
+}
+
+.exercises-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+}
+
+.exercises-label {
+	font-size: 0.7rem;
+	font-weight: 500;
+	color: var(--muted);
+}
+
+.exercises-tools input,
+.exercises-segments,
+.exercises-reroll {
+	height: 1.9rem;
+	box-sizing: border-box;
+	border-radius: 6px;
+}
+
+.exercises-tools input {
+	padding: 0 0.45rem;
+	border: 1px solid var(--line);
+	background: white;
+	color: var(--ink);
+}
+
+.exercises-tools input:focus {
+	outline: none;
+	border-color: var(--accent);
+	box-shadow: 0 0 0 2px rgb(47 111 219 / 0.2);
+}
+
+/* Like a switch with several positions: the chosen one stands out white on grey. */
+.exercises-segments {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	background: var(--hover);
+}
+
+.exercises-segments button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.6rem;
+	padding: 0 0.45rem;
+	border: none;
+	border-radius: 4px;
+	background: none;
+	color: var(--muted);
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.exercises-segments button:hover {
+	color: var(--ink);
+}
+
+.exercises-segments button[aria-pressed="true"] {
+	background: white;
+	color: var(--accent);
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.exercises-segments .icon {
+	width: 1rem;
+	height: 1rem;
+}
+
+.exercises-kinds button {
+	min-width: 2.1rem;
+	font-size: 0.95rem;
+}
+
+.exercises-kinds button[data-value="equations"] {
+	font-family: Georgia, serif;
+	font-style: italic;
+}
+
+.exercises-gaps button {
+	color: var(--ink);
+}
+
+/* Drawn like the line the students write on. */
+.exercises-gap-box {
+	align-self: flex-end;
+	width: 1.1em;
+	height: 0.4em;
+	margin: 0 0.2em 0.45em;
+	border-bottom: 1.5px dashed currentColor;
+}
+
+.exercises-reroll {
+	display: grid;
+	place-items: center;
+	width: 1.9rem;
+	padding: 0;
+	border: 1px solid var(--line);
+	background: white;
+	color: var(--muted);
+	cursor: pointer;
+}
+
+.exercises-reroll:hover {
+	background: var(--hover);
+	color: var(--accent);
+}
+
+.exercises-reroll .icon {
+	width: 1.1rem;
+	height: 1.1rem;
+}
+
 .exercises.ProseMirror-selectednode .exercises-tools,
 .exercises-tools:focus-within {
 	opacity: 1;
@@ -3899,8 +4038,7 @@ body.dragging {
 	display: none;
 }
 
-.exercises-tools input,
-.exercises-tools select {
+.exercises-tools input {
 	font: inherit;
 }
 

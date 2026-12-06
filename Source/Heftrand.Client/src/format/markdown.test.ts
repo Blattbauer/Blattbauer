@@ -961,6 +961,13 @@ Watch the video first.
 		expect(roundTrip("::exercises{seed=7 kind=fractions}\n")).toBe("::exercises{kind=fractions max=10 count=12 columns=3 seed=7}\n");
 	});
 
+	it("reads and writes decimal places and the place of the gap only where they are not the default", () => {
+		const source = "::exercises{kind=subtract max=50 decimals=2 gap=mixed count=12 columns=3 seed=42}\n\n::exercises{kind=divide tables=2,5 gap=first count=10 columns=2 seed=1}\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0].attrs).toEqual({ kind: "subtract", count: 12, columns: 3, seed: 42, max: 50, decimals: 2, gap: "mixed" });
+	});
+
 	it.each([
 		"::exercises{kind=add max=100}",
 		"::exercises{kind=power max=100 seed=1}",
@@ -971,6 +978,12 @@ Watch the video first.
 		"::exercises{kind=add max=100 columns=7 seed=1}",
 		"::exercises{kind=add max=1 seed=1}",
 		"::exercises{kind=add max=100 seed=1 color=red}",
+		"::exercises{kind=add max=100 decimals=3 seed=1}",
+		"::exercises{kind=add max=100 decimals=0 seed=1}",
+		"::exercises{kind=multiply tables=2 decimals=1 seed=1}",
+		"::exercises{kind=add max=100 gap=result seed=1}",
+		"::exercises{kind=add max=100 gap=third seed=1}",
+		"::exercises{kind=fractions max=10 gap=first seed=1}",
 	])("keeps the exercise set %j with settings Heftrand does not know as it is", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 		expect(roundTrip(source)).toBe(`${source}\n`);

@@ -400,6 +400,12 @@ export const tableKinds: readonly string[] = ["multiply", "divide"];
 /** Where `max` starts for each kind: the number range, the largest denominator or the largest solution. */
 export const exerciseRanges: Record<string, number> = { add: 100, subtract: 100, fractions: 10, equations: 10 };
 
+/** Kinds whose numbers may have decimal places, and kinds that may leave a number other than the result blank. */
+export const decimalKinds: readonly string[] = ["add", "subtract"];
+export const gapKinds: readonly string[] = ["add", "subtract", "multiply", "divide"];
+export const gapPositions = ["result", "first", "second", "mixed"] as const;
+export const maxDecimals = 2;
+
 export const defaultTables = "1,2,3,4,5,6,7,8,9,10";
 export const maxExercises = 60;
 export const maxExerciseColumns = 6;
@@ -412,18 +418,23 @@ export const isTables = (value: string) => /^\d+(,\d+)*$/.test(value) && value.s
 
 /** Only the settings of the kind are written back, so a set with other settings is kept as it is. */
 function exercisesOf(attributes: Record<string, string | null | undefined>): JSONContent | undefined {
-	const { kind: given, count = "12", columns = "3", seed, max, tables, ...other } = attributes;
+	const { kind: given, count = "12", columns = "3", seed, max, tables, decimals, gap, ...other } = attributes;
 	const kind = given ?? "";
 	const byTable = tableKinds.includes(kind);
 	const valid = (exerciseKinds as readonly string[]).includes(kind) && Object.keys(other).length === 0
 		&& isWhole(count, 1, maxExercises) && isWhole(columns, 1, maxExerciseColumns) && isWhole(seed, 0, 2 ** 32 - 1)
-		&& (byTable ? max === undefined && isTables(tables ?? defaultTables) : tables === undefined && isWhole(max ?? String(exerciseRanges[kind]), 2, maxRange));
+		&& (byTable ? max === undefined && isTables(tables ?? defaultTables) : tables === undefined && isWhole(max ?? String(exerciseRanges[kind]), 2, maxRange))
+		&& (decimals === undefined || decimalKinds.includes(kind) && isWhole(decimals, 1, maxDecimals))
+		&& (gap === undefined || gapKinds.includes(kind) && gap !== "result" && (gapPositions as readonly string[]).includes(gap ?? ""));
 	if (!valid) {
 		return undefined;
 	}
 	return {
 		type: "exercises",
-		attrs: { kind, count: Number(count), columns: Number(columns), seed: Number(seed), ...byTable ? { tables: tables ?? defaultTables } : { max: Number(max ?? exerciseRanges[kind]) } },
+		attrs: {
+			kind, count: Number(count), columns: Number(columns), seed: Number(seed), ...byTable ? { tables: tables ?? defaultTables } : { max: Number(max ?? exerciseRanges[kind]) },
+			...decimals === undefined ? {} : { decimals: Number(decimals) }, ...gap === undefined ? {} : { gap },
+		},
 	};
 }
 
@@ -770,8 +781,9 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		case "maths":
 			return serializeMaths(node.attrs?.kind, node.attrs?.data ?? {});
 		case "exercises": {
-			const { kind, count, columns, seed, max, tables } = node.attrs ?? {};
-			return `::exercises{kind=${kind} ${tableKinds.includes(kind) ? `tables=${tables}` : `max=${max}`} count=${count} columns=${columns} seed=${seed}}`;
+			const { kind, count, columns, seed, max, tables, decimals, gap } = node.attrs ?? {};
+			const options = [decimals && decimalKinds.includes(kind) ? ` decimals=${decimals}` : "", gap && gap !== "result" && gapKinds.includes(kind) ? ` gap=${gap}` : ""].join("");
+			return `::exercises{kind=${kind} ${tableKinds.includes(kind) ? `tables=${tables}` : `max=${max}`}${options} count=${count} columns=${columns} seed=${seed}}`;
 		}
 		case "stampCard": {
 			const options = [node.attrs?.per === "task" ? "per=task" : "", node.attrs?.columns && node.attrs.columns !== 3 ? `columns=${node.attrs.columns}` : ""].filter(Boolean);

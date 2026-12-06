@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
 import { addMissingBrowserApis } from "../test/page";
-import { type ExerciseSettings, generateExercises, groupSeed, seededRandom, showGroup } from "./exercises";
+import { type ExerciseSettings, gapMark, generateExercises, groupSeed, seededRandom, showGroup } from "./exercises";
 import { extensions } from "./extensions";
 
 addMissingBrowserApis();
@@ -65,6 +65,41 @@ describe("exercise generator", () => {
 		}
 	});
 
+	it("gives sums and differences with up to the chosen decimal places without rounding errors", () => {
+		const decimalsOf = (value: string) => value.split(".")[1]?.length ?? 0;
+		const exercises = generateExercises(settings("add", { decimals: 2 }));
+		for (const { question, answer } of exercises) {
+			const [a, b] = question.match(/[\d.]+/g)!;
+			expect(Math.round((Number(a) + Number(b)) * 100)).toBe(Math.round(Number(answer) * 100));
+			expect(Math.max(decimalsOf(a), decimalsOf(b), decimalsOf(answer))).toBeLessThanOrEqual(2);
+			expect(Number(answer)).toBeLessThanOrEqual(20);
+		}
+		expect(exercises.some(({ answer }) => decimalsOf(answer) === 2)).toBe(true);
+		for (const { question, answer } of generateExercises(settings("subtract", { decimals: 1 }))) {
+			const [a, b] = question.match(/[\d.]+/g)!.map(Number);
+			expect(Math.round((a - b) * 10)).toBe(Math.round(Number(answer) * 10));
+			expect(Number(answer)).toBeGreaterThan(0);
+		}
+	});
+
+	it("leaves the chosen number blank and keeps the numbers of a set without gaps", () => {
+		const holds = ({ question, answer }: { question: string; answer: string }) => {
+			const [a, sign, b, , result] = question.replace(gapMark, answer).split(" ");
+			const [x, y, z] = [a, b, result].map(Number);
+			return { "+": x + y, "−": x - y, "×": x * y, "÷": x / y }[sign] === z;
+		};
+
+		expect(generateExercises(settings("add", { gap: "result", decimals: 0 }))).toEqual(generateExercises(settings("add")));
+		for (const [kind, gap, place] of [["add", "first", 0], ["subtract", "second", 2], ["multiply", "first", 0], ["divide", "second", 2]] as const) {
+			for (const exercise of generateExercises(settings(kind, { gap }))) {
+				expect(exercise.question.split(" ").indexOf(gapMark)).toBe(place);
+				expect(holds(exercise)).toBe(true);
+			}
+		}
+		const places = new Set(generateExercises(settings("subtract", { gap: "mixed" })).map(({ question }) => question.split(" ").indexOf(gapMark)));
+		expect([...places].sort()).toEqual([-1, 0, 2]);
+	});
+
 	it("avoids repeating an exercise while there are enough different ones", () => {
 		const questions = generateExercises(settings("multiply", { count: 20 })).map(exercise => exercise.question);
 
@@ -88,6 +123,13 @@ describe("exercise set block", () => {
 	};
 	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
 	const questions = (root: HTMLElement) => [...root.querySelectorAll(".exercise")].map(exercise => exercise.firstChild!.textContent);
+	const field = (label: string) => [...editor!.view.dom.querySelectorAll<HTMLElement>(".exercises-field")].find(wrapper => wrapper.querySelector(".exercises-label")!.textContent === label)!;
+	const chooseKind = (kind: string) => editor!.view.dom.querySelector<HTMLButtonElement>(`.exercises-kinds button[data-value="${kind}"]`)!.click();
+	const change = (element: HTMLInputElement, value: string) => {
+		element.value = value;
+		element.dispatchEvent(new Event("change"));
+	};
+	const segment = (label: string, value: string) => field(label).querySelector<HTMLButtonElement>(`button[data-value="${value}"]`)!;
 
 	it("shows the exercises in columns with their answers for the solution and keeps them through the editor", () => {
 		const source = ":::task\nCalculate.\n\n::exercises{kind=multiply tables=3,7 count=6 columns=2 seed=99}\n:::\n";
@@ -97,7 +139,7 @@ describe("exercise set block", () => {
 		expect(grid.style.getPropertyValue("--columns")).toBe("2");
 		expect(questions(block)).toEqual(generateExercises(settings("multiply", { count: 6, seed: 99 })).map(exercise => exercise.question.replace("×", "")));
 		expect([...block.querySelectorAll(".exercise-answer")].map(answer => answer.textContent)).toEqual(generateExercises(settings("multiply", { count: 6, seed: 99 })).map(exercise => exercise.answer));
-		expect(block.querySelectorAll(".exercise-sign[data-sign=times]")).toHaveLength(6);
+		expect(grid.querySelectorAll(".exercise-sign[data-sign=times]")).toHaveLength(6);
 		expect(markdown()).toBe(source);
 	});
 
@@ -105,28 +147,46 @@ describe("exercise set block", () => {
 		const block = load("::exercises{kind=add max=100 count=12 columns=3 seed=1}\n");
 		const before = questions(block);
 		const input = (index: number) => block.querySelectorAll<HTMLInputElement>(".exercises-tools input")[index];
-		const change = (element: HTMLInputElement | HTMLSelectElement, value: string) => {
-			element.value = value;
-			element.dispatchEvent(new Event("change"));
-		};
 
-		block.querySelector<HTMLButtonElement>(".exercises-tools button")!.click();
+		block.querySelector<HTMLButtonElement>(".exercises-reroll")!.click();
 		expect(questions(block)).not.toEqual(before);
 		const seed = /seed=(\d+)/.exec(markdown())![1];
 
-		change(block.querySelector("select")!, "divide");
+		chooseKind("divide");
 		change(input(2), "8");
-		change(input(3), "9");
+		segment("Columns", "6").click();
 		change(input(1), "4, 6");
 
 		expect(markdown()).toBe(`::exercises{kind=divide tables=4,6 count=8 columns=6 seed=${seed}}\n`);
 		expect(input(0).parentElement!.hidden).toBe(true);
 		expect(questions(block)).toHaveLength(8);
 
-		change(block.querySelector("select")!, "fractions");
+		chooseKind("fractions");
 		expect(markdown()).toBe(`::exercises{kind=fractions max=10 count=8 columns=6 seed=${seed}}\n`);
+		expect(field("Largest denominator").contains(input(0))).toBe(true);
 		change(input(0), "1");
 		expect(markdown()).toBe(`::exercises{kind=fractions max=2 count=8 columns=6 seed=${seed}}\n`);
+	});
+
+	it("sets decimal places and the gap with its buttons and drops them for a kind without them", () => {
+		const block = load("::exercises{kind=add max=100 count=4 columns=3 seed=1}\n");
+
+		segment("Decimal places", "1").click();
+		segment("Missing", "first").click();
+
+		expect(markdown()).toBe("::exercises{kind=add max=100 decimals=1 gap=first count=4 columns=3 seed=1}\n");
+		expect(segment("Missing", "first").getAttribute("aria-pressed")).toBe("true");
+		expect(block.querySelector(".exercise")!.firstElementChild!.textContent).toBe("");
+		expect(block.querySelector(".exercise")!.children[1].className).toBe("exercise-answer");
+		expect(block.querySelectorAll(".exercise-sign[data-sign=decimal]").length).toBeGreaterThan(0);
+
+		chooseKind("multiply");
+		expect(markdown()).toBe("::exercises{kind=multiply tables=1,2,3,4,5,6,7,8,9,10 gap=first count=4 columns=3 seed=1}\n");
+		expect(field("Decimal places").hidden).toBe(true);
+
+		chooseKind("equations");
+		expect(markdown()).toBe("::exercises{kind=equations max=10 count=4 columns=3 seed=1}\n");
+		expect(field("Missing").hidden).toBe(true);
 	});
 
 	it("shows group B of a printed copy with other numbers from the same settings", () => {
