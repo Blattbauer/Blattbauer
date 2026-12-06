@@ -679,6 +679,30 @@ body[data-opening] :is(.sheet, .file-title) {
 	margin-left: 1rem;
 }
 
+.palette .favorite-toggle {
+	flex: none;
+	display: flex;
+	margin-left: auto;
+	visibility: hidden;
+}
+
+.palette button:is(:hover, :focus-visible) .favorite-toggle {
+	visibility: visible;
+}
+
+.palette .favorite-toggle .icon {
+	color: var(--muted);
+}
+
+.palette .favorite-toggle:hover .icon {
+	color: var(--ink);
+}
+
+.palette .favorite .favorite-toggle .icon {
+	fill: var(--accent);
+	color: var(--accent);
+}
+
 .palette [hidden] {
 	display: none;
 }

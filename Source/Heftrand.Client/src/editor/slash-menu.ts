@@ -1,33 +1,38 @@
 import type { Editor } from "@tiptap/core";
 
 /**
- * Opens a menu of the given groups of palette buttons at the cursor when "/" is typed into an empty paragraph, so a
- * block can be inserted without moving to the palette. The text after the slash filters the entries by their label, and
- * the slash and the filter are removed before the chosen palette button is passed on. Returns the key handler, which
- * the editor has to call first.
+ * Opens a menu of the groups of palette buttons at the cursor when "/" is typed into an empty paragraph, so a
+ * block can be inserted without moving to the palette. The groups are read each time the menu opens, as the favorites
+ * change. The text after the slash filters the entries by their label, and the slash and the filter are removed before
+ * the chosen palette button is passed on. Returns the key handler, which the editor has to call first.
  */
-export function enableSlashMenu(editor: Editor, groups: HTMLButtonElement[][], insert: (source: HTMLButtonElement) => void): (event: KeyboardEvent) => boolean {
+export function enableSlashMenu(editor: Editor, groups: () => HTMLButtonElement[][], insert: (source: HTMLButtonElement) => void): (event: KeyboardEvent) => boolean {
 	const menu = document.createElement("div");
 	menu.className = "slash-menu";
 	menu.popover = "manual";
 	menu.setAttribute("role", "listbox");
 	const sources = new Map<HTMLButtonElement, HTMLButtonElement>();
-	const groupElements = groups.map(sourceButtons => {
-		const group = document.createElement("div");
-		group.setAttribute("role", "group");
-		group.append(...sourceButtons.map(source => {
-			const button = document.createElement("button");
-			button.setAttribute("role", "option");
-			button.append(source.querySelector("svg")!.cloneNode(true), source.querySelector("span")!.cloneNode(true));
-			button.addEventListener("mousedown", event => event.preventDefault());
-			button.addEventListener("click", () => choose(button));
-			sources.set(button, source);
-			return button;
-		}));
-		return group;
-	});
-	const buttons = [...sources.keys()];
-	menu.append(...groupElements);
+	let groupElements: HTMLElement[] = [];
+	let buttons: HTMLButtonElement[] = [];
+	const build = () => {
+		sources.clear();
+		groupElements = groups().map(sourceButtons => {
+			const group = document.createElement("div");
+			group.setAttribute("role", "group");
+			group.append(...sourceButtons.map(source => {
+				const button = document.createElement("button");
+				button.setAttribute("role", "option");
+				button.append(source.querySelector("svg")!.cloneNode(true), source.querySelector("span")!.cloneNode(true));
+				button.addEventListener("mousedown", event => event.preventDefault());
+				button.addEventListener("click", () => choose(button));
+				sources.set(button, source);
+				return button;
+			}));
+			return group;
+		});
+		buttons = [...sources.keys()];
+		menu.replaceChildren(...groupElements);
+	};
 	document.body.append(menu);
 
 	/** Where the paragraph with the slash starts, or null while the menu is closed. */
@@ -70,6 +75,7 @@ export function enableSlashMenu(editor: Editor, groups: HTMLButtonElement[][], i
 		if (start === null) {
 			if (transaction.docChanged && text === "/") {
 				start = $from.start();
+				build();
 				menu.showPopover();
 				filter("");
 				const { left, top, bottom } = editor.view.coordsAtPos(start);

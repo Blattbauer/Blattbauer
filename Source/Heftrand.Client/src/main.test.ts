@@ -825,7 +825,7 @@ describe("side panel", () => {
 
 	it("groups the blocks with their number and opens and closes a group, remembering it", () => {
 		const toggle = group("grading").querySelector<HTMLButtonElement>(".group-toggle")!;
-		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["4", "9", "4", "2", "9"]);
+		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["0", "4", "9", "4", "2", "9"]);
 
 		toggle.click();
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -871,6 +871,26 @@ describe("side panel", () => {
 		expect(enter.defaultPrevented).toBe(true);
 		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "table"]);
 		press(search, "Escape");
+	});
+
+	it("marks a block as favorite with its star, inserts it from the favorites and shows it only once while searching", () => {
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		group("layout").querySelector<HTMLElement>("[data-command=table] .favorite-toggle")!.click();
+
+		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["paragraph", "paragraph"]);
+		expect([group("favorites").hidden, group("favorites").querySelector(".count")!.textContent]).toEqual([false, "1"]);
+		expect(JSON.parse(localStorage.getItem("heftrand.favoriteBlocks")!)).toEqual(["table"]);
+		group("favorites").querySelector<HTMLButtonElement>("[data-command=table]")!.click();
+		expect(editor.getJSON().content!.map(block => block.type).slice(0, 2)).toEqual(["paragraph", "table"]);
+
+		type(search, "tab");
+		expect(shown().filter(label => label === "Table")).toHaveLength(1);
+		press(search, "Escape");
+
+		group("favorites").querySelector<HTMLElement>("[data-command=table] .favorite-toggle")!.click();
+		expect(group("favorites").hidden).toBe(true);
+		expect(JSON.parse(localStorage.getItem("heftrand.favoriteBlocks")!)).toEqual([]);
 	});
 });
 
@@ -1000,6 +1020,23 @@ describe("blocks menu", () => {
 
 		editor.commands.insertContent("tab");
 		expect(shown()).toEqual(["Table"]);
+	});
+
+	it("lists the favorite blocks first and not again in their own group", () => {
+		const menu = document.querySelector<HTMLElement>(".slash-menu")!;
+		const shown = () => [...menu.querySelectorAll<HTMLButtonElement>("button:not([hidden])")].map(button => button.textContent);
+		const star = (command: string) => document.querySelector<HTMLElement>(`.block-group:not([data-group=favorites]) [data-command=${command}] .favorite-toggle`)!.click();
+		star("table");
+		star("gap");
+		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
+		editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+		editor.commands.insertContent("/");
+
+		expect(shown().slice(0, 3)).toEqual(["Gap", "Table", "Task"]);
+		expect(shown().filter(label => label === "Table" || label === "Gap")).toHaveLength(2);
+		press(editor.view.dom, "Escape");
+		star("table");
+		star("gap");
 	});
 
 	it("inserts the chosen block with Enter in place of the slash and its filter", () => {

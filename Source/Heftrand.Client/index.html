@@ -31,6 +31,7 @@
 		<symbol id="i-table-header" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 10h16M12 10v9"/><path d="M5 6h14v3H5z" fill="currentColor" stroke="none"/></symbol>
 		<symbol id="i-points" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 17V7h2.5a3 3 0 0 1 0 6H10"/></symbol>
 		<symbol id="i-difficulty" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></symbol>
+		<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></symbol>
 		<symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8M4 4v4h4M11 10l2-1.5V16"/></symbol>
 		<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
 		<symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
@@ -272,6 +273,10 @@
 	<div class="layout">
 		<aside class="palette">
 			<input id="block-search" class="block-search" type="search" placeholder="Search blocks" aria-label="Search blocks" autocomplete="off">
+			<section id="favorite-blocks" class="block-group" data-group="favorites">
+				<h2><button class="group-toggle" aria-expanded="true"><svg class="icon small"><use href="#i-chevron"/></svg>Favorites<span class="count"></span></button></h2>
+				<div class="group-blocks"></div>
+			</section>
 			<section class="block-group" data-group="text">
 				<h2><button class="group-toggle" aria-expanded="true"><svg class="icon small"><use href="#i-chevron"/></svg>In the text<span class="count"></span></button></h2>
 				<div class="group-blocks">

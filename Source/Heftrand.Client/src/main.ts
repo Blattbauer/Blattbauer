@@ -1085,13 +1085,14 @@ const blocksOf = (group: HTMLElement) => [...group.querySelectorAll<HTMLButtonEl
 const closedBlockGroupsKey = "heftrand.closedBlockGroups";
 const closedBlockGroups = new Set<string>(JSON.parse(localStorage.getItem(closedBlockGroupsKey) ?? "[]"));
 const blockSearch = element<HTMLInputElement>("block-search");
-/** While searching, the matching blocks show in closed groups too. */
+const favoriteGroup = element("favorite-blocks");
+/** While searching, the matching blocks show in closed groups too, and the favorites hide, so each match shows once. */
 function showBlocks() {
 	const query = blockSearch.value.trim().toLowerCase();
 	for (const group of blockGroups) {
 		const blocks = blocksOf(group);
 		for (const button of blocks) {
-			button.hidden = !`${button.textContent} ${button.title}`.toLowerCase().includes(query);
+			button.hidden = !`${button.textContent} ${button.title}`.toLowerCase().includes(query) || (query !== "" && group === favoriteGroup);
 		}
 		const open = !closedBlockGroups.has(group.dataset.group!);
 		group.querySelector(".group-toggle")!.setAttribute("aria-expanded", String(open));
@@ -1123,10 +1124,64 @@ blockSearch.addEventListener("keydown", event => {
 		showBlocks();
 	}
 });
-showBlocks();
 
-/** The slash menu lists the blocks first and the items for the text last, as it opens on an empty line. */
-const slashMenuKey = enableSlashMenu(editor, [...blockGroups.filter(group => group.dataset.group !== "text").map(blocksOf), insertButtons], source => {
+const favoriteBlocksKey = "heftrand.favoriteBlocks";
+const favoriteBlocks = new Set<string>(JSON.parse(localStorage.getItem(favoriteBlocksKey) ?? "[]"));
+const paletteBlocks = blockGroups.filter(group => group !== favoriteGroup).flatMap(blocksOf);
+const blockKey = (button: HTMLButtonElement) => button.dataset.command ?? button.getAttribute("popovertarget")!;
+const isFavorite = (button: HTMLButtonElement) => favoriteBlocks.has(blockKey(button));
+function toggleFavorite(button: HTMLButtonElement) {
+	if (!favoriteBlocks.delete(blockKey(button))) {
+		favoriteBlocks.add(blockKey(button));
+	}
+	localStorage.setItem(favoriteBlocksKey, JSON.stringify([...favoriteBlocks]));
+	showFavorites();
+}
+/** The star sits inside the block's button, so it must keep the click from inserting the block or opening its menu. */
+function addFavoriteToggle(button: HTMLButtonElement, source: HTMLButtonElement) {
+	button.querySelector(".favorite-toggle")!.addEventListener("click", event => {
+		event.preventDefault();
+		event.stopPropagation();
+		toggleFavorite(source);
+	});
+}
+for (const button of paletteBlocks) {
+	const star = button.appendChild(document.createElement("span"));
+	star.className = "favorite-toggle";
+	star.innerHTML = `<svg class="icon small"><use href="#i-star"/></svg>`;
+	addFavoriteToggle(button, button);
+}
+/** The favorites are copies of their blocks in the order of the palette, which pass a click on to the block. */
+function showFavorites() {
+	for (const button of paletteBlocks) {
+		button.classList.toggle("favorite", isFavorite(button));
+		button.querySelector<HTMLElement>(".favorite-toggle")!.title = isFavorite(button) ? t("Remove from favorites") : t("Add to favorites");
+	}
+	const favorites = paletteBlocks.filter(isFavorite).map(source => {
+		const button = source.cloneNode(true) as HTMLButtonElement;
+		button.classList.remove("task-part");
+		button.addEventListener("mousedown", event => event.preventDefault());
+		addFavoriteToggle(button, source);
+		const command = source.dataset.command;
+		if (command) {
+			button.addEventListener("click", () => source.click());
+		}
+		if (command && command in blockTemplates) {
+			enableDrag(button, editor, document.querySelector(".sheet")!, () => ({ node: editor.schema.nodeFromJSON(blockTemplates[command]), label: button.title }));
+		}
+		return button;
+	});
+	favoriteGroup.querySelector(".group-blocks")!.replaceChildren(...favorites);
+	favoriteGroup.querySelector(".count")!.textContent = String(favorites.length);
+	showBlocks();
+}
+showFavorites();
+
+/** The slash menu lists the favorites first, then the other blocks and the items for the text last, as it opens on an empty line. */
+const slashMenuKey = enableSlashMenu(editor, () => [
+	paletteBlocks.filter(isFavorite),
+	...[...blockGroups.filter(group => group !== favoriteGroup && group.dataset.group !== "text").map(blocksOf), insertButtons].map(blocks => blocks.filter(button => !isFavorite(button))),
+], source => {
 	if (source.dataset.command) {
 		commands[source.dataset.command]();
 		return;
@@ -1219,8 +1274,11 @@ function showTextStyle() {
 	for (const button of insertButtons) {
 		const command = button.dataset.command!;
 		const [type, marks] = command === "link" ? [editor.schema.nodes.text, [editor.schema.marks.link.create()]] : [editor.schema.nodes[command], undefined];
-		button.disabled = !(command === "link" && editor.isActive("link"))
+		const disabled = !(command === "link" && editor.isActive("link"))
 			&& !($from.sameParent($to) && $from.parent.canReplaceWith($from.index(), $to.index(), type, marks));
+		for (const copy of palette.querySelectorAll<HTMLButtonElement>(`[data-command=${command}]`)) {
+			copy.disabled = disabled;
+		}
 	}
 }
 const alignButtons = document.querySelectorAll<HTMLButtonElement>("[data-text-align]");
