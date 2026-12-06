@@ -3832,6 +3832,11 @@ body.dragging {
 	user-select: none;
 }
 
+.exercises-grid[data-flow="column"] {
+	grid-auto-flow: column;
+	grid-template-rows: repeat(var(--rows), auto);
+}
+
 .exercise {
 	display: flex;
 	align-items: baseline;
@@ -3851,6 +3856,55 @@ body.dragging {
 
 [data-mode="solution"] .exercise-answer {
 	color: var(--solution);
+}
+
+.exercise-answer.exercise-circle {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: 1.5em;
+	min-width: 0;
+	height: 1.5em;
+	border: 1px solid var(--ink);
+	border-radius: 50%;
+	align-self: center;
+}
+
+.exercise-fraction {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	align-self: center;
+	line-height: 1.3;
+}
+
+.exercise-fraction .exercise-answer {
+	flex: none;
+	width: 2.5rem;
+}
+
+.exercise-sign[data-sign="of"]::before {
+	content: "of";
+}
+
+:lang(de) .exercise-sign[data-sign="of"]::before {
+	content: "von";
+}
+
+.exercise-sign[data-sign="gcd"]::before {
+	content: "gcd";
+}
+
+:lang(de) .exercise-sign[data-sign="gcd"]::before {
+	content: "ggT";
+}
+
+.exercise-sign[data-sign="lcm"]::before {
+	content: "lcm";
+}
+
+:lang(de) .exercise-sign[data-sign="lcm"]::before {
+	content: "kgV";
 }
 
 .exercise-sign[data-sign="times"]::before {
@@ -3983,14 +4037,96 @@ body.dragging {
 	height: 1rem;
 }
 
-.exercises-kinds button {
-	min-width: 2.1rem;
-	font-size: 0.95rem;
+.exercises-kind {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	height: 1.9rem;
+	padding: 0 0.5rem 0 0.3rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	color: var(--ink);
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
 }
 
-.exercises-kinds button[data-value="equations"] {
-	font-family: Georgia, serif;
-	font-style: italic;
+.exercises-kind:hover,
+.exercises-kind[aria-expanded="true"] {
+	background: var(--hover);
+}
+
+.exercises-kind .icon {
+	width: 0.9rem;
+	height: 0.9rem;
+	color: var(--muted);
+}
+
+.exercises-symbol {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.4rem;
+	height: 1.4rem;
+	padding: 0 0.2rem;
+	box-sizing: border-box;
+	border-radius: 4px;
+	background: rgb(47 111 219 / 0.12);
+	color: var(--accent);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+/* Opens in the tools like a menu, with the kinds by group and a search, so the tools stay small however many kinds there are. */
+.exercises-picker {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	padding-bottom: 0.55rem;
+	border-bottom: 1px solid var(--line);
+}
+
+.exercises-search {
+	width: 100%;
+}
+
+.exercises-groups {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(10rem, 1fr));
+	gap: 0.6rem 0.9rem;
+}
+
+.exercises-group h3 {
+	margin: 0 0 0.2rem 0.3rem;
+	font-size: 0.7rem;
+	font-weight: 500;
+	color: var(--muted);
+}
+
+.exercises-choice {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	width: 100%;
+	padding: 0.2rem 0.3rem;
+	border: none;
+	border-radius: 6px;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.exercises-choice:hover,
+.exercises-choice[aria-pressed="true"] {
+	background: var(--hover);
+}
+
+.exercises-none {
+	margin: 0;
+	color: var(--muted);
 }
 
 .exercises-gaps button {

@@ -968,6 +968,20 @@ Watch the video first.
 		expect(parseWorksheet(source).content.content![0].attrs).toEqual({ kind: "subtract", count: 12, columns: 3, seed: 42, max: 50, decimals: 2, gap: "mixed" });
 	});
 
+	it("reads and writes mixed operations, patterns and the settings of the other kinds", () => {
+		const source = [
+			"::exercises{kind=add,subtract max=100 carry=without count=12 columns=3 seed=1}",
+			"::exercises{kind=multiply tables=3 order=pattern change=both step=2 count=12 columns=3 seed=1}",
+			"::exercises{kind=units quantity=time direction=up count=12 columns=3 seed=1}",
+			"::exercises{kind=fractions ops=add,divide max=8 result=mixed count=12 columns=3 seed=1}",
+			"::exercises{kind=percent max=200 find=rate rates=any count=12 columns=3 seed=1}",
+			"::exercises{kind=divisibility max=100 find=primes count=12 columns=3 seed=1}",
+		].join("\n\n") + "\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(roundTrip("::exercises{kind=compare seed=1}\n")).toBe("::exercises{kind=compare max=100 count=12 columns=3 seed=1}\n");
+	});
+
 	it.each([
 		"::exercises{kind=add max=100}",
 		"::exercises{kind=power max=100 seed=1}",
@@ -984,6 +998,13 @@ Watch the video first.
 		"::exercises{kind=add max=100 gap=result seed=1}",
 		"::exercises{kind=add max=100 gap=third seed=1}",
 		"::exercises{kind=fractions max=10 gap=first seed=1}",
+		"::exercises{kind=add,add max=100 seed=1}",
+		"::exercises{kind=basic max=100 seed=1}",
+		"::exercises{kind=add max=100 carry=with order=pattern seed=1}",
+		"::exercises{kind=add,subtract max=100 order=pattern seed=1}",
+		"::exercises{kind=units quantity=time decimals=yes seed=1}",
+		"::exercises{kind=fractions ops=\"\" seed=1}",
+		"::exercises{kind=shift factors=10,10 seed=1}",
 	])("keeps the exercise set %j with settings Heftrand does not know as it is", source => {
 		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
 		expect(roundTrip(source)).toBe(`${source}\n`);

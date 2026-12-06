@@ -6,6 +6,7 @@ import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import YAML from "yaml";
+import { exerciseKindOf, exerciseOptions, isOptionValue, isShown, maxExerciseColumns, maxExercises, optionValue, type OptionValue } from "./exercise-kinds";
 import { isMathsData, isMathsKind, serializeMaths } from "./maths";
 
 export interface Worksheet {
@@ -393,49 +394,34 @@ export function isGradeThresholds(thresholds: number[], scale: GradingScale): bo
 /** Line breaks become `&#10;`, because a directive and its attributes stay on one line. */
 const qrAttribute = (value: unknown) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/\r?\n/g, "&#10;");
 
-/** Kinds of generated exercises. The multiplication tables and divisions take their numbers from `tables`, the others up to `max`. */
-export const exerciseKinds = ["add", "subtract", "multiply", "divide", "fractions", "equations"] as const;
-export const tableKinds: readonly string[] = ["multiply", "divide"];
-
-/** Where `max` starts for each kind: the number range, the largest denominator or the largest solution. */
-export const exerciseRanges: Record<string, number> = { add: 100, subtract: 100, fractions: 10, equations: 10 };
-
-/** Kinds whose numbers may have decimal places, and kinds that may leave a number other than the result blank. */
-export const decimalKinds: readonly string[] = ["add", "subtract"];
-export const gapKinds: readonly string[] = ["add", "subtract", "multiply", "divide"];
-export const gapPositions = ["result", "first", "second", "mixed"] as const;
-export const maxDecimals = 2;
-
-export const defaultTables = "1,2,3,4,5,6,7,8,9,10";
-export const maxExercises = 60;
-export const maxExerciseColumns = 6;
-export const maxTable = 20;
-const maxRange = 1000000;
-
 const isWhole = (value: string | null | undefined, min: number, max: number) => /^\d+$/.test(value ?? "") && Number(value) >= min && Number(value) <= max;
 
-export const isTables = (value: string) => /^\d+(,\d+)*$/.test(value) && value.split(",").every(table => isWhole(table, 1, maxTable));
-
-/** Only the settings of the kind are written back, so a set with other settings is kept as it is. */
+/**
+ * Only the settings of the kind are taken, and only where they apply, so a set with other settings is kept as it is. A setting with its default
+ * is left out when writing, so it is not taken when reading either, and each set has one way of being written.
+ */
 function exercisesOf(attributes: Record<string, string | null | undefined>): JSONContent | undefined {
-	const { kind: given, count = "12", columns = "3", seed, max, tables, decimals, gap, ...other } = attributes;
-	const kind = given ?? "";
-	const byTable = tableKinds.includes(kind);
-	const valid = (exerciseKinds as readonly string[]).includes(kind) && Object.keys(other).length === 0
-		&& isWhole(count, 1, maxExercises) && isWhole(columns, 1, maxExerciseColumns) && isWhole(seed, 0, 2 ** 32 - 1)
-		&& (byTable ? max === undefined && isTables(tables ?? defaultTables) : tables === undefined && isWhole(max ?? String(exerciseRanges[kind]), 2, maxRange))
-		&& (decimals === undefined || decimalKinds.includes(kind) && isWhole(decimals, 1, maxDecimals))
-		&& (gap === undefined || gapKinds.includes(kind) && gap !== "result" && (gapPositions as readonly string[]).includes(gap ?? ""));
-	if (!valid) {
+	const { kind = "", count = "12", columns = "3", seed, ...given } = attributes;
+	const entry = exerciseKindOf(kind ?? "");
+	if (!entry || !isWhole(count, 1, maxExercises) || !isWhole(columns, 1, maxExerciseColumns) || !isWhole(seed, 0, 2 ** 32 - 1)) {
 		return undefined;
 	}
-	return {
-		type: "exercises",
-		attrs: {
-			kind, count: Number(count), columns: Number(columns), seed: Number(seed), ...byTable ? { tables: tables ?? defaultTables } : { max: Number(max ?? exerciseRanges[kind]) },
-			...decimals === undefined ? {} : { decimals: Number(decimals) }, ...gap === undefined ? {} : { gap },
-		},
-	};
+	const attrs: Record<string, OptionValue> = {};
+	for (const [name, value] of Object.entries(given)) {
+		const option = entry.options.find(candidate => candidate.name === name);
+		if (!option || value === null || value === undefined || !isOptionValue(option, value) || !option.always && value === String(option.default)) {
+			return undefined;
+		}
+		attrs[name] = optionValue(option, value);
+	}
+	const options = exerciseOptions({ kind, ...attrs });
+	if (entry.options.some(option => option.name in attrs && !isShown(option, options))) {
+		return undefined;
+	}
+	for (const option of entry.options.filter(option => option.always && isShown(option, options))) {
+		attrs[option.name] = options[option.name];
+	}
+	return { type: "exercises", attrs: { kind, count: Number(count), columns: Number(columns), seed: Number(seed), ...attrs } };
 }
 
 /** A stamp card has a field per worksheet of its folder, the default, or per task of these worksheets. */
@@ -781,9 +767,12 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		case "maths":
 			return serializeMaths(node.attrs?.kind, node.attrs?.data ?? {});
 		case "exercises": {
-			const { kind, count, columns, seed, max, tables, decimals, gap } = node.attrs ?? {};
-			const options = [decimals && decimalKinds.includes(kind) ? ` decimals=${decimals}` : "", gap && gap !== "result" && gapKinds.includes(kind) ? ` gap=${gap}` : ""].join("");
-			return `::exercises{kind=${kind} ${tableKinds.includes(kind) ? `tables=${tables}` : `max=${max}`}${options} count=${count} columns=${columns} seed=${seed}}`;
+			const { kind, count, columns, seed } = node.attrs ?? {};
+			const options = exerciseOptions(node.attrs ?? {});
+			const written = (exerciseKindOf(kind)?.options ?? [])
+				.filter(option => isShown(option, options) && (option.always || String(options[option.name]) !== String(option.default)))
+				.map(option => ` ${option.name}=${options[option.name]}`);
+			return `::exercises{kind=${kind}${written.join("")} count=${count} columns=${columns} seed=${seed}}`;
 		}
 		case "stampCard": {
 			const options = [node.attrs?.per === "task" ? "per=task" : "", node.attrs?.columns && node.attrs.columns !== 3 ? `columns=${node.attrs.columns}` : ""].filter(Boolean);
