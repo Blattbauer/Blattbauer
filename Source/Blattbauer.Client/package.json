@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@types/katex": "^0.16.8",
-    "@types/node": "^22.20.7",
+    "@types/node": "^26.6.11",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
