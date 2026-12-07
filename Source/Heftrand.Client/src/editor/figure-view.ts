@@ -429,6 +429,9 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				box.append(field(t("Length in cm"), String(round(Math.hypot(to.x - from.x, to.y - from.y))), value => Number(value) > 0 && commit(stretchSegment(source, figure, line, Number(value))), { type: "number" }));
 			}
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
+			if (shape.kind === "segment") {
+				box.append(choice(t("Ends"), "figure-ends", [["", t("None")], ["marks", t("Strokes")], ["arrow", t("Arrow")], ["arrows", t("Two arrows")], ["inward", t("Arrows inward")]], shape.ends ?? "", ends => change(tokens => withOption(tokens, "ends", ends || undefined))));
+			}
 		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {
 			const pair = box.appendChild(element("div", "pair"));
 			pair.append(

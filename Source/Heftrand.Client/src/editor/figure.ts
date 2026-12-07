@@ -6,7 +6,7 @@ import { katexOptions } from "./math-field";
 
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
- * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
+ * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
  * `numberline x=0..10`, whose points are marked across it and take a text below like `value="2.5"`,
  * and `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1` and `xtick 0.5 "½"`. `solution` at the end of a line shows the element only in the solution.
@@ -47,7 +47,7 @@ export interface Point {
 type Direction = { point: string } | { degrees: number };
 
 type ShapeData =
-	| { kind: "segment"; from: string; to: string; label: string }
+	| { kind: "segment"; from: string; to: string; label: string; ends?: SegmentEnds }
 	| { kind: "ray" | "line"; from: string; toward: Direction; length: number }
 	| { kind: "polygon"; points: string[]; sides: boolean; fill?: string }
 	| { kind: "circle"; center: string; radius: number; fill?: string }
@@ -88,6 +88,9 @@ export type Shape = ShapeData & { line: number; color?: string; style?: string; 
 
 /** The colours the text can have, so a figure prints like the text around it. */
 export const colors = ["red", "blue", "green", "orange", "purple", "gray"];
+/** What a segment can have at its ends: a stroke across each, an arrow at its second point, an arrow at each, or arrows outside its ends pointing at them. */
+const segmentEnds = ["marks", "arrow", "arrows", "inward"] as const;
+type SegmentEnds = typeof segmentEnds[number];
 /** The ways a line can be drawn other than solid. */
 export const lineStyles = ["dashed", "dotted"];
 const defaultLength = 3;
@@ -179,9 +182,14 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		return;
 	}
 	switch (command) {
-		case "segment":
-			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "" });
+		case "segment": {
+			const ends = option("ends");
+			if (ends !== undefined && !segmentEnds.includes(ends as SegmentEnds)) {
+				throw new Error(t("Unknown ends {name}", { name: ends }));
+			}
+			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "", ends: ends as SegmentEnds | undefined });
 			return;
+		}
 		case "ray":
 		case "line":
 			add({ kind: command, from: point(rest[0]), toward: direction(rest[1]), length: number(option("length"), defaultLength) });
@@ -763,6 +771,22 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const a = at(shape.from);
 				const b = at(shape.to);
 				line(a, b);
+				if (shape.ends === "marks") {
+					const normal = across(a, b);
+					for (const end of [a, b]) {
+						line({ x: end.x - normal.x * 0.15, y: end.y - normal.y * 0.15 }, { x: end.x + normal.x * 0.15, y: end.y + normal.y * 0.15 });
+					}
+				} else if (shape.ends) {
+					const outward = directionOf(a, b);
+					const tips = ({ arrow: [[b, outward]], arrows: [[b, outward], [a, outward + 180]], inward: [[a, outward], [b, outward + 180]] } satisfies Record<string, [Point, number][]>)[shape.ends];
+					for (const [tip, degrees] of tips) {
+						const direction = unit(degrees);
+						const wing = (side: number) => ({ x: tip.x - 0.25 * direction.x - side * 0.1 * direction.y, y: tip.y - 0.25 * direction.y + side * 0.1 * direction.x });
+						extend(wing(1));
+						extend(wing(-1));
+						parts.push(`<path d="M${n(wing(1).x)} ${n(-wing(1).y)} L${n(tip.x)} ${n(-tip.y)} L${n(wing(-1).x)} ${n(-wing(-1).y)}"/>`);
+					}
+				}
 				push(shape.from, directionOf(a, b));
 				push(shape.to, directionOf(b, a));
 				used.add(shape.from).add(shape.to);

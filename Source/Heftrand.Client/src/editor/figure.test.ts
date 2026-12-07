@@ -196,6 +196,18 @@ describe("figures", () => {
 		expect(figure.shapes.find(shape => shape.kind === "graph")).toMatchObject({ formula: "x", style: "dashed" });
 	});
 
+	it("ends a segment with strokes across it, an arrow at its second point, arrows at both or arrows pointing in at both, and names unknown ends", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (0, 4)\nsegment A B \"4 m\" ends=marks\nsegment A B ends=arrow\nsegment A B ends=arrows\nsegment A B ends=dots\nsegment A B ends=inward");
+		const svg = renderFigure(figure);
+		const arrowAtB = `<path d="M-0.1 -3.75 L0 -4 L0.1 -3.75"/>`;
+
+		expect(figure.errors).toEqual([{ line: 6, message: "Unknown ends dots" }]);
+		expect(svg).toContain(`<g data-line="6"><line x1="0" y1="0" x2="0" y2="-4"/><path d="M-0.1 0.25 L0 0 L0.1 0.25"/><path d="M0.1 -4.25 L0 -4 L-0.1 -4.25"/></g>`);
+		expect(svg).toMatch(/<g data-line="2"><line x1="0" y1="0" x2="0" y2="-4"\/><line x1="0.15" y1="0" x2="-0.15" y2="0"\/><line x1="0.15" y1="-4" x2="-0.15" y2="-4"\/>/);
+		expect(svg).toContain(`<g data-line="3"><line x1="0" y1="0" x2="0" y2="-4"/>${arrowAtB}</g>`);
+		expect(svg).toContain(`<g data-line="4"><line x1="0" y1="0" x2="0" y2="-4"/>${arrowAtB}<path d="M0.1 -0.25 L0 0 L-0.1 -0.25"/></g>`);
+	});
+
 	it("fills polygons and circles under their outline, and names an unknown fill", () => {
 		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C fill=green color=red\ncircle A 1 fill=blue\npolygon A B C fill=yellow");
 		const svg = renderFigure(figure);
