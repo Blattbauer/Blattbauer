@@ -21,8 +21,8 @@ export type Field = HTMLElement & { value: string; select(): void };
 /** A field that edits the value as it looks, like the visual formula editor. */
 export interface RichField {
 	label: string;
-	/** Creates the field and what is shown below it. */
-	create: (value: string) => { field: Field; below?: HTMLElement };
+	/** Creates the field, what is shown below it and, if not the field, what to focus first. */
+	create: (value: string) => { field: Field; below?: HTMLElement; focus?: Field };
 }
 
 /** Shows a small editing popover for a value alone, see {@link editValueAndWidth}. */
@@ -47,7 +47,7 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 	popover.popover = "auto";
 	const label = document.createElement("label");
 	label.textContent = rich?.label ?? options.label;
-	const { field: input, below: extra } = rich?.create(options.value) ?? { field: textInput(options) };
+	const { field: input, below: extra, focus = input } = rich?.create(options.value) ?? { field: textInput(options) };
 	label.append(input);
 	popover.append(label);
 	if (extra) {
@@ -125,8 +125,8 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 	const below = anchor.bottom + 6;
 	popover.style.top = `${below + popover.offsetHeight > window.innerHeight ? anchor.top - popover.offsetHeight - 6 : below}px`;
 	popover.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - popover.offsetWidth - 8))}px`;
-	input.focus();
-	input.select();
+	focus.focus();
+	focus.select();
 	return result;
 }
 

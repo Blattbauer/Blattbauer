@@ -5,6 +5,7 @@ import type { RichField } from "./popover";
 
 let loading: Promise<RichField> | undefined;
 const latexSourceOpenKey = "heftrand.latexSourceOpen";
+const latexSourceFocusedKey = "heftrand.latexSourceFocused";
 
 /** Teaches KaTeX the commands MathLive writes for the upright constants, which it does not know. */
 export const katexOptions = {
@@ -45,7 +46,7 @@ export function visualFormula(): Promise<RichField> | null {
  * Leaves empty boxes, like an unfilled denominator, out of the value, as KaTeX cannot show MathLive's placeholders.
  * Confirms with the return key of the virtual keyboard as with Enter, but not when a change event only means the field lost focus.
  * Shows the virtual keyboard inside the popover, so pressing its keys does not count as a click elsewhere that closes it.
- * The LaTeX below opens as the teacher left it last, so those who write LaTeX directly need not open it each time.
+ * The LaTeX below opens, and takes the focus, as the teacher left it last, so those who write LaTeX directly need not open or click it each time.
  */
 function mathField(field: MathfieldElement, value: string, toMarkup: (latex: string) => string) {
 	field.addEventListener("mount", () => field.menuItems = withDoubleUnderline(field, field.menuItems, toMarkup), { once: true });
@@ -70,7 +71,9 @@ function mathField(field: MathfieldElement, value: string, toMarkup: (latex: str
 	field.addEventListener("input", () => source.value = field.value);
 	field.addEventListener("change", () => field.hasFocus() && field.closest("form")?.requestSubmit());
 	source.addEventListener("input", () => field.setValue(source.value, { silenceNotifications: true }));
-	return { field, below };
+	field.addEventListener("focusin", () => localStorage.setItem(latexSourceFocusedKey, "false"));
+	source.addEventListener("focusin", () => localStorage.setItem(latexSourceFocusedKey, "true"));
+	return { field, below, focus: below.open && localStorage.getItem(latexSourceFocusedKey) === "true" ? source : field };
 }
 
 type MenuItem = MathfieldElement["menuItems"][number];

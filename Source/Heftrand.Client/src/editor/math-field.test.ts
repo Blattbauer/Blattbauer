@@ -128,6 +128,35 @@ describe("formula popover with MathLive", () => {
 		expect(localStorage.getItem("heftrand.latexSourceOpen")).toBe("false");
 	});
 
+	it("focuses the LaTeX or the visual field as the teacher left it last time", async () => {
+		const source = () => popover().querySelector<HTMLInputElement>(".latex-source input")!;
+		const details = () => popover().querySelector<HTMLDetailsElement>(".latex-source")!;
+		const first = await open("x");
+		details().open = true;
+		details().dispatchEvent(new Event("toggle"));
+		source().focus();
+		press(source(), "Escape");
+		await first.result;
+
+		const second = await open("y");
+		expect(document.activeElement).toBe(source());
+		second.field.focus();
+		press(second.field, "Escape");
+		await second.result;
+
+		const third = await open("z");
+		expect(document.activeElement).toBe(third.field);
+		source().focus();
+		details().open = false;
+		details().dispatchEvent(new Event("toggle"));
+		press(third.field, "Escape");
+		await third.result;
+
+		const fourth = await open("w");
+		expect(document.activeElement).toBe(fourth.field);
+		press(fourth.field, "Escape");
+	});
+
 	it("offers a sum key with the product on shift on the numbers keyboard", async () => {
 		await open("x");
 		const [numbers] = window.mathVirtualKeyboard.layouts as [{ rows: ({ latex?: string; shift?: string } | string)[][] }];
