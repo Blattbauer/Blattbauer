@@ -45,6 +45,15 @@ describe("figures", () => {
 		expect(label.x - label.y).toBeGreaterThan(3 + 0.4 * Math.SQRT2);
 	});
 
+	it("moves the labels of crossing diagonals off the crossing", () => {
+		const svg = renderFigure(parseFigure("A = (0, 0)\nB = (5, -2)\nC = (10, 0)\nD = (5, 2)\npolygon A B C D\nsegment A C \"10 cm\"\nsegment B D \"6 cm\""));
+		const across = place(svg, "figure-label", "10 cm");
+		const up = place(svg, "figure-label", "6 cm");
+
+		expect(Math.abs(across.x - 5)).toBeGreaterThan(1);
+		expect(Math.abs(up.y)).toBeGreaterThan(0.5);
+	});
+
 	it("puts the name of a point away from the lines at it and off lines running through it", () => {
 		const corner = renderFigure(parseFigure("S = (0, 0)\nA = (2, 0)\nB = (0, 2)\nsegment S A\nsegment S B"));
 		const onRay = renderFigure(parseFigure("S = (0, 0) hidden\nA = (2, 0)\nray S 0°"));

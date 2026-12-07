@@ -769,7 +769,9 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				if (shape.label) {
 					const normal = across(a, b);
 					const side = normal.x * ((a.x + b.x) / 2 - centre.x) + normal.y * ((a.y + b.y) / 2 - centre.y) < 0 ? -1 : 1;
-					text(shape.label, "figure-label", (w, h) => beside(a, b, side, w, h));
+					/** Also off the middle, since diagonals cross there. */
+					const towards = (share: number) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+					text(shape.label, "figure-label", (w, h) => [1, 0.5, 1.5].flatMap(share => beside(a, towards(share), side, w, h)));
 				}
 				break;
 			}
