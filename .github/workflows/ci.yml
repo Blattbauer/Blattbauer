@@ -20,9 +20,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: Source/Heftrand.Client/package-lock.json
+          cache-dependency-path: Source/Blattbauer.Client/package-lock.json
       - name: Build editor
-        working-directory: Source/Heftrand.Client
+        working-directory: Source/Blattbauer.Client
         run: |
           npm ci
           npm test

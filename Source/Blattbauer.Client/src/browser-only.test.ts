@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { describe, expect, it, vi } from "vitest";
+import { addMissingBrowserApis, loadPage } from "./test/page";
+
+loadPage();
+addMissingBrowserApis();
+const fetched = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("No network in browser-only mode"));
+await import("./main");
+
+const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const status = () => element("status").textContent;
+
+async function until(condition: () => boolean | undefined, what: string) {
+	for (let waited = 0; !condition(); waited += 50) {
+		if (waited > 20000) {
+			throw new Error(`Timed out waiting for ${what}. Status: ${status()}`);
+		}
+		await new Promise(resolve => setTimeout(resolve, 50));
+	}
+}
+
+describe("first start", () => {
+	it("offers to try Blattbauer first next to connecting GitHub", () => {
+		expect("popoverOpen" in element("settings").dataset).toBe(true);
+		expect(element("first-start").hidden).toBe(false);
+		expect(element("connection-form").hidden).toBe(true);
+		expect(element("try-first").textContent).toBe("Try it first");
+	});
+
+	it("guides through creating the token step by step", () => {
+		element("connect-github").click();
+
+		expect(element("connection-form").hidden).toBe(false);
+		expect(element("first-start").hidden).toBe(true);
+		expect(element("connection-form").querySelector<HTMLAnchorElement>(".token-steps a")!.href).toBe("https://github.com/settings/personal-access-tokens/new");
+		expect(element("connection-form").querySelector(".token-steps")!.textContent).toContain("“Contents” and set its access to “Read and write”");
+		expect(element("connection-form").querySelectorAll(".token-steps li")).toHaveLength(5);
+
+		element("connection-cancel").click();
+
+		expect(element("first-start").hidden).toBe(false);
+		expect(document.activeElement).toBe(element("connect-github"));
+	});
+
+	it("creates and lists a worksheet only in this browser, without any network", async () => {
+		element("try-first").click();
+		await until(() => status()?.startsWith("Your worksheets are only in this browser"), "the browser-only start");
+
+		expect(element("status-hint").textContent).toBe("Only in this browser");
+		expect(element("sync").textContent).toBe("Connect GitHub");
+		await until(() => element("file-name").textContent === "First Steps", "the getting started worksheet");
+		expect(document.querySelector(".ProseMirror")!.textContent).toContain("This worksheet shows you how Blattbauer works");
+
+		element("file-button").click();
+		await until(() => !element("library").hidden, "the library");
+		element("library-new").click();
+		await until(() => document.querySelector("dialog.ask-dialog[open]") !== null, "the name question");
+		document.querySelector<HTMLInputElement>("dialog.ask-dialog input")!.value = "Fractions";
+		document.querySelector<HTMLButtonElement>("dialog.ask-dialog button.primary")!.click();
+		await until(() => element("file-name").textContent === "Fractions", "the new worksheet");
+		element("file-button").click();
+		await until(() => document.querySelectorAll("#library-list .entry").length === 2, "the library");
+
+		expect([...document.querySelectorAll("#library-list strong")].map(title => title.textContent).sort()).toEqual(["First Steps", "Fractions"]);
+		await until(() => document.querySelectorAll("#history li").length > 0, "the history");
+		expect(fetched.mock.calls.map(([url]) => String(url)).filter(url => !url.endsWith(".woff2")), "only the app's own fonts are fetched, which the service worker serves offline").toEqual([]);
+	});
+
+	it("offers to connect GitHub later from the version history", () => {
+		expect(element("sync").title).toBe("Opens the form to connect GitHub, which keeps your worksheets safe and brings them to your other devices");
+
+		element("sync").click();
+
+		expect("popoverOpen" in element("settings").dataset).toBe(true);
+		expect(element("connection-form").hidden).toBe(false);
+		element("connection-cancel").click();
+		expect(element("browser-only").hidden).toBe(false);
+	});
+});

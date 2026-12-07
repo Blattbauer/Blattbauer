@@ -25,9 +25,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: Source/Heftrand.Client/package-lock.json
+          cache-dependency-path: Source/Blattbauer.Client/package-lock.json
       - name: Build editor
-        working-directory: Source/Heftrand.Client
+        working-directory: Source/Blattbauer.Client
         run: |
           npm ci
           npm test
@@ -39,7 +39,7 @@ jobs:
       - name: Test
         run: dotnet test --no-build --verbosity normal
       - name: Publish
-        run: dotnet publish -c Release --output ${{ github.workspace }}/publish/ Source/Heftrand.Web/Heftrand.Web.csproj
+        run: dotnet publish -c Release --output ${{ github.workspace }}/publish/ Source/Blattbauer.Web/Blattbauer.Web.csproj
       - name: Install lftp
         run: sudo apt-get update && sudo apt-get install -y lftp
       - name: Deploy

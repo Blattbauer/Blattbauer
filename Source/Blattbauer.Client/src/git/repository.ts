@@ -1,0 +1,374 @@
+import LightningFS from "@isomorphic-git/lightning-fs";
+import { Buffer } from "buffer";
+import git, { Errors } from "isomorphic-git";
+import http from "isomorphic-git/http/web";
+import { packageFile } from "../package";
+
+(globalThis as { Buffer?: unknown }).Buffer ??= Buffer;
+
+export interface Settings {
+	url: string;
+	token: string;
+	name: string;
+	email: string;
+}
+
+export interface Version {
+	oid: string;
+	message: string;
+	date: Date;
+	/** Whether the teacher saved this version with a name, which is then its message. */
+	named: boolean;
+}
+
+/** Marks a named version of a worksheet, so it is known as one even when autosave had already committed all of its changes. */
+const namedTrailer = "Blattbauer-Version";
+
+/** Also reads the trailer of versions named while the app was called Heftrand, which live on in the teachers' repositories. */
+const namedFile = (message: string) => new RegExp(`^(?:${namedTrailer}|Heftrand-Version): (.+)$`, "m").exec(message)?.[1];
+
+const dir = "/repo";
+/** Stands for the repository address while the worksheets are kept only in this browser, which settings without an address ask for. */
+const browserOnly = "browser-only";
+const corsProxy = `${location.origin}/git-proxy`;
+
+const authorization = (token: string): Record<string, string> =>
+	token ? { "X-Git-Authorization": `Basic ${btoa(`${token}:x-oauth-basic`)}` } : {};
+
+export class Repository {
+	private constructor(private readonly fs: LightningFS, private readonly settings: Settings) {}
+
+	private get pfs() {
+		return this.fs.promises;
+	}
+
+	/**
+	 * Sends the token with every request in its own header, which the Git proxy passes on as `Authorization`.
+	 * IIS on the hosting checks every `Authorization` header against its own accounts and answers with a 401 and a browser login prompt.
+	 */
+	private get remote() {
+		return {
+			fs: this.fs,
+			http,
+			dir,
+			corsProxy,
+			headers: authorization(this.settings.token),
+		};
+	}
+
+	/** Asks GitHub whether the token may push to the repository, so wrong settings fail before anything is stored. */
+	static async check(settings: Settings): Promise<void> {
+		await git.getRemoteInfo2({ http, corsProxy, url: settings.url, headers: authorization(settings.token), forPush: true });
+	}
+
+	/** Tells whether the repository has no commits yet, the only kind the worksheets kept in this browser can move into, as their history is unrelated to any other. */
+	static async isEmpty(settings: Settings): Promise<boolean> {
+		const refs = await git.listServerRefs({ http, corsProxy, url: settings.url, headers: authorization(settings.token), forPush: true });
+		return refs.length === 0;
+	}
+
+	private get author() {
+		return { name: this.settings.name, email: this.settings.email };
+	}
+
+	/**
+	 * Reuses the local clone when it belongs to the same repository, so offline work survives a reload.
+	 * A clone counts only once it is complete: a failed clone leaves a repository on `master` behind,
+	 * because the browser file system cannot remove it, and work committed there would go to the wrong branch.
+	 * Settings without an address keep the worksheets only in this browser; connecting an empty repository later keeps them and their history.
+	 */
+	static async open(settings: Settings): Promise<Repository> {
+		const fs = new LightningFS("blattbauer");
+		const repository = new Repository(fs, settings);
+		const url = await repository.config("blattbauer.url");
+		if (url === (settings.url || browserOnly)) {
+			return repository;
+		}
+		if (url === browserOnly && await Repository.isEmpty(settings)) {
+			await git.addRemote({ fs, dir, remote: "origin", url: settings.url, force: true });
+			await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
+			return repository;
+		}
+		const wipe = async () => {
+			fs.init("blattbauer", { wipe: true });
+			await repository.pfs.mkdir(dir).catch(() => undefined);
+		};
+		await wipe();
+		if (!settings.url) {
+			await git.init({ fs, dir, defaultBranch: "main" });
+			await git.setConfig({ fs, dir, path: "blattbauer.url", value: browserOnly });
+			return repository;
+		}
+		try {
+			await git.clone({ ...repository.remote, url: settings.url, singleBranch: true });
+		} catch (error) {
+			await wipe();
+			if (!(error instanceof Errors.NotFoundError) && !(error instanceof Errors.EmptyServerResponseError)) {
+				throw error;
+			}
+			await git.init({ fs, dir, defaultBranch: "main" });
+			await git.addRemote({ fs, dir, remote: "origin", url: settings.url });
+		}
+		if (!await repository.resolve("HEAD")) {
+			await git.writeRef({ fs, dir, ref: "HEAD", value: "refs/heads/main", symbolic: true, force: true });
+		}
+		await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
+		return repository;
+	}
+
+	private async config(path: string): Promise<string | undefined> {
+		try {
+			return await git.getConfig({ fs: this.fs, dir, path });
+		} catch {
+			return undefined;
+		}
+	}
+
+	/** Lists the worksheets in all folders as paths like `Mathematics/fractions.md`, skipping hidden folders such as `.git`. */
+	async listWorksheets(folder = ""): Promise<string[]> {
+		const files: string[] = [];
+		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
+			const file = folder ? `${folder}/${name}` : name;
+			if (name.startsWith(".")) {
+				continue;
+			}
+			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
+				files.push(...await this.listWorksheets(file));
+			} else if (name.endsWith(".md") && name.toLowerCase() !== "readme.md" && name !== packageFile) {
+				files.push(file);
+			}
+		}
+		return files.sort((a, b) => a.localeCompare(b));
+	}
+
+	/** Lists the folders with a package file, which keeps a folder without worksheets in the repository. */
+	async listPackageFolders(folder = ""): Promise<string[]> {
+		const folders: string[] = [];
+		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
+			const file = folder ? `${folder}/${name}` : name;
+			if (name.startsWith(".")) {
+				continue;
+			}
+			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
+				folders.push(...await this.listPackageFolders(file));
+			} else if (folder && name === packageFile) {
+				folders.push(folder);
+			}
+		}
+		return folders.sort((a, b) => a.localeCompare(b));
+	}
+
+	async read(file: string): Promise<string> {
+		return await this.pfs.readFile(`${dir}/${file}`, { encoding: "utf8" }) as string;
+	}
+
+	/** Reads an image removed as unused from the history without writing it back, so only showing a worksheet or a version never changes the repository; the commit of a worksheet that uses it again brings it back. */
+	async readBinary(file: string): Promise<Uint8Array> {
+		try {
+			return await this.pfs.readFile(`${dir}/${file}`) as Uint8Array;
+		} catch (error) {
+			const removed = await this.removedImage(file);
+			if (!removed) {
+				throw error;
+			}
+			return removed;
+		}
+	}
+
+	/** The image from the latest commit that has it; its name stands for its content. */
+	private async removedImage(file: string): Promise<Uint8Array | undefined> {
+		for (const { oid } of await git.log({ fs: this.fs, dir, filepath: file, force: true }).catch(() => [])) {
+			const blob = await git.readBlob({ fs: this.fs, dir, oid, filepath: file }).then(({ blob }) => blob, () => undefined);
+			if (blob) {
+				return blob;
+			}
+		}
+		return undefined;
+	}
+
+	/** Writes back an image removed as unused. */
+	private async restoreImage(file: string) {
+		const blob = await this.removedImage(file);
+		if (blob) {
+			await this.write(file, blob);
+		}
+	}
+
+	/**
+	 * Removes the committed images that no worksheet uses any more, so they leave the repository with the change that stopped using them,
+	 * and brings back those that a worksheet uses again, as after restoring a version, whose view may still show them from memory.
+	 * Images not committed yet stay, as an upload writes the file before the worksheet uses it.
+	 */
+	private async tidyImages() {
+		const used = new Set<string>();
+		for (const worksheet of await this.listWorksheets()) {
+			for (const [, image] of (await this.read(worksheet)).matchAll(/\(\/(images\/[^\s()<>]+)\)/g)) {
+				used.add(image);
+			}
+		}
+		const present = new Set(await this.pfs.readdir(`${dir}/images`).then(names => names.map(name => `images/${name}`), () => []));
+		for (const image of [...used].filter(image => !present.has(image))) {
+			await this.restoreImage(image);
+		}
+		const committed = (await git.listFiles({ fs: this.fs, dir, ref: "HEAD" }).catch(() => [])).filter(file => file.startsWith("images/"));
+		for (const image of committed.filter(image => !used.has(image))) {
+			await this.pfs.unlink(`${dir}/${image}`).catch(() => undefined);
+		}
+	}
+
+	/** Lists the images newest first, those not committed yet before all others. */
+	async listImages(): Promise<string[]> {
+		const dates = await this.lastChanges();
+		const time = (image: string) => dates.get(image)?.getTime() ?? Infinity;
+		const images = await this.pfs.readdir(`${dir}/images`).then(names => names.map(name => `images/${name}`), () => []);
+		return images.sort((a, b) => time(b) - time(a) || a.localeCompare(b));
+	}
+
+	async write(file: string, content: string | Uint8Array): Promise<void> {
+		let folder = dir;
+		for (const name of file.split("/").slice(0, -1)) {
+			folder = `${folder}/${name}`;
+			await this.pfs.mkdir(folder).catch(() => undefined);
+		}
+		await this.pfs.writeFile(`${dir}/${file}`, content, typeof content === "string" ? { encoding: "utf8", mode: 0o666 } : { mode: 0o666 });
+	}
+
+	async move(from: string, to: string): Promise<void> {
+		await this.write(to, await this.read(from));
+		await this.pfs.unlink(`${dir}/${from}`);
+	}
+
+	async remove(file: string): Promise<void> {
+		await this.pfs.unlink(`${dir}/${file}`);
+	}
+
+	/** Returns whether there was anything to commit. A version named for a worksheet is committed even without changes. */
+	async commit(message: string, namedFor?: string): Promise<boolean> {
+		await this.tidyImages();
+		const changed = (await git.statusMatrix({ fs: this.fs, dir }))
+			.filter(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
+		if (changed.length === 0 && !namedFor) {
+			return false;
+		}
+		for (const [file, , workdir] of changed) {
+			if (workdir === 0) {
+				await git.remove({ fs: this.fs, dir, filepath: file });
+			} else {
+				await git.add({ fs: this.fs, dir, filepath: file });
+			}
+		}
+		await git.commit({ fs: this.fs, dir, message: namedFor ? `${message}\n\n${namedTrailer}: ${namedFor}\n` : message, author: this.author });
+		return true;
+	}
+
+	async history(file: string): Promise<Version[]> {
+		try {
+			const changes = new Set((await git.log({ fs: this.fs, dir, filepath: file, force: true })).map(({ oid }) => oid));
+			return (await git.log({ fs: this.fs, dir }))
+				.filter(({ oid, commit }) => changes.has(oid) || namedFile(commit.message) === file)
+				.map(({ oid, commit }) => ({
+					oid,
+					message: commit.message.trim().split("\n")[0],
+					date: new Date(commit.author.timestamp * 1000),
+					named: namedFile(commit.message) === file,
+				}));
+		} catch (error) {
+			if (error instanceof Errors.NotFoundError) {
+				return [];
+			}
+			throw error;
+		}
+	}
+
+	/**
+	 * Finds when each file was last committed by comparing every commit's tree with its parent's, in one pass over the history.
+	 * Keeps the result, so later calls only look at the commits since.
+	 */
+	async lastChanges(): Promise<Map<string, Date>> {
+		const commits = await git.log({ fs: this.fs, dir }).catch(error => {
+			if (error instanceof Errors.NotFoundError) {
+				return [];
+			}
+			throw error;
+		});
+		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
+		const dates = new Map<string, Date>();
+		for (const { oid, commit } of commits) {
+			if (oid === this.known.head) {
+				for (const [file, date] of this.known.dates) {
+					if (!dates.has(file)) {
+						dates.set(file, date);
+					}
+				}
+				break;
+			}
+			await this.compareTrees(commit.tree, trees.get(commit.parent[0]), "", new Date(commit.author.timestamp * 1000), dates);
+		}
+		this.known = { head: commits[0]?.oid ?? "", dates };
+		return dates;
+	}
+
+	private known = { head: "", dates: new Map<string, Date>() };
+
+	private async compareTrees(tree: string, parent: string | undefined, prefix: string, date: Date, dates: Map<string, Date>) {
+		const before = new Map(parent ? (await git.readTree({ fs: this.fs, dir, oid: parent })).tree.map(entry => [entry.path, entry]) : []);
+		for (const entry of (await git.readTree({ fs: this.fs, dir, oid: tree })).tree) {
+			const old = before.get(entry.path);
+			const path = prefix + entry.path;
+			if (old?.oid === entry.oid) {
+				continue;
+			}
+			if (entry.type === "tree") {
+				await this.compareTrees(entry.oid, old?.type === "tree" ? old.oid : undefined, `${path}/`, date, dates);
+			} else if (!dates.has(path)) {
+				dates.set(path, date);
+			}
+		}
+	}
+
+	/** A version without the file, such as one read while the worksheet is deleted and brought back, reads as empty, so showing the history never fails the sync. */
+	async readVersion(oid: string, file: string): Promise<string> {
+		try {
+			const { blob } = await git.readBlob({ fs: this.fs, dir, oid, filepath: file });
+			return new TextDecoder().decode(blob);
+		} catch (error) {
+			if (error instanceof Errors.NotFoundError) {
+				return "";
+			}
+			throw error;
+		}
+	}
+
+	/**
+	 * Merges the remote changes into the local branch and pushes the result.
+	 * Fetches and merges separately, because `pull` fails on a repository without any commits.
+	 */
+	async sync(): Promise<void> {
+		const ref = await git.currentBranch({ fs: this.fs, dir }) ?? "main";
+		let fetched: { fetchHead: string | null; fetchHeadDescription: string | null } = { fetchHead: null, fetchHeadDescription: null };
+		try {
+			fetched = await git.fetch({ ...this.remote, ref, singleBranch: true });
+		} catch (error) {
+			const remoteIsEmpty = error instanceof Errors.NotFoundError || error instanceof Errors.EmptyServerResponseError;
+			if (!remoteIsEmpty) {
+				throw error;
+			}
+		}
+		if (fetched.fetchHead) {
+			await git.merge({ fs: this.fs, dir, ours: ref, theirs: fetched.fetchHead, message: `Merge ${fetched.fetchHeadDescription}`, author: this.author });
+			await git.checkout({ fs: this.fs, dir, ref });
+		}
+		const local = await this.resolve(ref);
+		if (local && local !== await this.resolve(`refs/remotes/origin/${ref}`)) {
+			await git.push({ ...this.remote, ref });
+		}
+	}
+
+	async hasCommits(): Promise<boolean> {
+		return await this.resolve("HEAD") !== undefined;
+	}
+
+	private resolve(ref: string): Promise<string | undefined> {
+		return git.resolveRef({ fs: this.fs, dir, ref }).catch(() => undefined);
+	}
+}

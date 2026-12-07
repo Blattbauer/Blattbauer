@@ -4,4 +4,4 @@ obj/
 *.user
 TestResults/
 node_modules/
-Source/Heftrand.Web/wwwroot/
+Source/Blattbauer.Web/wwwroot/

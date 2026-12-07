@@ -28,7 +28,7 @@ updates:
           - "aweXpect*"
 
   - package-ecosystem: "npm"
-    directory: "/Source/Heftrand.Client"
+    directory: "/Source/Blattbauer.Client"
     schedule:
       interval: "weekly"
       day: "thursday"

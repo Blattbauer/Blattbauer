@@ -10,35 +10,35 @@ The worksheet format is described in [Docs/format.md](Docs/format.md).
 
 ## Projects
 
-- **`Source/Heftrand.Client`:** the editor, a Vite app in TypeScript with TipTap (editor), KaTeX (formulas), remark (Markdown) and isomorphic-git (Git in the browser). Its build goes to `Source/Heftrand.Web/wwwroot`.
-- **`Source/Heftrand.Web`:** the server, which serves the built editor and the Git proxy under `/git-proxy/`.
+- **`Source/Blattbauer.Client`:** the editor, a Vite app in TypeScript with TipTap (editor), KaTeX (formulas), remark (Markdown) and isomorphic-git (Git in the browser). Its build goes to `Source/Blattbauer.Web/wwwroot`.
+- **`Source/Blattbauer.Web`:** the server, which serves the built editor and the Git proxy under `/git-proxy/`.
 
 ## Run locally
 
 Build the editor once, then start the server:
 
 ```
-cd Source/Heftrand.Client
+cd Source/Blattbauer.Client
 npm install
 npm run build
 cd ../..
-dotnet run --project Source/Heftrand.Web
+dotnet run --project Source/Blattbauer.Web
 ```
 
-While working on the editor, run `npm run dev` in `Source/Heftrand.Client` next to the server: Vite reloads the editor on every change and forwards `/git-proxy` to the server.
+While working on the editor, run `npm run dev` in `Source/Blattbauer.Client` next to the server: Vite reloads the editor on every change and forwards `/git-proxy` to the server.
 
 To connect a repository, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to that repository only and the permission *Contents: Read and write*. Blattbauer keeps the token in the browser's local storage.
 
 ## Tests
 
 ```
-cd Source/Heftrand.Client
+cd Source/Blattbauer.Client
 npm test
 cd ../..
 dotnet test
 ```
 
-The editor tests use Vitest. They cover the worksheet format, the details panel and the library in jsdom, and the Git sync and the editor flows against real repositories, which a local server provides through `git http-backend`, so they need Git installed. The tests in `Tests/Heftrand.Web.Tests` use TUnit and aweXpect and host the server with `WebApplicationFactory`; `dotnet test` needs the built editor.
+The editor tests use Vitest. They cover the worksheet format, the details panel and the library in jsdom, and the Git sync and the editor flows against real repositories, which a local server provides through `git http-backend`, so they need Git installed. The tests in `Tests/Blattbauer.Web.Tests` use TUnit and aweXpect and host the server with `WebApplicationFactory`; `dotnet test` needs the built editor.
 
 ## Deployment
 
@@ -49,7 +49,7 @@ Every push to `main` builds, tests and uploads the app by FTPS to the IONOS Wind
 - **Only changed files:** the deploy keeps a list of all published files with their SHA-256 hash in `files.sha256` on the server and uploads only the files whose hash differs from the last deploy. Builds are deterministic and the editor's files carry their content hash in their names, so an unchanged file is never uploaded again. Without the list on the server, everything is uploaded.
 - **Zero-touch update:** when server files change, the deploy uploads `app_offline.htm` first, so IIS stops the app and releases its files, and removes it after the upload. If the upload fails, the file stays and visitors see a short maintenance notice instead of a half-updated app. Changes to the editor alone are uploaded while the app keeps running.
 - **Outbound proxy:** IONOS lets apps reach the internet only through `winproxy.server.lan:3128`, so the Git proxy sends its requests to GitHub through it (`GitProxy:OutboundProxy` in `appsettings.json`). `appsettings.Development.json` turns it off for local runs.
-- **HTTPS:** the app cannot tell HTTPS from HTTP behind IONOS, so it does not redirect itself. The `.htaccess` in the project, published with the app, makes IONOS redirect `http://` to `https://heftrand.grox.at`. Adjust the domain there if it changes.
+- **HTTPS:** the app cannot tell HTTPS from HTTP behind IONOS, so it does not redirect itself. The `.htaccess` in the project, published with the app, makes IONOS redirect `http://` to `https://blattbauer.grox.at`. Adjust the domain there if it changes.
 
 ## License
 
