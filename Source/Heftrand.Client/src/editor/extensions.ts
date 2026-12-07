@@ -592,6 +592,83 @@ export const Image = Node.create({
 	},
 });
 
+/** An image in the text of a table cell, as high as a given number of cm, or as wide as the cell allows without one. */
+export const CellImage = Node.create({
+	name: "cellImage",
+	group: "inline",
+	inline: true,
+	atom: true,
+	addAttributes() {
+		return { src: { default: "" }, alt: { default: "" }, height: { default: null } };
+	},
+	parseHTML() {
+		return [{
+			tag: "img.cell-image",
+			getAttrs: element => ({ src: element.dataset.src, alt: element.getAttribute("alt") ?? "", height: Number(element.dataset.height) || null }),
+		}];
+	},
+	renderHTML({ node }) {
+		const { src, alt, height } = node.attrs;
+		return ["img", { class: "cell-image", "data-src": src, alt, ...height ? { "data-height": height, style: `height: ${height}cm` } : {} }];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("span");
+			dom.className = "cell-image";
+			const img = dom.appendChild(document.createElement("img"));
+			const choose = dom.appendChild(document.createElement("button"));
+			choose.type = "button";
+			choose.className = "image-choose";
+			choose.textContent = t("Choose image");
+			choose.addEventListener("mousedown", event => event.preventDefault());
+			choose.addEventListener("click", () => pickImageFor(node, choose.getBoundingClientRect()));
+			const resize = dom.appendChild(document.createElement("span"));
+			resize.className = "image-resize";
+			resize.title = t("Drag to resize");
+			const show = (current: PmNode) => {
+				img.style.height = current.attrs.height ? `${current.attrs.height}cm` : "";
+				img.alt = current.attrs.alt;
+				void (current.attrs.src ? imageUrl(current.attrs.src) : Promise.resolve(undefined)).then(url => {
+					dom.classList.toggle("missing", !url);
+					img.src = url ?? "";
+				});
+			};
+			show(node);
+			resize.addEventListener("pointerdown", down => {
+				down.preventDefault();
+				const top = img.getBoundingClientRect().top;
+				let cm = node.attrs.height;
+				const move = (event: PointerEvent) => {
+					cm = Math.min(maxImageHeight, Math.max(minImageHeight, Math.round((event.clientY - top) / pixelsPerCm * 2) / 2));
+					img.style.height = `${cm}cm`;
+				};
+				const up = () => {
+					window.removeEventListener("pointermove", move);
+					window.removeEventListener("pointerup", up);
+					if (cm) {
+						setAttrs(editor, getPos, { height: cm });
+					}
+				};
+				window.addEventListener("pointermove", move);
+				window.addEventListener("pointerup", up);
+			});
+			return {
+				dom,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					node = updated;
+					show(updated);
+					return true;
+				},
+				stopEvent: event => event.target === resize || event.target === choose,
+				ignoreMutation: () => true,
+			};
+		};
+	},
+});
+
 export const qrOptions = {
 	label: t("Link for the QR code"),
 	placeholder: "https://",
@@ -2092,7 +2169,7 @@ export const StripedTable = Table.extend({
 
 /**
  * Merges the selected cells into the first one, which keeps the widths of the columns it now spans.
- * A cell holds a single paragraph, so their texts are joined in it, separated by a space.
+ * A cell holds a single paragraph, so their texts are joined in it, separated by a space, and at most one figure, so the first one stays.
  */
 function mergeSelectedCells(state: EditorState, tr: Transaction) {
 	const { map, table, tableStart, top, bottom, left, right } = selectedRect(state);
@@ -2109,7 +2186,8 @@ function mergeSelectedCells(state: EditorState, tr: Transaction) {
 		tr.delete(tableStart + offset, tableStart + offset + table.nodeAt(offset)!.nodeSize);
 	}
 	tr.setNodeMarkup(tableStart + offsets[0], undefined, { ...first.attrs, colspan: right - left, rowspan: bottom - top, colwidth: widths.every(Boolean) ? widths : null });
-	tr.replaceWith(tableStart + offsets[0] + 1, tableStart + offsets[0] + first.nodeSize - 1, schema.nodes.paragraph.create(null, joined));
+	const figure = offsets.map(offset => table.nodeAt(offset)!.lastChild!).find(node => node.type.name === "figure");
+	tr.replaceWith(tableStart + offsets[0] + 1, tableStart + offsets[0] + first.nodeSize - 1, [schema.nodes.paragraph.create(null, joined), ...figure ? [figure] : []]);
 	tr.setSelection(new CellSelection(tr.doc.resolve(tableStart + offsets[0])));
 }
 
@@ -2336,8 +2414,8 @@ export const extensions = [
 	PageBreak,
 	StripedTable.configure({ resizable: true, View: PercentTableView, allowTableNodeSelection: true }),
 	TableRow,
-	TableHeader.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
-	TableCell.extend({ content: "paragraph", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
+	TableHeader.extend({ content: "paragraph figure?", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
+	TableCell.extend({ content: "paragraph figure?", addAttributes: alignedCell, addKeyboardShortcuts: newLineInCell }),
 	Circle,
 	Qr,
 	Arithmetic,
@@ -2346,6 +2424,7 @@ export const extensions = [
 	Maths,
 	Exercises,
 	Image,
+	CellImage,
 	Choice,
 	ChoiceItem,
 	Subtasks,

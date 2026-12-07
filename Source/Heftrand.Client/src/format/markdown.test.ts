@@ -223,6 +223,57 @@ describe("worksheet markdown", () => {
 		expect(columnWidths(table)).toEqual([20, 30, 50]);
 	});
 
+	it.each([
+		"| Tier | Bild |\n| --- | --- |\n| Hund ![Ein Hund](/images/hund-1a2b3c4d.png){height=2} bellt. | ![](/images/katze-1a2b3c4d.png) |\n",
+		"| Bild |\n| --- |\n| ![](){height=1.5} |\n",
+		"::::table{striped}\n| Form | Zeichnung |\n| --- | --- |\n| Dreieck | Spitz :figure[1] |\n| Kreis | :figure[2] |\n\n:::figure{id=1}\ntriangle A B C\n:::\n\n:::figure{id=2}\ncircle M 1\n:::\n::::\n",
+		":::::task{points=2}\nZeichne.\n\n::::table\n| A |\n| --- |\n| :figure[1] |\n\n:::figure{id=1}\nsegment A B \"5 cm\"\n:::\n::::\n:::::\n",
+	])("reads and writes the images and figures in the cells of %j", source => {
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it("puts an image into the text of its cell and a figure below the text", () => {
+		const [table] = parseWorksheet("::::table\n| A |\n| --- |\n| Hund ![Hund](/images/hund.png){height=2} bellt :figure[1] |\n\n:::figure{id=1}\ncircle M 1\n:::\n::::\n").content.content!;
+
+		expect(table.content![1].content![0].content).toEqual([
+			{ type: "paragraph", content: [
+				{ type: "text", text: "Hund " },
+				{ type: "cellImage", attrs: { src: "/images/hund.png", alt: "Hund", height: 2 } },
+				{ type: "text", text: " bellt" },
+			] },
+			{ type: "figure", attrs: { source: "circle M 1" } },
+		]);
+	});
+
+	it("numbers the figures of a table in the order of their cells", () => {
+		const source = "::::table\n| A | B |\n| --- | --- |\n| :figure[2] | :figure[1] |\n\n:::figure{id=1}\ncircle M 1\n:::\n\n:::figure{id=2}\ncircle M 2\n:::\n::::\n";
+
+		expect(roundTrip(source)).toBe("::::table\n| A | B |\n| --- | --- |\n| :figure[1] | :figure[2] |\n\n:::figure{id=1}\ncircle M 2\n:::\n\n:::figure{id=2}\ncircle M 1\n:::\n::::\n");
+	});
+
+	it.each([
+		"| A |\n| --- |\n| ![Hund](hund.png) |\n",
+		"| A |\n| --- |\n| ![Hund](/images/hund.png){width=50} |\n",
+		"| A |\n| --- |\n| ![Hund](/images/hund.png){height=30} |\n",
+		"| A |\n| --- |\n| ![Hund](/images/hund.png \"Titel\") |\n",
+	])("keeps an image that a cell cannot show as written in %j", source => {
+		const [table] = parseWorksheet(source).content.content!;
+
+		expect(table.content![1].content![0].content![0].content![0].type).toBe("rawInline");
+	});
+
+	it.each([
+		"::::table\n| A |\n| --- |\n| :figure[1] |\n\n:::figure{id=2}\ncircle M 1\n:::\n::::\n",
+		"::::table\n| A | B |\n| --- | --- |\n| :figure[1] | :figure[1] |\n\n:::figure{id=1}\ncircle M 1\n:::\n::::\n",
+		"::::table\n| A |\n| --- |\n| 1 |\n\n:::figure{id=1}\ncircle M 1\n:::\n::::\n",
+		"::::table\n| A |\n| --- |\n| :figure[1] text |\n\n:::figure{id=1}\ncircle M 1\n:::\n::::\n",
+		"::::table\n| A |\n| --- |\n| :figure[1] |\n\n:::figure{id=1 color=red}\ncircle M 1\n:::\n::::\n",
+		"::::table\n| A |\n| --- |\n| :figure[1] |\n\nText\n::::\n",
+	])("keeps a table whose figures do not match its cells as it is in %j", source => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("gives the cells of a table their width in pixels of the sheet and the columns their widths in percent", () => {
 		const [table, columns] = parseWorksheet(":::table{widths=25,75}\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::\n\n:::columns{widths=30,70}\nA\n\nB\n:::\n").content.content!;
 

@@ -908,6 +908,9 @@ const insertTaskPart = (template: JSONContent) => {
  * A table, list, image or figure goes into the solution steps the cursor is in, as they hold such blocks too, and into the column the cursor is in.
  */
 const insertInTaskOrAfter = (content: JSONContent) => {
+	if (content.type === "figure" && insertIntoCell(content)) {
+		return;
+	}
 	const { selection } = editor.state;
 	const { $from } = selection;
 	/** A selected block lies one level deeper than the position before it, as the paragraph a cursor is in does. */
@@ -924,6 +927,23 @@ const insertInTaskOrAfter = (content: JSONContent) => {
 	}
 	insertAfterCurrentBlock(content);
 };
+
+function cellDepthAtCursor(): number | undefined {
+	const { $from } = editor.state.selection;
+	return [...Array($from.depth + 1).keys()].findLast(depth => ["tableCell", "tableHeader"].includes($from.node(depth).type.name));
+}
+
+/** A cell holds one figure below its text, so a figure chosen in a cell takes the place of the one it may have. */
+function insertIntoCell(figure: JSONContent): boolean {
+	const depth = cellDepthAtCursor();
+	if (depth === undefined) {
+		return false;
+	}
+	const { $from } = editor.state.selection;
+	const at = $from.start(depth) + $from.node(depth).firstChild!.nodeSize;
+	editor.chain().insertContentAt({ from: at, to: $from.end(depth) }, figure).setNodeSelection(at).focus().run();
+	return true;
+}
 
 function caret(position: number): DOMRect {
 	const { left, top, bottom } = editor.view.coordsAtPos(position);
@@ -1019,14 +1039,20 @@ const commands: Record<string, () => void> = {
 			insertInTaskOrAfter({ type: "arithmetic", attrs: { source: arithmeticSource(value) } });
 		}
 	},
+	/** In a table cell the image goes into the text, as a small picture beside a word. */
 	image: () => {
 		const existing = new Set<PmNode>();
 		editor.state.doc.descendants(node => {
 			existing.add(node);
 		});
-		insertInTaskOrAfter({ type: "image", attrs: { src: "", alt: "", width: 50 } });
+		const type = cellDepthAtCursor() === undefined ? "image" : "cellImage";
+		if (type === "image") {
+			insertInTaskOrAfter({ type, attrs: { src: "", alt: "", width: 50 } });
+		} else {
+			editor.chain().focus().insertContent({ type, attrs: { height: 2 } }).run();
+		}
 		editor.state.doc.descendants((node, pos) => {
-			if (node.type.name === "image" && !existing.has(node)) {
+			if (node.type.name === type && !existing.has(node)) {
 				void pickImage(node, (editor.view.nodeDOM(pos) as HTMLElement).getBoundingClientRect());
 			}
 		});

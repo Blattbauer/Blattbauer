@@ -3403,6 +3403,46 @@ body.dragging {
 	opacity: 1;
 }
 
+.cell-image {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: middle;
+}
+
+.cell-image img {
+	display: block;
+	max-width: 100%;
+	object-fit: contain;
+}
+
+.cell-image .image-choose,
+.cell-image.missing img {
+	display: none;
+}
+
+.cell-image.missing .image-choose {
+	display: inline-block;
+	border: 2px dashed var(--muted);
+	background: var(--hover);
+	color: var(--muted);
+}
+
+.cell-image.ProseMirror-selectednode {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.cell-image:not(.missing):hover .image-resize,
+.cell-image.ProseMirror-selectednode:not(.missing) .image-resize {
+	opacity: 1;
+}
+
+/* A figure below the text of a cell needs no space below it, as the cell ends there. */
+.ProseMirror :is(th, td) > .figure {
+	margin: 0.3rem 0 0;
+}
+
 /* No gap, as the free square around each exercise separates them and keeps the grid going like on a page of an exercise book. */
 .arithmetic {
 	display: flex;

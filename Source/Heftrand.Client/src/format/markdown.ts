@@ -192,13 +192,14 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			const tableWidths = widthsOf(node.attributes?.widths, table?.children?.[0]?.children?.length ?? 0);
 			const answers = answersOf(node.attributes?.answers, table?.children?.length ?? 0, table?.children?.[0]?.children?.length ?? 0);
 			const spans = table?.type === "table" ? spansOf(node.attributes?.spans, table) : undefined;
-			const knownOptions = tableOptions.length > 0 && tableOptions.every(([key, value]) =>
+			const figures = table?.type === "table" ? cellFiguresOf(table, rest, source) : undefined;
+			const knownOptions = (tableOptions.length > 0 || rest.length > 0) && tableOptions.every(([key, value]) =>
 				(key === "header" && value === "none") || ((key === "striped" || key === "borderless") && value === "") ||
 				(key === "valign" && value === "middle") || (key === "widths" && tableWidths) || (key === "answers" && answers) || (key === "spans" && spans))
 				&& ![...answers ?? []].some(answer => spans?.covered.has(answer));
-			if (node.name === "table" && knownOptions && table?.type === "table" && rest.length === 0) {
+			if (node.name === "table" && knownOptions && table?.type === "table" && figures) {
 				return {
-					...tableOf(table, source, node.attributes?.header !== "none", tableWidths, answers, spans),
+					...tableOf(table, source, node.attributes?.header !== "none", tableWidths, answers, spans, figures),
 					attrs: { striped: "striped" in node.attributes!, borderless: "borderless" in node.attributes!, valign: node.attributes?.valign ?? null },
 				};
 			}
@@ -552,31 +553,48 @@ function isBulletList(list: MdNode): boolean {
 		(item.children ?? []).every(child => child.type === "paragraph"));
 }
 
-function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = false): JSONContent[] {
+function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = false, cell = false): JSONContent[] {
 	const result: JSONContent[] = [];
-	for (const node of nodes) {
+	/** The `{height=2}` after an image in a cell is its size, not text. */
+	let imageOptions = "";
+	for (const [index, node] of nodes.entries()) {
 		switch (node.type) {
 			case "text": {
+				const written = (node.value ?? "").slice(imageOptions.length);
+				imageOptions = "";
 				/** The editor keeps spaces, so a space written after `<br>` would indent the next line. */
-				const value = result[result.length - 1]?.type === "hardBreak" ? (node.value ?? "").replace(/^[ \t]+/, "") : node.value ?? "";
+				const value = result[result.length - 1]?.type === "hardBreak" ? written.replace(/^[ \t]+/, "") : written;
 				if (value) {
 					result.push(text(value, marks));
 				}
 				break;
 			}
 			case "strong":
-				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "bold" }], score));
+				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "bold" }], score, cell));
 				break;
 			case "emphasis":
-				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "italic" }], score));
+				result.push(...parseInline(node.children ?? [], source, [...marks, { type: "italic" }], score, cell));
 				break;
 			case "link":
 				if (node.url && !node.title && node.children?.length) {
-					result.push(...parseInline(node.children, source, [...marks, { type: "link", attrs: { href: node.url } }], score));
+					result.push(...parseInline(node.children, source, [...marks, { type: "link", attrs: { href: node.url } }], score, cell));
 				} else {
 					result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
 				}
 				break;
+			case "image": {
+				const next = nodes[index + 1];
+				const options = /^\{([^}]*)\}/.exec(next?.type === "text" ? next.value ?? "" : "");
+				const height = /^height=(\d+(?:\.5)?)$/.exec(options?.[1] ?? "")?.[1];
+				const valid = !options || (height && Number(height) >= minImageHeight && Number(height) <= maxImageHeight);
+				if (cell && !node.title && /^(\/[^\s()<>]+)?$/.test(node.url ?? "") && valid) {
+					imageOptions = options?.[0] ?? "";
+					result.push(withMarks({ type: "cellImage", attrs: { src: node.url ?? "", alt: node.alt ?? "", height: height ? Number(height) : null } }, marks));
+				} else {
+					result.push({ type: "rawInline", attrs: { source: sourceOf(node, source) } });
+				}
+				break;
+			}
 			case "inlineMath":
 				result.push(withMarks({ type: "math", attrs: { latex: node.value ?? "" } }, marks));
 				break;
@@ -604,7 +622,7 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = fal
 					break;
 				}
 				const mark = directiveMark(node, source);
-				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark], score) : [text(sourceOf(node, source), marks)]));
+				result.push(...(mark ? parseInline(node.children ?? [], source, [...marks, mark], score, cell) : [text(sourceOf(node, source), marks)]));
 				break;
 			}
 			default:
@@ -825,10 +843,11 @@ function serializeBlock(node: JSONContent, marker: string): string {
 		case "table": {
 			const grid = cellGrid(node);
 			const starts = grid.flatMap((row, top) => row.flatMap((entry, left) => entry?.top === top && entry.left === left ? [{ ...entry, position: `${top + 1}:${left + 1}` }] : []));
-			const [header = [], ...body] = grid.map((row, top) => row.map((entry, left) => entry?.top === top && entry.left === left ? serializeCell(entry.cell) : ""));
+			const figures: string[] = [];
+			const [header = [], ...body] = grid.map((row, top) => row.map((entry, left) => entry?.top === top && entry.left === left ? serializeCell(entry.cell, figures) : ""));
 			const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
 			const delimiters = (grid[0] ?? []).map(entry => alignDelimiters[entry?.cell.attrs?.align] ?? "---");
-			const table = [line(header), line(delimiters), ...body.map(line)].join("\n");
+			const table = [line(header), line(delimiters), ...body.map(line), ...figures.map((figure, index) => `\n${container("figure", [`id=${index + 1}`], figure.trimEnd())}`)].join("\n");
 			const highlighted = (grid[0] ?? []).every(entry => entry?.cell.type === "tableHeader");
 			const widths = columnWidths(node);
 			const answers = starts.flatMap(({ cell, position }) => cell.attrs?.answer ? [position] : []);
@@ -845,7 +864,7 @@ function serializeBlock(node: JSONContent, marker: string): string {
 				answers.length > 0 ? `answers=${answers.join(",")}` : "",
 				spans.length > 0 ? `spans=${spans.join(",")}` : "",
 			].filter(Boolean);
-			return options.length > 0 ? container("table", options, table) : table;
+			return options.length > 0 || figures.length > 0 ? container("table", options, table) : table;
 		}
 		case "raw":
 			return String(node.attrs?.source ?? "");
@@ -857,9 +876,13 @@ function serializeBlock(node: JSONContent, marker: string): string {
 /**
  * GFM splits a row at every `|` before it reads the cells, even inside formulas, so each one in a cell is escaped.
  * A pipe after an odd number of backslashes is escaped already, as in kept source.
+ * A figure in the cell is added to the figures written below the table, and the cell points to it by its number.
  */
-function serializeCell(cell: JSONContent): string {
-	return (cell.content ?? []).map(paragraph => serializeInline(paragraph.content ?? [])).join(" ").replace(/(?<!\\)((?:\\\\)*)\|/g, "$1\\|");
+function serializeCell(cell: JSONContent, figures: string[]): string {
+	const parts = (cell.content ?? []).map(child => child.type === "figure"
+		? `:figure[${figures.push(String(child.attrs?.source ?? ""))}]`
+		: serializeInline(child.content ?? []).replace(/(?<!\\)((?:\\\\)*)\|/g, "$1\\|"));
+	return parts.filter(Boolean).join(" ");
 }
 
 const alignDelimiters: Record<string, string> = { left: ":---", center: ":---:", right: "---:" };
@@ -869,8 +892,17 @@ const alignDelimiters: Record<string, string> = { left: ":---", center: ":---:",
  * no borders, vertically centered cells, answer cells or merged cells, comes in a `:::table{header=none striped borderless valign=middle answers=2:1 spans=1:1:2x1}` container.
  * Columns are aligned in the GFM delimiter row, which every cell of the column keeps.
  */
-function tableOf(node: MdNode, source: string, header: boolean, widths?: number[], answers?: Set<string>, spans?: Spans): JSONContent {
+function tableOf(node: MdNode, source: string, header: boolean, widths?: number[], answers?: Set<string>, spans?: Spans, figures?: Map<string, string>): JSONContent {
 	const width = node.children?.[0]?.children?.length ?? 0;
+	const cellContent = (children: MdNode[]): JSONContent[] => {
+		const figure = figures?.get(figureReferenceOf(children.at(-1), source) ?? "");
+		const text = figure === undefined ? children : children.slice(0, -1).map((child, index, rest) =>
+			index === rest.length - 1 && child.type === "text" ? { ...child, value: child.value?.trimEnd() } : child);
+		return [
+			withContent({ type: "paragraph" }, unescapeCellMath(parseInline(text, source, [], false, true))),
+			...figure === undefined ? [] : [{ type: "figure", attrs: { source: figure } }],
+		];
+	};
 	return {
 		type: "table",
 		content: (node.children ?? []).map((row, index) => ({
@@ -887,11 +919,33 @@ function tableOf(node: MdNode, source: string, header: boolean, widths?: number[
 				return {
 					type: index === 0 && header ? "tableHeader" : "tableCell",
 					...Object.keys(attrs).length > 0 ? { attrs } : {},
-					content: [withContent({ type: "paragraph" }, unescapeCellMath(parseInline(row.children?.[column]?.children ?? [], source, [])))],
+					content: cellContent(row.children?.[column]?.children ?? []),
 				};
 			}),
 		})),
 	};
+}
+
+/** The number in a `:figure[1]` at the end of a cell, which points to the figure written below the table. */
+function figureReferenceOf(node: MdNode | undefined, source: string): string | undefined {
+	return node?.type === "textDirective" && node.name === "figure" ? /^:figure\[(\d+)\]$/.exec(sourceOf(node, source))?.[1] : undefined;
+}
+
+/**
+ * A figure has lines of its own, which a row of a table cannot hold, so `:::figure{id=1}` containers below the table hold them
+ * and the cells point to them. Each one must be pointed to exactly once, so none is lost or shown twice.
+ */
+function cellFiguresOf(table: MdNode, containers: MdNode[], source: string): Map<string, string> | undefined {
+	const figures = new Map<string, string>();
+	for (const container of containers) {
+		const id = container.attributes?.id;
+		if (container.type !== "containerDirective" || container.name !== "figure" || Object.keys(container.attributes ?? {}).join() !== "id" || !/^\d+$/.test(id ?? "") || figures.has(id!)) {
+			return undefined;
+		}
+		figures.set(id!, figureSourceOf(sourceOf(container, source)));
+	}
+	const references = (table.children ?? []).flatMap(row => (row.children ?? []).flatMap(cell => figureReferenceOf(cell.children?.at(-1), source) ?? []));
+	return references.length === figures.size && references.every(id => figures.has(id)) && new Set(references).size === figures.size ? figures : undefined;
 }
 
 /** The width of the printed sheet between its margins in CSS pixels, 180 mm, which column widths in pixels are relative to. */
@@ -1112,6 +1166,8 @@ function serializeInlineNode(node: JSONContent): string {
 			return "<br>";
 		case "circle":
 			return ":circle[]";
+		case "cellImage":
+			return `![${escapeText(String(node.attrs?.alt ?? ""))}](${node.attrs?.src ?? ""})${node.attrs?.height ? `{height=${node.attrs.height}}` : ""}`;
 		case "rawInline":
 			return String(node.attrs?.source ?? "");
 		case "scoreElement":
