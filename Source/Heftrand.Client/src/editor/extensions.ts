@@ -1,7 +1,7 @@
 import { Extension, Mark, Node, mergeAttributes, type Command, type Editor } from "@tiptap/core";
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { CellSelection, isInTable, mergeCells, selectedRect, TableMap } from "@tiptap/pm/tables";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -2359,6 +2359,25 @@ export const LineEdges = Extension.create({
 	},
 });
 
+/** Backspace has nothing to join an empty first line with, so it removes the line and goes to the start of the block below. */
+export const EmptyFirstLine = Extension.create({
+	name: "emptyFirstLine",
+	addKeyboardShortcuts() {
+		return {
+			Backspace: ({ editor }) => {
+				const { selection, doc } = editor.state;
+				const { $from } = selection;
+				if (!selection.empty || $from.depth !== 1 || $from.index(0) !== 0 || $from.parent.type.name !== "paragraph" || $from.parent.content.size > 0 || doc.childCount < 2) {
+					return false;
+				}
+				const tr = editor.state.tr.delete(0, $from.after());
+				editor.view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(0))).scrollIntoView());
+				return true;
+			},
+		};
+	},
+});
+
 /**
  * Hints at the slash menu in the empty top-level paragraph the cursor is in, and in the only paragraph of an empty
  * sheet, so a new sheet does not start as a blank page. Paragraphs inside blocks keep their own meaning, such as the
@@ -2410,6 +2429,7 @@ export const extensions = [
 	Column,
 	Columns,
 	ColumnsCleanup,
+	EmptyFirstLine,
 	Lines,
 	PageBreak,
 	StripedTable.configure({ resizable: true, View: PercentTableView, allowTableNodeSelection: true }),

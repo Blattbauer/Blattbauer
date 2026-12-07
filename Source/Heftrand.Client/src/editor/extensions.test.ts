@@ -916,6 +916,29 @@ describe("QR code", () => {
 	});
 });
 
+describe("empty first line", () => {
+	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+
+	it("is removed with Backspace and the cursor goes to the start of the block below", () => {
+		load(":::task{points=3}\nOne\n:::\n").commands.insertContentAt(0, { type: "paragraph" });
+		editor!.commands.setTextSelection(1);
+
+		press("Backspace");
+
+		expect(editor!.state.doc.firstChild!.type.name).toBe("task");
+		expect(editor!.state.selection.$from.parent.textContent).toBe("One");
+		expect(editor!.state.selection.$from.parentOffset).toBe(0);
+	});
+
+	it("stays as the only line of an empty sheet", () => {
+		load("").commands.setTextSelection(1);
+
+		press("Backspace");
+
+		expect(editor!.state.doc.childCount).toBe(1);
+	});
+});
+
 describe("Home and End", () => {
 	const press = (key: string, shiftKey = false) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
 	afterEach(() => vi.restoreAllMocks());
