@@ -292,6 +292,7 @@ body[data-opening] :is(.sheet, .file-title) {
 }
 
 .segmented {
+	position: relative;
 	display: inline-flex;
 	padding: 2px;
 	border: 1px solid var(--line);
