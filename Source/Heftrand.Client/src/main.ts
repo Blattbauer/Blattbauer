@@ -5,7 +5,7 @@ import { Fragment, type Node as PmNode, type ResolvedPos, Slice } from "@tiptap/
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { dropPoint } from "@tiptap/pm/transform";
 import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOptions, linkOptions, printDifficulty, qrOptions, totalPoints } from "./editor/extensions";
-import { type Block, type BlockStyle, addTaskTitle, alignBlock, alignOf, blockAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, hasTitle, isStyleable, setBlockStyle, setSubtaskColumns, setTaskDifficulty, showBlockTools, styleOf, subtasksAt, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
+import { type Block, type BlockStyle, addTaskTitle, alignBlock, alignOf, alignableAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, hasTitle, isStyleable, setBlockStyle, setSubtaskColumns, setTaskDifficulty, showBlockTools, styleOf, subtasksAt, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { newSeed } from "./editor/exercise-generator";
 import { showGroup } from "./editor/exercises";
@@ -1278,7 +1278,7 @@ function showTextStyle() {
 			button.setAttribute("aria-pressed", String(button.dataset[attribute] === value));
 		}
 	}
-	const block = blockAtCursor(editor);
+	const block = alignableAtCursor(editor);
 	const align = block && isAlignable(block) ? alignOf(block) : undefined;
 	for (const button of alignButtons) {
 		button.disabled = !align;
@@ -1299,7 +1299,7 @@ const alignButtons = document.querySelectorAll<HTMLButtonElement>("[data-text-al
 for (const button of alignButtons) {
 	button.addEventListener("mousedown", event => event.preventDefault());
 	button.addEventListener("click", () => {
-		const block = blockAtCursor(editor);
+		const block = alignableAtCursor(editor);
 		if (block && isAlignable(block)) {
 			alignBlock(editor, block, button.dataset.textAlign as "left" | "center" | "right");
 		}

@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { addTaskTitle, alignBlock, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, toggleTaskRestart, type Block } from "./blocks";
+import { addTaskTitle, alignBlock, alignableAtCursor, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, toggleTaskRestart, type Block } from "./blocks";
 import { canPutBesidePrevious, putBesidePrevious } from "./drag";
 import { extensions } from "./extensions";
 
@@ -72,6 +72,37 @@ describe("block tools", () => {
 
 		expect(markdown()).toBe(":::task{background=blue align=right}\nDo it.\n:::\n");
 		expect(editor.view.dom.querySelector<HTMLElement>(".task")!.dataset.align).toBe("right");
+	});
+
+	it("aligns the line of a task the cursor is in on its own, but the whole task from its other blocks or when it is selected", () => {
+		load(":::task\nGiven is\n\n$7^4$\n\n1. Name the base.\n:::\n");
+		editor.commands.setTextSelection(12);
+
+		alignBlock(editor, alignableAtCursor(editor)!, "center");
+		expect(markdown()).toBe("::::task\nGiven is\n\n:::block{align=center}\n$7^4$\n:::\n\n1. Name the base.\n::::\n");
+		expect(isStyleable(editor, alignableAtCursor(editor)!)).toBe(false);
+		expect(alignOf(alignableAtCursor(editor)!)).toBe("center");
+
+		alignBlock(editor, alignableAtCursor(editor)!, "left");
+		expect(markdown()).toBe(":::task\nGiven is\n\n$7^4$\n\n1. Name the base.\n:::\n");
+		expect(editor.state.selection.from).toBe(12);
+
+		editor.commands.setTextSelection(18);
+		alignBlock(editor, alignableAtCursor(editor)!, "right");
+		expect(markdown()).toBe(":::task{align=right}\nGiven is\n\n$7^4$\n\n1. Name the base.\n:::\n");
+
+		editor.commands.setNodeSelection(0);
+		alignBlock(editor, alignableAtCursor(editor)!, "left");
+		expect(markdown()).toBe(":::task\nGiven is\n\n$7^4$\n\n1. Name the base.\n:::\n");
+	});
+
+	it("aligns a line in a column of a task on its own", () => {
+		load(":::::task\n::::columns\n:::column\nLeft\n:::\n\n:::column\n$7^4$\n:::\n::::\n:::::\n");
+		editor.commands.setTextSelection(12);
+
+		alignBlock(editor, alignableAtCursor(editor)!, "center");
+
+		expect(markdown()).toBe("::::::task\n:::::columns\n::::column\nLeft\n::::\n\n::::column\n:::block{align=center}\n$7^4$\n:::\n::::\n:::::\n::::::\n");
 	});
 
 	it("aligns a point summary without offering it a border or background", () => {

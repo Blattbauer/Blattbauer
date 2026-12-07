@@ -82,7 +82,7 @@ A container uses one colon more than the containers inside it, so a task inside 
 
 ### Block style
 
-Tasks and styled text take the optional attributes `border`, `background`, `pattern`, `icon` and `align`, for example `:::task{points=2 border=dashed background=blue pattern=stripes}` or `:::block{border=bubble icon=idea}`. Centered or right-aligned text is a block with only an alignment, `:::block{align=center}`.
+Tasks and styled text take the optional attributes `border`, `background`, `pattern`, `icon` and `align`, for example `:::task{points=2 border=dashed background=blue pattern=stripes}` or `:::block{border=bubble icon=idea}`. Centered or right-aligned text is a block with only an alignment, `:::block{align=center}`. Inside a task, such a block is the only styled text a task holds, so a single line, for example a formula, can be centered without the rest of the task; other styled text inside a task is kept as it is.
 
 | Attribute | Values |
 |---|---|

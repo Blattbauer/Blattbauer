@@ -105,6 +105,23 @@ export function blockAtCursor(editor: Editor): Block | undefined {
 	return dom instanceof HTMLElement ? { pos, node: $from.node(depth), dom } : undefined;
 }
 
+/** In a task the line the cursor is in is aligned on its own, so a formula can be centered without the rest of the task. */
+export function alignableAtCursor(editor: Editor): Block | undefined {
+	const block = blockAtCursor(editor);
+	const { $from } = editor.state.selection;
+	const task = [...Array($from.depth + 1).keys()].find(depth => $from.node(depth) === block?.node);
+	if (block?.node.type.name !== "task" || task === undefined) {
+		return block;
+	}
+	const depth = task + 1 < $from.depth && $from.node(task + 1).type.name === "columns" ? task + 3 : task + 1;
+	if (depth > $from.depth || !["paragraph", "box"].includes($from.node(depth).type.name)) {
+		return block;
+	}
+	const pos = $from.before(depth);
+	const dom = editor.view.nodeDOM(pos);
+	return dom instanceof HTMLElement ? { pos, node: $from.node(depth), dom } : block;
+}
+
 /** Point summaries are aligned like text, but take no border or pattern, so their alignment is an attribute of their own. */
 const alignedTypes = ["score"];
 

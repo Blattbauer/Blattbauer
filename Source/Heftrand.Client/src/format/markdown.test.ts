@@ -431,6 +431,16 @@ Look at the lever.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes aligned lines inside a task, but keeps other styled blocks there as they are", () => {
+		const source = "::::task\nGiven is\n\n:::block{align=center}\n$7^4$\n:::\n\n:::block{align=right border=line}\nBoxed.\n:::\n::::\n";
+
+		const [, aligned, styled] = parseWorksheet(source).content.content![0].content!;
+
+		expect(aligned).toMatchObject({ type: "box", attrs: { align: "center", border: null }, content: [{ type: "paragraph" }] });
+		expect(styled.type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("reads and writes multiple choice outside of tasks, on its own and inside a styled box", () => {
 		const source = "Pick one.\n\n- [x] Right\n- [ ] Wrong\n\n:::block{border=line}\nLength of a pencil\n\n- [ ] 15mm\n- [x] 15cm\n:::\n";
 

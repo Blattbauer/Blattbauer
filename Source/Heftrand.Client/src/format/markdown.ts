@@ -124,7 +124,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					content: [...title, ...content.length > 0 ? content : [{ type: "paragraph" }]],
 				};
 			}
-			if (node.name === "block" && !inTask) {
+			if (node.name === "block" && (!inTask || Object.keys(node.attributes ?? {}).join() === "align")) {
 				const content = (node.children ?? []).map(child => parseBlock(child, source, context));
 				if (content.length > 0 && content.every(child => boxBlocks.includes(child.type!))) {
 					return { type: "box", attrs: styleOf(node), content };

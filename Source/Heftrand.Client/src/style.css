@@ -2850,6 +2850,10 @@ button > .stars {
 	background: var(--block-pattern, none), var(--block-background, none);
 }
 
+.task-body .box {
+	margin: 0 0 0.5rem;
+}
+
 .box[data-align="center"],
 .task[data-align="center"] > .task-body {
 	text-align: center;

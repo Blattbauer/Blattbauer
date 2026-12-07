@@ -47,7 +47,7 @@ export function printDifficulty(editor: Editor, difficulty: number) {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "taskTitle? (paragraph|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|columns|solution)+",
+	content: "taskTitle? (paragraph|box|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|columns|solution)+",
 	defining: true,
 	addAttributes() {
 		return {
