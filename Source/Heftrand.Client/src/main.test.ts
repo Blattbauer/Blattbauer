@@ -2091,6 +2091,37 @@ describe("blocks menu", () => {
 		expect([addRow.hidden, addColumn.hidden]).toEqual([true, true]);
 	});
 
+	it("keeps the handle of a block in a column while the mouse crosses the gap to it, and shows the handle of the columns when coming from outside", () => {
+		const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+		editor.commands.setContent([{ type: "task", content: [
+			paragraph("Look."),
+			{ type: "columns", content: [{ type: "column", content: [paragraph("Left.")] }, { type: "column", content: [paragraph("Right.")] }] },
+		] }]);
+		const handle = element("block-handle");
+		const [outside, , right] = [...document.querySelectorAll<HTMLElement>(".ProseMirror p")];
+		const columns = document.querySelector<HTMLElement>(".columns-frame")!;
+		const stubs: [HTMLElement, DOMRect][] = [[right, new DOMRect(400, 300, 200, 20)], [columns, new DOMRect(100, 300, 500, 20)]];
+		for (const [stubbed, rect] of stubs) {
+			stubbed.getBoundingClientRect = () => rect;
+		}
+		const move = (target: Element) => {
+			target.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+			return handle.style.left;
+		};
+		try {
+			const atRight = move(right);
+			expect(move(document.querySelector(".column-handle")!)).toBe(atRight);
+			expect(move(document.querySelector(".columns")!)).toBe(atRight);
+
+			move(outside);
+			expect(move(document.querySelector(".columns")!)).not.toBe(atRight);
+		} finally {
+			for (const [stubbed] of stubs) {
+				delete (stubbed as Partial<HTMLElement>).getBoundingClientRect;
+			}
+		}
+	});
+
 	it("places the + handles below the table and inside its right edge, clear of the block tools in the right margin", () => {
 		editor.commands.setContent("<p>Before.</p>");
 		click("[data-command=table]");
