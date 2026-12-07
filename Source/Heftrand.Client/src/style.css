@@ -4675,6 +4675,10 @@ body.dragging {
 	stroke: none;
 }
 
+:is(.figure, .figure-dialog)[data-tool="select"] [data-movable] {
+	cursor: grab;
+}
+
 /** Invisible by opacity, which also hides the selection colour, while it still takes clicks. */
 .figure-hits {
 	opacity: 0;

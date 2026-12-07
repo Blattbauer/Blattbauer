@@ -208,6 +208,14 @@ describe("figures", () => {
 		expect(svg).toContain(`<g data-line="4"><line x1="0" y1="0" x2="0" y2="-4"/>${arrowAtB}<path d="M0.1 -0.25 L0 0 L-0.1 -0.25"/></g>`);
 	});
 
+	it("puts the label of a segment where it was moved to from the middle, lets the editor move it, and names a wrong offset", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (4, 0)\nsegment A B \"4 cm\" label-offset=0.5,-1\nsegment A B \"x\" label-offset=1");
+
+		expect(figure.errors).toEqual([{ line: 4, message: "Write the label offset like label-offset=0.5,-1" }]);
+		expect(renderFigure(figure)).toContain('<text x="2.5" y="1" class="figure-label" data-line="2">4 cm</text>');
+		expect(renderFigure(figure, { handles: true })).toContain('class="figure-label" data-line="2" data-movable>');
+	});
+
 	it("fills polygons and circles under their outline, and names an unknown fill", () => {
 		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C fill=green color=red\ncircle A 1 fill=blue\npolygon A B C fill=yellow");
 		const svg = renderFigure(figure);

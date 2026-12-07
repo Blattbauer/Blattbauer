@@ -6,7 +6,7 @@ import { katexOptions } from "./math-field";
 
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
- * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
+ * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `label-offset=0.5,-1` with its label moved that far from the middle of the segment, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
  * `numberline x=0..10`, whose points are marked across it and take a text below like `value="2.5"`,
  * and `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1` and `xtick 0.5 "½"`. `solution` at the end of a line shows the element only in the solution.
@@ -47,7 +47,7 @@ export interface Point {
 type Direction = { point: string } | { degrees: number };
 
 type ShapeData =
-	| { kind: "segment"; from: string; to: string; label: string; ends?: SegmentEnds }
+	| { kind: "segment"; from: string; to: string; label: string; ends?: SegmentEnds; labelOffset?: { x: number; y: number } }
 	| { kind: "ray" | "line"; from: string; toward: Direction; length: number }
 	| { kind: "polygon"; points: string[]; sides: boolean; fill?: string }
 	| { kind: "circle"; center: string; radius: number; fill?: string }
@@ -187,7 +187,11 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			if (ends !== undefined && !segmentEnds.includes(ends as SegmentEnds)) {
 				throw new Error(t("Unknown ends {name}", { name: ends }));
 			}
-			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "", ends: ends as SegmentEnds | undefined });
+			const offset = option("label-offset")?.split(",").map(Number);
+			if (offset && (offset.length !== 2 || !offset.every(Number.isFinite))) {
+				throw new Error(t("Write the label offset like label-offset=0.5,-1"));
+			}
+			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "", ends: ends as SegmentEnds | undefined, labelOffset: offset && { x: offset[0], y: offset[1] } });
 			return;
 		}
 		case "ray":
@@ -677,14 +681,15 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	 * Queues a label with the places it may go, best first, given half the width and height of its text. jsdom
 	 * measures no text, so the size is estimated from the font sizes of the style sheet and an average glyph width.
 	 */
-	const text = (content: string, className: string, places: (w: number, h: number) => { x: number; y: number }[], last = false) => {
+	const text = (content: string, className: string, places: (w: number, h: number) => { x: number; y: number }[], last = false, movable = false) => {
 		const font = className === "figure-point" ? 0.36 : className === "figure-number" ? 0.3 : 0.42;
 		const rich = className !== "figure-point" && richPattern.test(content);
 		const { w, h } = rich ? richSize(content, font) : { w: content.length * font * 0.3, h: font / 2 };
 		const selected = (current !== undefined && current === options.selected ? " figure-selected" : "") + (solutionOnly ? " figure-solution" : "");
 		const data = current !== undefined ? ` data-line="${current}"` : "";
 		const tint = color && className !== "figure-answer" ? ` data-color="${color}"` : "";
-		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, className, attributes: `class="${className}${selected}"${data}${tint}`, last });
+		const grip = movable && options.handles ? " data-movable" : "";
+		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, className, attributes: `class="${className}${selected}"${data}${tint}${grip}`, last });
 	};
 	/** A tick on an axis with its number or label, below the x axis and left of the y axis, or both at the corner where they cross. */
 	const tick = (axes: Axes, axis: "x" | "y", value: number, label: string, onlyInSolution: boolean, corner = false) => {
@@ -790,12 +795,15 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				push(shape.from, directionOf(a, b));
 				push(shape.to, directionOf(b, a));
 				used.add(shape.from).add(shape.to);
-				if (shape.label) {
+				const offset = shape.labelOffset;
+				if (shape.label && offset) {
+					text(shape.label, "figure-label", () => [{ x: (a.x + b.x) / 2 + offset.x, y: (a.y + b.y) / 2 + offset.y }], false, true);
+				} else if (shape.label) {
 					const normal = across(a, b);
 					const side = normal.x * ((a.x + b.x) / 2 - centre.x) + normal.y * ((a.y + b.y) / 2 - centre.y) < 0 ? -1 : 1;
 					/** Also off the middle, since diagonals cross there. */
 					const towards = (share: number) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
-					text(shape.label, "figure-label", (w, h) => [1, 0.5, 1.5].flatMap(share => beside(a, towards(share), side, w, h)));
+					text(shape.label, "figure-label", (w, h) => [1, 0.5, 1.5].flatMap(share => beside(a, towards(share), side, w, h)), false, true);
 				}
 				break;
 			}

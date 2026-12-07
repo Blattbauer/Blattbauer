@@ -21,7 +21,7 @@ const tools: { tool: Tool; label: string; icon: string }[] = [
 
 /** What to click next, by tool and by how many points were clicked already. */
 const hints: Record<Tool, string[]> = {
-	select: ["Drag points and ray ends. Click a part to change it."],
+	select: ["Drag points, ray ends and labels of segments. Click a part to change it."],
 	point: ["Click where the point goes."],
 	segment: ["Click the start of the segment.", "Click the end of the segment."],
 	ray: ["Click the start of the ray.", "Click where the ray points."],
@@ -429,6 +429,10 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				box.append(field(t("Length in cm"), String(round(Math.hypot(to.x - from.x, to.y - from.y))), value => Number(value) > 0 && commit(stretchSegment(source, figure, line, Number(value))), { type: "number" }));
 			}
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
+			if (shape.kind === "segment" && shape.labelOffset) {
+				box.append(button("", t("Place the label automatically"), () => change(tokens => withOption(tokens, "label-offset", undefined))));
+				box.lastElementChild!.textContent = t("Place the label automatically");
+			}
 			if (shape.kind === "segment") {
 				box.append(choice(t("Ends"), "figure-ends", [["", t("None")], ["marks", t("Strokes")], ["arrow", t("Arrow")], ["arrows", t("Two arrows")], ["inward", t("Arrows inward")]], shape.ends ?? "", ends => change(tokens => withOption(tokens, "ends", ends || undefined))));
 			}
@@ -603,6 +607,51 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}
 	};
 
+	const choose = (line: number) => {
+		selected = line;
+		if (dialog.open) {
+			render();
+		} else {
+			openDialog();
+		}
+	};
+
+	/** Moves the label of a segment away from where it is placed automatically, or chooses the segment when it is only clicked. */
+	const dragLabel = (label: SVGElement, toCm: (event: PointerEvent) => { x: number; y: number }, grabbed: { x: number; y: number }) => {
+		const original = source;
+		const line = Number(label.dataset.line);
+		const figure = parseFigure(original);
+		const shape = figure.shapes.find(candidate => candidate.line === line);
+		if (shape?.kind !== "segment") {
+			return;
+		}
+		const a = figure.points.get(shape.from)!;
+		const b = figure.points.get(shape.to)!;
+		const [x, y] = (label.getAttribute("x") !== null
+			? [label.getAttribute("x"), label.getAttribute("y")]
+			: /translate\((\S+) (\S+)\)/.exec(label.getAttribute("transform") ?? "")!.slice(1)).map(Number);
+		const start = { x: x - (a.x + b.x) / 2, y: -y - (a.y + b.y) / 2 };
+		const move = (event: PointerEvent) => {
+			const at = toCm(event);
+			if (at.x !== grabbed.x || at.y !== grabbed.y) {
+				source = editLine(original, line, tokens => withOption(tokens, "label-offset", `${round(start.x + at.x - grabbed.x)},${round(start.y + at.y - grabbed.y)}`));
+				render();
+			}
+		};
+		const up = () => {
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+			if (source !== original) {
+				selected = line;
+				commit(source);
+			} else {
+				choose(line);
+			}
+		};
+		window.addEventListener("pointermove", move);
+		window.addEventListener("pointerup", up);
+	};
+
 	drawing.addEventListener("pointerdown", down => {
 		const target = down.target as Element;
 		const toCm = pointerScale(drawing);
@@ -622,15 +671,15 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			return;
 		}
 		const handle = target.closest<SVGElement>(".figure-handle");
+		const label = target.closest<SVGElement>("[data-movable]");		if (label) {
+			down.preventDefault();
+			dragLabel(label, toCm, toCm(down));
+			return;
+		}
 		if (!handle) {
 			const part = target.closest<SVGElement>("[data-line]");
 			if (part) {
-				selected = Number(part.dataset.line);
-				if (dialog.open) {
-					render();
-				} else {
-					openDialog();
-				}
+				choose(Number(part.dataset.line));
 			}
 			return;
 		}

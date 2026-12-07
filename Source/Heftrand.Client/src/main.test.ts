@@ -1315,6 +1315,34 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content![0].attrs!.source).toBe("A = (0, 0)\ntext (1, 2) \"Park\"");
 	});
 
+	it("moves the label of a segment by dragging it, and places it automatically again from the inspector", () => {
+		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)\nB = (4, 0)\nsegment A B \"4 cm\"" } }, { type: "paragraph" }]);
+		editor.commands.setNodeSelection(0);
+		const source = () => editor.getJSON().content![0].attrs!.source;
+		document.querySelector<HTMLButtonElement>(".ProseMirror .figure .figure-tool[title='Select and move']")!.click();
+		const identity = { inverse: () => identity, a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+		Object.defineProperty(SVGElement.prototype, "getScreenCTM", { value: () => identity, configurable: true });
+		vi.stubGlobal("DOMPoint", class { constructor(public x: number, public y: number) {} matrixTransform() { return this; } });
+		try {
+			const label = document.querySelector<SVGTextElement>(".ProseMirror .figure text[data-movable]")!;
+			const [x, y] = [Number(label.getAttribute("x")), Number(label.getAttribute("y"))];
+			label.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+			window.dispatchEvent(new MouseEvent("pointermove", { clientX: x + 1, clientY: y - 2 }));
+			window.dispatchEvent(new MouseEvent("pointerup"));		} finally {
+			delete (SVGElement.prototype as Partial<{ getScreenCTM: unknown }>).getScreenCTM;
+			vi.unstubAllGlobals();
+		}
+
+		expect(source()).toMatch(/^A = \(0, 0\)\nB = \(4, 0\)\nsegment A B "4 cm" label-offset=1,\d+(\.\d)?$/);
+
+		const dialog = enlargeFigure();
+		dialog.querySelectorAll<HTMLButtonElement>(".figure-part")[2].click();
+		[...dialog.querySelectorAll<HTMLButtonElement>(".figure-inspector button")].find(button => button.textContent === "Place the label automatically")!.click();
+
+		expect(source()).toBe("A = (0, 0)\nB = (4, 0)\nsegment A B \"4 cm\"");
+		dialog.querySelector<HTMLButtonElement>(".figure-done")!.click();
+	});
+
 	it("adds a multiple choice after a selected image and starts typing at its question", () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
 		editor.commands.setNodeSelection(0);
