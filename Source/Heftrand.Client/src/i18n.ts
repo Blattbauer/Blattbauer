@@ -682,6 +682,8 @@ const german: Record<string, string> = {
 	"Formula in LaTeX": "Formel in LaTeX",
 	"Answer for the gap": "Antwort für die Lücke",
 	"Students see a blank line. The answer appears on the solution sheet. Formulas go between $ signs. Without an answer and width, the line reaches to the end of the line.": "Die Schülerinnen und Schüler sehen eine leere Linie. Die Antwort steht auf dem Lösungsblatt. Formeln stehen zwischen $-Zeichen. Ohne Antwort und Breite reicht die Linie bis zum Zeilenende.",
+	"Insert formula": "Formel einfügen",
+	"Insert": "Einfügen",
 	"Width in cm": "Breite in cm",
 	"Not supported by Blattbauer yet, kept as it is": "Wird von Blattbauer noch nicht unterstützt und bleibt unverändert",
 	"Preview": "Vorschau",

@@ -5871,6 +5871,18 @@ dialog {
 	margin-top: 0.6rem;
 }
 
+.value-formula {
+	display: flow-root;
+}
+
+.value-formula > button {
+	float: none;
+}
+
+.formula-insert {
+	margin-top: 0.5rem;
+}
+
 .value-popover:has(math-field) {
 	width: 26rem;
 }

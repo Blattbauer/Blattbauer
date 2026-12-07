@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { addMissingBrowserApis } from "../test/page";
-import { extensions, formulaOptions } from "./extensions";
+import { extensions, formulaOptions, gapOptions } from "./extensions";
 import { editValue } from "./popover";
 
 vi.mock("mathlive", () => {
@@ -62,6 +62,19 @@ describe("formula popover where MathLive cannot run", () => {
 		input.value = "x^2";
 		press(input, "Enter");
 		expect(await result).toBe("x^2");
+	});
+
+	it("puts the $ signs at the cursor of a gap's answer, with the cursor between them", async () => {
+		const result = editValue(editor, new DOMRect(), { ...gapOptions, value: "3 km" });
+		const input = popover().querySelector("input")!;
+		input.setSelectionRange(2, 2);
+
+		popover().querySelector<HTMLButtonElement>(".value-formula button")!.click();
+		await vi.waitFor(() => expect(input.value).toBe("3 $$km"));
+
+		expect([input.selectionStart, document.activeElement]).toEqual([3, input]);
+		press(input, "Escape");
+		await result;
 	});
 });
 
@@ -193,5 +206,59 @@ describe("formula popover with MathLive", () => {
 		field.dispatchEvent(new Event("change"));
 
 		expect(await result).toBe("x");
+	});
+});
+
+describe("gap popover with MathLive", () => {
+	beforeAll(() => Object.defineProperty(document, "fonts", { value: {}, configurable: true }));
+	afterAll(() => delete (document as { fonts?: unknown }).fonts);
+
+	const open = async (value: string, cursor: number) => {
+		const result = editValue(editor, new DOMRect(), { ...gapOptions, value });
+		const input = popover().querySelector("input")!;
+		input.setSelectionRange(cursor, cursor);
+		popover().querySelector<HTMLButtonElement>(".value-formula button")!.click();
+		await vi.waitFor(() => expect(popover().querySelector("math-field")).not.toBeNull());
+		return { result, input, field: popover().querySelector<HTMLElement & { value: string }>("math-field")! };
+	};
+
+	it("keeps the text input and puts a formula from the visual field at its cursor with Enter, then confirms the answer", async () => {
+		const { result, input, field } = await open("3 km", 2);
+
+		expect(document.activeElement).toBe(field);
+		field.value = "\\cdot10^5";
+		press(field, "Enter");
+
+		expect(popover().querySelector("math-field")).toBeNull();
+		expect([input.value, input.selectionStart, document.activeElement]).toEqual(["3 $\\cdot10^5$km", 13, input]);
+		expect(popover().querySelector(".value-preview .katex")).not.toBeNull();
+		press(input, "Enter");
+		expect(await result).toBe("3 $\\cdot10^5$km");
+	});
+
+	it("goes back to the answer without the formula on Escape", async () => {
+		const { result, input, field } = await open("x", 1);
+
+		field.value = "y";
+		press(field, "Escape");
+
+		expect(popover().querySelector("math-field")).toBeNull();
+		expect([input.value, document.activeElement]).toEqual(["x", input]);
+		press(input, "Escape");
+		expect(await result).toBeNull();
+	});
+
+	it("puts the formula in with the return key of the virtual keyboard instead of confirming the answer", async () => {
+		const { result, input, field } = await open("", 0);
+		let settled = false;
+		void result.then(() => settled = true);
+
+		field.value = "x^2";
+		field.dispatchEvent(new Event("change"));
+		await new Promise(resolve => setTimeout(resolve));
+
+		expect([settled, input.value]).toEqual([false, "$x^2$"]);
+		press(input, "Enter");
+		expect(await result).toBe("$x^2$");
 	});
 });

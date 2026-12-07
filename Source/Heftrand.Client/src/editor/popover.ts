@@ -14,6 +14,8 @@ export interface EditOptions {
 	optional?: boolean;
 	/** Loads a richer field that replaces the text input and the preview, or returns null to keep them. */
 	field?: () => Promise<RichField> | null;
+	/** Offers a button that puts a formula from this richer field between `$` signs at the cursor of the text input. */
+	formula?: () => Promise<RichField> | null;
 }
 
 export type Field = HTMLElement & { value: string; select(): void };
@@ -52,6 +54,9 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 	popover.append(label);
 	if (extra) {
 		popover.append(extra);
+	}
+	if (options.formula && !rich) {
+		popover.append(formulaInsert(input as HTMLInputElement, options.formula));
 	}
 	if (options.preview && !rich) {
 		const preview = document.createElement("div");
@@ -106,7 +111,7 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 	};
 	/** Listens while capturing, so a richer field cannot use Enter and Escape for itself. Buttons and disclosures keep Enter. */
 	popover.addEventListener("keydown", event => {
-		if (event.key === "Escape" || event.key === "Enter" && !(event.target as Element).closest("button, summary")) {
+		if ((event.key === "Escape" || event.key === "Enter" && !(event.target as Element).closest("button, summary")) && !(event.target as Element).closest(".formula-insert")) {
 			event.preventDefault();
 			close(event.key === "Escape");
 		}
@@ -128,6 +133,76 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 	focus.focus();
 	focus.select();
 	return result;
+}
+
+/**
+ * Edits a formula below the text input, so an answer can mix text and formulas, and puts it at the cursor with Enter or the button.
+ * Escape goes back to the text input without it. Where the richer field does not load, the `$` signs go in with the cursor between them.
+ * Catches the change of the visual field, which would otherwise confirm the whole popover.
+ */
+function formulaInsert(input: HTMLInputElement, load: () => Promise<RichField> | null): HTMLElement {
+	const container = document.createElement("div");
+	container.className = "value-formula";
+	const button = document.createElement("button");
+	button.type = "button";
+	button.textContent = t("Insert formula");
+	container.append(button);
+	const insert = (latex: string) => {
+		const start = input.selectionStart ?? input.value.length;
+		input.setRangeText(`$${latex}$`, start, input.selectionEnd ?? start, "end");
+		if (!latex) {
+			input.setSelectionRange(start + 1, start + 1);
+		}
+		input.dispatchEvent(new Event("input"));
+		input.focus();
+	};
+	button.addEventListener("click", async () => {
+		const rich = await load()?.catch(() => null);
+		if (!rich) {
+			insert("");
+			return;
+		}
+		const { field, below } = rich.create("");
+		const area = document.createElement("div");
+		area.className = "formula-insert";
+		const label = document.createElement("label");
+		label.textContent = rich.label;
+		label.append(field);
+		const confirm = document.createElement("button");
+		confirm.type = "button";
+		confirm.textContent = t("Insert");
+		area.append(label, ...below ? [below] : [], confirm);
+		const finish = (keep: boolean) => {
+			if (!area.isConnected) {
+				return;
+			}
+			const latex = field.value;
+			container.replaceChildren(button);
+			if (keep && latex) {
+				insert(latex);
+			} else {
+				input.focus();
+			}
+		};
+		area.addEventListener("keydown", event => {
+			if (event.key === "Escape" || event.key === "Enter" && !(event.target as Element).closest("button, summary")) {
+				event.preventDefault();
+				finish(event.key === "Enter");
+			}
+		}, true);
+		area.addEventListener("change", event => {
+			if (event.target === field) {
+				event.stopPropagation();
+				if (document.activeElement === field) {
+					finish(true);
+				}
+			}
+		}, true);
+		confirm.addEventListener("click", () => finish(true));
+		container.replaceChildren(area);
+		field.focus();
+	});
+	return container;
 }
 
 function textInput(options: EditOptions): Field {

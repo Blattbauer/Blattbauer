@@ -1929,6 +1929,7 @@ export const gapOptions = {
 	hint: t("Students see a blank line. The answer appears on the solution sheet. Formulas go between $ signs. Without an answer and width, the line reaches to the end of the line."),
 	optional: true,
 	preview: renderAnswer,
+	formula: visualFormula,
 };
 
 export const MathInline = Node.create({
