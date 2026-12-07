@@ -460,7 +460,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				field(t("Label"), shape.label ?? "", value => change(tokens => withQuoted(tokens, value || undefined)), { placeholder: number(shape.value) }),
 			);
 		} else if (shape?.kind === "graph") {
-			const options = (tokens: string[]) => tokens.filter(token => token === "solution" || token.startsWith("color="));
+			const options = (tokens: string[]) => tokens.filter(token => token === "solution" || token.startsWith("color=") || token.startsWith("style="));
 			box.append(field("y =", shape.formula, value => change(tokens => ["graph", "y", "=", value.trim(), ...options(tokens)])));
 		} else if (shape?.kind === "angle") {
 			const measured = degrees(angleSpan(figure, shape).span);
@@ -492,6 +492,9 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}
 		if (shape) {
 			box.append(colorChoice(t("Color"), "figure-color", shape.color, color => change(tokens => withOption(tokens, "color", color))));
+		}
+		if (shape && ["segment", "ray", "line", "polygon", "circle", "arc", "graph", "vector", "image"].includes(shape.kind)) {
+			box.append(choice(t("Line"), "figure-style", [["", t("Solid")], ["dashed", t("Dashed")], ["dotted", t("Dotted")]], shape.style ?? "", style => change(tokens => withOption(tokens, "style", style || undefined))));
 		}
 		if (shape?.kind === "polygon" || shape?.kind === "circle" || shape?.kind === "image") {
 			box.append(colorChoice(t("Fill"), "figure-fill", shape.fill, fill => change(tokens => withOption(tokens, "fill", fill))));

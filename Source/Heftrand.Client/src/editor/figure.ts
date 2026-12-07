@@ -13,7 +13,7 @@ import { katexOptions } from "./math-field";
  * Axes take the centimetres per unit, like `xunit=0.1`, a name, like `yname="Weg in m"`, and `xnumbers=solution` to show their numbers only
  * in the solution. Coordinates are then in the units of the first axes.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
- * a light fill of one, like `triangle A B C fill=green`. Charts are described in {@link chartTypes}.
+ * a light fill of one, like `triangle A B C fill=green`, and lines a style, `style=dashed` or `style=dotted`. Charts are described in {@link chartTypes}.
  * Solids are drawn in cavalier projection from their front bottom left corner, or the centre of the base of a cylinder, in cm:
  * `cube A 3`, `cuboid A 4 2 3` (width, depth, height), `cylinder M 1.5 4` (radius, height), `prism A 4 3 2.5` (width, depth, height of the
  * triangle), `pyramid A 3 4` (side, height), and the nets `cube-net A 2` and `cuboid-net A 4 2 3` from the lower left corner of their front face.
@@ -84,10 +84,12 @@ export interface Axis {
 }
 
 /** An element of the figure and the line of the source it is written in, counted from 0. */
-export type Shape = ShapeData & { line: number; color?: string; solutionOnly: boolean };
+export type Shape = ShapeData & { line: number; color?: string; style?: string; solutionOnly: boolean };
 
 /** The colours the text can have, so a figure prints like the text around it. */
 export const colors = ["red", "blue", "green", "orange", "purple", "gray"];
+/** The ways a line can be drawn other than solid. */
+export const lineStyles = ["dashed", "dotted"];
 const defaultLength = 3;
 const tokenPattern = /([\w-]+)=(?:"([^"]*)"|([^\s"]+))|"([^"]*)"|\(([^)]*)\)|(\S+)/g;
 const degreesPattern = /^(-?\d+(?:\.\d+)?)°?$/;
@@ -157,7 +159,11 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			throw new Error(t("Unknown colour {name}", { name: value }));
 		}
 	}
-	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color, solutionOnly });
+	const style = option("style");
+	if (style !== undefined && !lineStyles.includes(style)) {
+		throw new Error(t("Unknown line style {name}", { name: style }));
+	}
+	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color, style, solutionOnly });
 	const entry = /^\s*("[^"]*"|[^":=()]+?)\s*:(.*)$/.exec(text);
 	if (entry) {
 		const chart = figure.shapes.filter(shape => shape.kind === "chart").at(-1);
@@ -166,7 +172,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		}
 		const label = entry[1].replace(/^"(.*)"$/, "$1");
 		let value = entry[2].trim();
-		while (/(?:^|\s)(?:color=\S+|solution)$/.test(value)) {
+		while (/(?:^|\s)(?:(?:color|style)=\S+|solution)$/.test(value)) {
 			value = value.replace(/\s*\S+$/, "");
 		}
 		add({ kind: "data", chart, label, value, ...readEntry(chart, label, value) });
@@ -251,7 +257,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 				return;
 			}
 			let formula = text.trim().replace(/^graph\s+(?:y\s*=)?/, "");
-			while (/\s(?:color=\S+|solution)$/.test(formula)) {
+			while (/\s(?:(?:color|style)=\S+|solution)$/.test(formula)) {
 				formula = formula.replace(/\s+\S+$/, "");
 			}
 			formula = formula.trim();
@@ -751,7 +757,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		color = shape.color;
 		solutionOnly = shape.solutionOnly;
 		const classes = [shape.line === options.selected && "figure-selected", solutionOnly && "figure-solution"].filter(Boolean).join(" ");
-		parts.push(`<g data-line="${shape.line}"${classes ? ` class="${classes}"` : ""}${color ? ` data-color="${color}"` : ""}>`);
+		parts.push(`<g data-line="${shape.line}"${classes ? ` class="${classes}"` : ""}${color ? ` data-color="${color}"` : ""}${shape.style ? ` data-style="${shape.style}"` : ""}>`);
 		switch (shape.kind) {
 			case "segment": {
 				const a = at(shape.from);

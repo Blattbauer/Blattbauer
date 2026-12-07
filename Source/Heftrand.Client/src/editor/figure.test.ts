@@ -177,6 +177,16 @@ describe("figures", () => {
 		expect(svg).toContain('class="figure-answer" data-line="3">0°<');
 	});
 
+	it("draws lines dashed or dotted, keeps the style out of graph formulas, and names an unknown style", () => {
+		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nsegment A B style=dashed color=red\ncircle A 1 style=dotted\naxes x=0..2 y=0..2\ngraph y = x style=dashed\nsegment A B style=wavy");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([{ line: 7, message: "Unknown line style wavy" }]);
+		expect(svg).toContain('<g data-line="2" data-color="red" data-style="dashed">');
+		expect(svg).toContain('<g data-line="3" data-style="dotted">');
+		expect(figure.shapes.find(shape => shape.kind === "graph")).toMatchObject({ formula: "x", style: "dashed" });
+	});
+
 	it("fills polygons and circles under their outline, and names an unknown fill", () => {
 		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C fill=green color=red\ncircle A 1 fill=blue\npolygon A B C fill=yellow");
 		const svg = renderFigure(figure);

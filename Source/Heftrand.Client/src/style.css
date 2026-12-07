@@ -4417,8 +4417,14 @@ body.dragging {
 	stroke-width: 0.025;
 }
 
-.figure-shapes .figure-dashed {
+.figure-shapes .figure-dashed,
+.figure-shapes [data-style="dashed"] :is(line, polygon, path, circle):not(.figure-fill, .figure-dot) {
 	stroke-dasharray: 0.15 0.1;
+}
+
+.figure-shapes [data-style="dotted"] :is(line, polygon, path, circle):not(.figure-fill, .figure-dot) {
+	stroke-dasharray: 0 0.1;
+	stroke-width: 0.05;
 }
 
 .figure-shapes .figure-dot {
