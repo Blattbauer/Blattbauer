@@ -24,10 +24,12 @@ export function blockAt(editor: Editor, target: Node): Block | undefined {
 		if (found || !(dom instanceof HTMLElement) || !dom.contains(target) || node.type.name === "taskTitle") {
 			return;
 		}
-		if (node.type.name === "columns" || node.type.name === "task") {
+		if (["columns", "column", "task"].includes(node.type.name)) {
 			visit(node, pos + 1);
 		}
-		found ??= { pos, node, dom };
+		if (node.type.name !== "column") {
+			found ??= { pos, node, dom };
+		}
 	});
 	visit(editor.state.doc, 0);
 	return found;
@@ -40,7 +42,7 @@ export function selectedBlock(editor: Editor): Block | undefined {
 	}
 	const { depth, parent } = selection.$from;
 	const dom = editor.view.nodeDOM(selection.from);
-	if ((depth === 0 || parent.type.name === "columns" || parent.type.name === "task") && dom instanceof HTMLElement) {
+	if ((depth === 0 || parent.type.name === "column" || parent.type.name === "task") && dom instanceof HTMLElement) {
 		return { pos: selection.from, node: selection.node, dom };
 	}
 	return undefined;
@@ -94,7 +96,7 @@ export function setBlockStyle(editor: Editor, block: Block, style: BlockStyle) {
 /** The block the text cursor is in: a top-level block, or a block inside columns. */
 export function blockAtCursor(editor: Editor): Block | undefined {
 	const { $from } = editor.state.selection;
-	const depth = $from.depth >= 2 && $from.node(1).type.name === "columns" ? 2 : 1;
+	const depth = $from.depth >= 3 && $from.node(1).type.name === "columns" ? 3 : 1;
 	if ($from.depth < depth) {
 		return selectedBlock(editor);
 	}
@@ -186,11 +188,14 @@ export function duplicateBlock(editor: Editor, block: Block) {
 	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, after)));
 }
 
+/** The last block of a column takes its column with it, as an empty column would only leave a gap. */
 export function deleteBlock(editor: Editor, block: Block) {
-	editor.chain().setNodeSelection(block.pos).deleteSelection().focus().run();
+	const $pos = editor.state.doc.resolve(block.pos);
+	const last = $pos.parent.type.name === "column" && $pos.parent.childCount === 1;
+	editor.chain().setNodeSelection(last ? $pos.before() : block.pos).deleteSelection().focus().run();
 }
 
-/** Columns with a single block left, for example after deleting the other one, turn back into that block. */
+/** Columns with a single column left, for example after deleting the other one, turn back into the blocks of that column. */
 export const ColumnsCleanup = Extension.create({
 	name: "columnsCleanup",
 	addProseMirrorPlugins() {
@@ -207,14 +212,14 @@ export const ColumnsCleanup = Extension.create({
 					} else if (node.type.name === "columns" && node.attrs.widths && node.attrs.widths.length !== node.childCount) {
 						tr.setNodeAttribute(pos, "widths", null);
 					}
-					return node.type.name === "columns" || node.type.name === "task";
+					return ["columns", "column", "task"].includes(node.type.name);
 				});
 				if (single.length === 0) {
 					return tr.docChanged ? tr : null;
 				}
 				for (const pos of single.reverse()) {
 					const node = tr.doc.nodeAt(pos)!;
-					tr.replaceWith(pos, pos + node.nodeSize, node.content);
+					tr.replaceWith(pos, pos + node.nodeSize, node.firstChild?.content ?? []);
 				}
 				return tr;
 			},

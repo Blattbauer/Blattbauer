@@ -29,7 +29,16 @@ const maxColumns = 4;
 const dragThreshold = 5;
 
 /** A page break in columns would break no page, columns do not nest, and a task's title stays its first line. */
-const fitsInColumns = (node: PmNode) => !["columns", "pageBreak", "taskTitle"].includes(node.type.name);
+const fitsInColumns = (node: PmNode) => !["columns", "column", "pageBreak", "taskTitle"].includes(node.type.name);
+
+/** The column a block of a column is the only block of, which goes with the block when it moves, so no empty column is left. */
+function soleColumnOf(editor: Editor, item: DragItem): Place | undefined {
+	if (item.pos === undefined) {
+		return undefined;
+	}
+	const $item = editor.state.doc.resolve(item.pos);
+	return $item.parent.type.name === "column" && $item.parent.childCount === 1 ? { pos: $item.before(), node: $item.parent } : undefined;
+}
 
 function unitsOf(editor: Editor, parent: PmNode, start: number): Unit[] {
 	const units: Unit[] = [];
@@ -45,7 +54,7 @@ function unitsOf(editor: Editor, parent: PmNode, start: number): Unit[] {
 const edgeOf = (left: number, right: number) => Math.min(100, (right - left) / 4);
 
 /**
- * A drop on the outer quarter of the block, or of the block in the columns nearest to the pointer, puts the item beside it.
+ * A drop on the outer quarter of the block, or of the column nearest to the pointer, puts the item beside it in a column of its own.
  * Only the part of the block between the given bounds counts, so the edges of a task stay for the task itself.
  */
 function besideDrop(editor: Editor, x: number, y: number, row: Unit, item: DragItem, bounds = { left: -Infinity, right: Infinity }): Drop | undefined {
@@ -53,8 +62,9 @@ function besideDrop(editor: Editor, x: number, y: number, row: Unit, item: DragI
 	const target = isColumns
 		? unitsOf(editor, row.node, row.pos + 1).reduce((best, unit) => Math.abs(x - (unit.rect.left + unit.rect.right) / 2) < Math.abs(x - (best.rect.left + best.rect.right) / 2) ? unit : best)
 		: row;
-	const fromSameColumns = isColumns && item.pos !== undefined && item.pos > row.pos && item.pos < row.pos + row.node.nodeSize;
-	const canGoBeside = target.pos !== item.pos && fitsInColumns(item.node) && fitsInColumns(target.node) &&
+	const column = soleColumnOf(editor, item);
+	const fromSameColumns = isColumns && column !== undefined && column.pos > row.pos && column.pos < row.pos + row.node.nodeSize;
+	const canGoBeside = target.pos !== item.pos && target.pos !== column?.pos && fitsInColumns(item.node) && (isColumns || fitsInColumns(target.node)) &&
 		(!isColumns || fromSameColumns || row.node.childCount < maxColumns);
 	if (canGoBeside && y >= row.rect.top) {
 		const left = Math.max(target.rect.left, bounds.left);
@@ -71,8 +81,25 @@ function besideDrop(editor: Editor, x: number, y: number, row: Unit, item: DragI
 }
 
 /**
+ * Inside a column, a block goes above or below the block of the column under the pointer, so a column holds several blocks,
+ * as long as the task or worksheet the columns stand in can hold it. The space above the columns still puts it before the whole columns.
+ */
+function columnDrop(editor: Editor, x: number, y: number, row: Unit, item: DragItem, parent: PmNode): Drop | undefined {
+	if (row.node.type.name !== "columns" || !fitsInColumns(item.node) || !parent.type.contentMatch.matchType(item.node.type)) {
+		return undefined;
+	}
+	const column = unitsOf(editor, row.node, row.pos + 1).find(unit => x >= unit.rect.left && x <= unit.rect.right && y >= unit.rect.top);
+	const blocks = column ? unitsOf(editor, column.node, column.pos + 1) : [];
+	const block = blocks.find(unit => y < unit.rect.bottom) ?? blocks.at(-1);
+	if (!block || block.pos === item.pos) {
+		return undefined;
+	}
+	return { side: y < (block.rect.top + block.rect.bottom) / 2 ? "before" : "after", row: block, target: block };
+}
+
+/**
  * Finds where a block dropped at the pointer would go. The outer quarter of a block puts it beside
- * that block in columns, anywhere else puts it above or below the row, so blocks always line up.
+ * that block in columns, a column puts it above or below a block of the column, anywhere else puts it above or below the row, so blocks always line up.
  * Between the edges of a task, a block that a task can hold goes beside, above or below the block of the task under the pointer,
  * so it can also go in front of a table or image that opens the task; the space above the task still puts it before the task.
  */
@@ -91,6 +118,10 @@ function findDrop(editor: Editor, x: number, y: number, item: DragItem): Drop | 
 	if (beside) {
 		return beside;
 	}
+	const stacked = inner ? columnDrop(editor, x, y, inner, item, row.node) : columnDrop(editor, x, y, row, item, editor.state.doc);
+	if (stacked) {
+		return stacked;
+	}
 	if (inner) {
 		return inner.pos === item.pos ? undefined : { side: y < (inner.rect.top + inner.rect.bottom) / 2 ? "before" : "after", row: inner, target: inner };
 	}
@@ -103,10 +134,12 @@ function findDrop(editor: Editor, x: number, y: number, item: DragItem): Drop | 
 function moveBlock(editor: Editor, drop: Drop<Place>, item: DragItem) {
 	const { state } = editor;
 	const tr = state.tr;
-	if (item.pos !== undefined) {
-		tr.delete(item.pos, item.pos + item.node.nodeSize);
+	const moved = soleColumnOf(editor, item) ?? (item.pos === undefined ? undefined : { pos: item.pos, node: item.node });
+	if (moved) {
+		tr.delete(moved.pos, moved.pos + moved.node.nodeSize);
 	}
 	const map = (pos: number) => tr.mapping.map(pos);
+	const column = (block: PmNode) => state.schema.nodes.column.create(null, block);
 	const { side, row, target } = drop;
 	let at: number;
 	if (side === "before" || side === "after") {
@@ -114,12 +147,13 @@ function moveBlock(editor: Editor, drop: Drop<Place>, item: DragItem) {
 		tr.insert(at, item.node);
 	} else if (target !== row) {
 		at = map(side === "left" ? target.pos : target.pos + target.node.nodeSize);
-		tr.insert(at, item.node);
+		tr.insert(at, column(item.node));
+		at += 1;
 	} else {
 		const from = map(row.pos);
 		const blocks = side === "left" ? [item.node, row.node] : [row.node, item.node];
-		tr.replaceWith(from, map(row.pos + row.node.nodeSize), state.schema.nodes.columns.create(null, blocks));
-		at = from + 1 + (side === "left" ? 0 : row.node.nodeSize);
+		tr.replaceWith(from, map(row.pos + row.node.nodeSize), state.schema.nodes.columns.create(null, blocks.map(column)));
+		at = from + 2 + (side === "left" ? 0 : row.node.nodeSize + 2);
 	}
 	tr.setSelection(item.pos === undefined ? TextSelection.near(tr.doc.resolve(at + 1)) : NodeSelection.create(tr.doc, at));
 	editor.view.dispatch(tr.scrollIntoView());

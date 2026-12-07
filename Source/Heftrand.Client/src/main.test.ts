@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
-import type { Editor } from "@tiptap/core";
+import type { Editor, JSONContent } from "@tiptap/core";
 import { CellSelection } from "@tiptap/pm/tables";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "./format/markdown";
@@ -1207,20 +1207,33 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "image", "figure"]);
 	});
 
-	it("puts a figure after the columns of a block selected in them", () => {
-		editor.commands.setContent([{ type: "columns", content: [image, image] }, { type: "paragraph", content: [{ type: "text", text: "After." }] }]);
+	const column = { type: "column", content: [image] };
+	const columnBlocks = (columns: JSONContent) => columns.content!.map(column => column.content!.map(block => block.type));
+
+	it("puts a figure below a block selected in a column, in the same column", () => {
+		editor.commands.setContent([{ type: "columns", content: [column, column] }, { type: "paragraph", content: [{ type: "text", text: "After." }] }]);
 		editor.commands.setNodeSelection(2);
 		addTriangle();
 
-		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["columns", "figure", "paragraph"]);
+		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["columns", "paragraph"]);
+		expect(columnBlocks(editor.getJSON().content![0])).toEqual([["image", "figure"], ["image"]]);
 	});
 
-	it("puts a figure after the columns of a block selected in them inside a task", () => {
-		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Look." }] }, { type: "columns", content: [image, image] }] }]);
+	it("puts a figure below a block selected in a column of a task, in the same column", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Look." }] }, { type: "columns", content: [column, column] }] }]);
 		editor.commands.setNodeSelection(10);
 		addTriangle();
 
-		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "columns", "figure"]);
+		expect(editor.getJSON().content![0].content!.map(block => block.type)).toEqual(["paragraph", "columns"]);
+		expect(columnBlocks(editor.getJSON().content![0].content![1])).toEqual([["image", "figure"], ["image"]]);
+	});
+
+	it("puts writing space in place of an empty paragraph in a column", () => {
+		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Look." }] }, { type: "columns", content: [column, { type: "column", content: [{ type: "paragraph" }] }] }] }]);
+		editor.commands.setTextSelection(14);
+		click("[data-command=lines]");
+
+		expect(columnBlocks(editor.getJSON().content![0].content![1])).toEqual([["image"], ["lines"]]);
 	});
 
 	const enlargeFigure = () => {
@@ -1828,7 +1841,7 @@ describe("blocks menu", () => {
 		click("#block-beside");
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(
-			"::::task\nLook.\n\n:::columns\n![](/images/a.png){width=50}\n\n![](/images/b.png){width=50}\n:::\n::::\n");
+			":::::task\nLook.\n\n::::columns\n:::column\n![](/images/a.png){width=50}\n:::\n\n:::column\n![](/images/b.png){width=50}\n:::\n::::\n:::::\n");
 		expect(element("block-beside").hidden).toBe(true);
 	});
 

@@ -21,7 +21,13 @@ function load(source: string) {
 
 const markdown = () => serializeWorksheet({ meta: {}, content: editor.getJSON() });
 
-/** Lays the blocks out like the browser would: rows of 100px below each other, blocks in columns sharing the width equally, and the blocks of a task below each other right of its number. */
+/** Columns whose columns each hold one paragraph of the given text. */
+const columns = (...texts: string[]) => `::::columns\n${texts.map(text => `:::column\n${text}\n:::`).join("\n\n")}\n::::\n`;
+
+/**
+ * Lays the blocks out like the browser would: rows of 100px below each other, columns sharing the width equally with their blocks below each other,
+ * and the blocks of a task below each other right of its number.
+ */
 function layOut() {
 	const place = (pos: number, left: number, right: number, top: number, height: number) => {
 		(editor.view.nodeDOM(pos) as HTMLElement).getBoundingClientRect = () => new DOMRect(left, top, right - left, height);
@@ -31,7 +37,13 @@ function layOut() {
 		place(rowPos, 0, width, top, rowHeight - 10);
 		if (row.type.name === "columns") {
 			const share = width / row.childCount;
-			row.forEach((_, offset, column) => place(rowPos + 1 + offset, column * share, (column + 1) * share, top, rowHeight - 10));
+			row.forEach((column, columnOffset, columnIndex) => {
+				const left = columnIndex * share;
+				const columnPos = rowPos + 1 + columnOffset;
+				const height = (rowHeight - 10) / column.childCount;
+				place(columnPos, left, left + share, top, rowHeight - 10);
+				column.forEach((_, offset, block) => place(columnPos + 1 + offset, left, left + share, top + block * height, height));
+			});
 		}
 		if (row.type.name === "task") {
 			const share = (rowHeight - 10) / row.childCount;
@@ -76,45 +88,71 @@ describe("dragging blocks", () => {
 
 		drag(blockAt(0), width - 10, rowHeight + 40);
 
-		expect(markdown()).toBe("::::columns\n:::task\nDo it.\n:::\n\nText.\n::::\n");
+		expect(markdown()).toBe(":::::columns\n::::column\n:::task\nDo it.\n:::\n::::\n\n::::column\nText.\n::::\n:::::\n");
 	});
 
 	it("adds a third column to existing columns", () => {
-		load(":::columns\nA\n\nB\n:::\n\nC\n");
+		load(columns("A", "B") + "\nC\n");
 
 		drag(blockAt(1), 5, 40);
 
-		expect(markdown()).toBe(":::columns\nC\n\nA\n\nB\n:::\n");
+		expect(markdown()).toBe(columns("C", "A", "B"));
 	});
 
 	it("adds a fourth column to existing columns", () => {
-		load(":::columns\nA\n\nB\n\nC\n:::\n\nD\n");
+		load(columns("A", "B", "C") + "\nD\n");
 
 		drag(blockAt(1), 5, 40);
 
-		expect(markdown()).toBe(":::columns\nD\n\nA\n\nB\n\nC\n:::\n");
+		expect(markdown()).toBe(columns("D", "A", "B", "C"));
 	});
 
-	it("puts a block above full columns instead of making a fifth one", () => {
-		load(":::columns\nA\n\nB\n\nC\n\nD\n:::\n\nE\n");
+	it("puts a block into a column of full columns instead of making a fifth one", () => {
+		load(columns("A", "B", "C", "D") + "\nE\n");
 
 		drag(blockAt(1), 5, 20);
 
-		expect(markdown()).toBe("E\n\n:::columns\nA\n\nB\n\nC\n\nD\n:::\n");
+		expect(markdown()).toBe(columns("E\n\nA", "B", "C", "D"));
+	});
+
+	it("keeps the space above columns for putting a block before the whole columns", () => {
+		load("Top.\n\n" + columns("A", "B") + "\nE\n");
+
+		drag(blockAt(2), 100, rowHeight - 5);
+
+		expect(markdown()).toBe("Top.\n\nE\n\n" + columns("A", "B"));
+	});
+
+	it("stacks a block below a block of a column when dropped on its lower half between the edges", () => {
+		load(columns("A", "B") + "\nC\n");
+
+		drag(blockAt(1), 100, 70);
+
+		expect(markdown()).toBe(columns("A\n\nC", "B"));
+	});
+
+	it("moves a block within its column and to another column, which keeps the column it leaves while it holds other blocks", () => {
+		load(columns("A\n\nB", "C"));
+
+		drag(blockAt(0, 0, 0), 100, 70);
+		expect(markdown()).toBe(columns("B\n\nA", "C"));
+
+		drag(blockAt(0, 0, 1), 300, 70);
+		expect(markdown()).toBe(columns("B", "C\n\nA"));
 	});
 
 	it("reorders blocks within full columns", () => {
-		load(":::columns\nA\n\nB\n\nC\n:::\n");
+		load(columns("A", "B", "C"));
 
-		drag(blockAt(0, 0), width - 5, 40);
+		drag(blockAt(0, 0, 0), width - 5, 40);
 
-		expect(markdown()).toBe(":::columns\nB\n\nC\n\nA\n:::\n");
+		expect(markdown()).toBe(columns("B", "C", "A"));
 	});
 
 	it("dissolves columns when a block is dragged out of them", () => {
-		load(":::columns\nA\n\nB\n:::\n\nC\n");
+		load(columns("A", "B") + "\nC\n");
 
-		drag(blockAt(0, 1), 200, rowHeight + 70);
+		drag(blockAt(0, 1, 0), 200, rowHeight + 70);
 
 		expect(markdown()).toBe("A\n\nC\n\nB\n");
 	});
@@ -142,7 +180,7 @@ describe("dragging blocks", () => {
 
 		drag(blockAt(1), 280, 40);
 
-		expect(markdown()).toBe("::::task\n:::columns\n![A](/images/a.png)\n\n![B](/images/b.png)\n:::\n::::\n");
+		expect(markdown()).toBe(":::::task\n::::columns\n:::column\n![A](/images/a.png)\n:::\n\n:::column\n![B](/images/b.png)\n:::\n::::\n:::::\n");
 	});
 
 	it("keeps the outer edges of a task for putting a block beside the whole task", () => {
@@ -150,7 +188,7 @@ describe("dragging blocks", () => {
 
 		drag(blockAt(1), width - 10, 40);
 
-		expect(markdown()).toBe("::::columns\n:::task\n![A](/images/a.png)\n:::\n\n![B](/images/b.png)\n::::\n");
+		expect(markdown()).toBe(":::::columns\n::::column\n:::task\n![A](/images/a.png)\n:::\n::::\n\n::::column\n![B](/images/b.png)\n::::\n:::::\n");
 	});
 
 	it("puts a block that a task cannot hold above the task instead of into it", () => {
@@ -162,9 +200,9 @@ describe("dragging blocks", () => {
 	});
 
 	it("dissolves columns inside a task when a block is dragged out of them", () => {
-		load("::::task\n:::columns\nA\n\nB\n:::\n::::\n\nC\n");
+		load(`:::::task\n${columns("A", "B")}:::::\n\nC\n`);
 
-		drag(blockAt(0, 0, 0), 200, rowHeight + 70);
+		drag(blockAt(0, 0, 0, 0), 200, rowHeight + 70);
 
 		expect(markdown()).toBe(":::task\nB\n:::\n\nC\n\nA\n");
 	});

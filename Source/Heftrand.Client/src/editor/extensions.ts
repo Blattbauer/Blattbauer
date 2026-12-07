@@ -273,10 +273,24 @@ export const Solution = Node.create({
 const gridColumns = (widths: number[] | null, count: number) =>
 	(widths?.length === count ? widths : Array<number>(count).fill(1)).map(width => `minmax(0, ${width}fr)`).join(" ");
 
+/** One column of columns, with the blocks stacked in it. Subtasks belong to tasks only, and so only to columns in a task. */
+export const Column = Node.create({
+	name: "column",
+	content: "(block|subtasks)+",
+	defining: true,
+	isolating: true,
+	parseHTML() {
+		return [{ tag: "div.column" }];
+	},
+	renderHTML() {
+		return ["div", { class: "column" }, 0];
+	},
+});
+
 export const Columns = Node.create({
 	name: "columns",
 	group: "block",
-	content: "block+",
+	content: "column+",
 	addAttributes() {
 		return {
 			widths: {
@@ -2315,6 +2329,7 @@ export const extensions = [
 	TaskTitle,
 	Box,
 	Solution,
+	Column,
 	Columns,
 	ColumnsCleanup,
 	Lines,

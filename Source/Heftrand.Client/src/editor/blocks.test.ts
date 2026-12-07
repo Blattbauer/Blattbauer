@@ -46,21 +46,22 @@ describe("block tools", () => {
 	});
 
 	it("aligns the text the cursor is in and keeps the cursor on it", () => {
-		load("Before.\n\n:::columns\nLeft\n\nRight\n:::\n");
+		const columns = "::::columns\n:::column\nLeft\n:::\n\n:::column\nRight\n:::\n::::\n";
+		load("Before.\n\n" + columns);
 		editor.commands.setTextSelection(4);
 
 		alignBlock(editor, blockAtCursor(editor)!, "center");
-		expect(markdown()).toBe(":::block{align=center}\nBefore.\n:::\n\n:::columns\nLeft\n\nRight\n:::\n");
+		expect(markdown()).toBe(":::block{align=center}\nBefore.\n:::\n\n" + columns);
 		expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.from + 4)).toBe("ore.");
 		expect(styleOf(blockAtCursor(editor)!).align).toBe("center");
 
 		alignBlock(editor, blockAtCursor(editor)!, "left");
-		expect(markdown()).toBe("Before.\n\n:::columns\nLeft\n\nRight\n:::\n");
+		expect(markdown()).toBe("Before.\n\n" + columns);
 		expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.from + 4)).toBe("ore.");
 
-		editor.commands.setTextSelection(18);
+		editor.commands.setTextSelection(21);
 		alignBlock(editor, blockAtCursor(editor)!, "right");
-		expect(markdown()).toBe("Before.\n\n::::columns\nLeft\n\n:::block{align=right}\nRight\n:::\n::::\n");
+		expect(markdown()).toBe("Before.\n\n:::::columns\n::::column\nLeft\n::::\n\n::::column\n:::block{align=right}\nRight\n:::\n::::\n:::::\n");
 	});
 
 	it("aligns a whole task and keeps its other style", () => {
@@ -99,8 +100,8 @@ describe("block tools", () => {
 	});
 
 	it("finds blocks inside columns but offers no style for the columns themselves", () => {
-		load("::::columns\n:::task\nLeft\n:::\n\nRight\n::::\n");
-		const right = editor.view.dom.querySelector(".columns > p")!;
+		load(":::::columns\n::::column\n:::task\nLeft\n:::\n::::\n\n::::column\nRight\n::::\n:::::\n");
+		const right = editor.view.dom.querySelector(".column > p")!;
 
 		const block = blockAt(editor, right.firstChild!)!;
 
@@ -246,12 +247,24 @@ describe("block tools", () => {
 	});
 
 	it("turns columns back into a single block when the other one is deleted", () => {
-		load("::::columns\n:::task\nLeft\n:::\n\nRight\n::::\n");
-		const right = blockAt(editor, editor.view.dom.querySelector(".columns > p")!.firstChild!)!;
+		load(":::::columns\n::::column\n:::task\nLeft\n:::\n::::\n\n::::column\nRight\n::::\n:::::\n");
+		const right = blockAt(editor, editor.view.dom.querySelector(".column > p")!.firstChild!)!;
 
 		deleteBlock(editor, right);
 
 		expect(markdown()).toBe(":::task\nLeft\n:::\n");
+	});
+
+	it("keeps a column while it holds other blocks and turns the blocks of the last column back into blocks of the worksheet", () => {
+		load("::::columns\n:::column\nA\n\nB\n:::\n\n:::column\nC\n:::\n::::\n");
+		const find = (text: string) => blockAt(editor, [...editor.view.dom.querySelectorAll(".column > p")].find(p => p.textContent === text)!.firstChild!)!;
+
+		deleteBlock(editor, find("B"));
+		expect(markdown()).toBe("::::columns\n:::column\nA\n:::\n\n:::column\nC\n:::\n::::\n");
+
+		editor.commands.insertContentAt(find("A").pos + find("A").node.nodeSize, { type: "paragraph", content: [{ type: "text", text: "B" }] });
+		deleteBlock(editor, find("C"));
+		expect(markdown()).toBe("A\n\nB\n");
 	});
 
 	it("finds and selects blocks inside a task but offers no style for them", () => {
@@ -291,7 +304,7 @@ describe("block tools", () => {
 
 		putBesidePrevious(editor, selectedBlock(editor)!);
 
-		expect(markdown()).toBe(":::columns\nFirst.\n\nSecond.\n:::\n");
+		expect(markdown()).toBe("::::columns\n:::column\nFirst.\n:::\n\n:::column\nSecond.\n:::\n::::\n");
 		expect(selectedBlock(editor)?.node.textContent).toBe("Second.");
 	});
 
@@ -302,26 +315,27 @@ describe("block tools", () => {
 
 		putBesidePrevious(editor, selectedBlock(editor)!);
 
-		expect(markdown()).toBe("::::task\nLook.\n\n:::columns\n![A](/images/a.png)\n\n![B](/images/b.png)\n:::\n::::\n");
+		expect(markdown()).toBe(":::::task\nLook.\n\n::::columns\n:::column\n![A](/images/a.png)\n:::\n\n:::column\n![B](/images/b.png)\n:::\n::::\n:::::\n");
 	});
 
 	it("adds the selected block as a new column to the columns before it, up to four columns", () => {
-		load(":::columns\nA\n\nB\n\nC\n:::\n\nD\n\nE\n");
+		const columns = (...texts: string[]) => `::::columns\n${texts.map(text => `:::column\n${text}\n:::`).join("\n\n")}\n::::\n`;
+		load(columns("A", "B", "C") + "\nD\n\nE\n");
 		const next = () => editor.commands.setNodeSelection(editor.state.doc.child(0).nodeSize);
 
 		next();
 		putBesidePrevious(editor, selectedBlock(editor)!);
 		next();
 
-		expect(markdown()).toBe(":::columns\nA\n\nB\n\nC\n\nD\n:::\n\nE\n");
+		expect(markdown()).toBe(columns("A", "B", "C", "D") + "\nE\n");
 		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
 	});
 
 	it("puts no block beside the previous one at the start, inside columns or next to a page break", () => {
-		load(":::columns\nA\n\nB\n:::\n\n::pagebreak\n\nC\n");
+		load("::::columns\n:::column\nA\n:::\n\n:::column\nB\n:::\n::::\n\n::pagebreak\n\nC\n");
 
 		expect(canPutBesidePrevious(editor, selectFirst())).toBe(false);
-		editor.commands.setNodeSelection(1 + editor.state.doc.child(0).child(0).nodeSize);
+		editor.commands.setNodeSelection(1 + editor.state.doc.child(0).child(0).nodeSize + 1);
 		expect(selectedBlock(editor)?.node.textContent).toBe("B");
 		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
 		editor.commands.setNodeSelection(editor.state.doc.content.size - editor.state.doc.lastChild!.nodeSize);

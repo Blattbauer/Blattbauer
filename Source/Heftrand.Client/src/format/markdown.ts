@@ -208,7 +208,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			}
 			if (node.name === "columns" && (context === "top" || context === "task") && (node.children ?? []).length > 0) {
 				const widths = widthsOf(node.attributes?.widths, node.children!.length);
-				return { type: "columns", ...widths ? { attrs: { widths } } : {}, content: node.children!.map(child => parseBlock(child, source, inTask ? "taskColumn" : "column")) };
+				const inner: Context = inTask ? "taskColumn" : "column";
+				const columns = node.children!.map(child => {
+					const blocks = isColumn(child) ? (child.children ?? []).map(block => parseBlock(block, source, inner)) : [parseBlock(child, source, inner)];
+					return { type: "column", content: blocks.length > 0 ? blocks : [{ type: "paragraph" }] };
+				});
+				return { type: "columns", ...widths ? { attrs: { widths } } : {}, content: columns };
 			}
 			break;
 		case "leafDirective": {
@@ -265,6 +270,9 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 	}
 	return { type: "raw", attrs: { source: sourceOf(node, source) } };
 }
+
+/** Columns written before a column could hold several blocks have one block for each column instead of this wrapper. */
+const isColumn = (node: MdNode) => node.type === "containerDirective" && node.name === "column" && Object.keys(node.attributes ?? {}).length === 0;
 
 /**
  * An image of the repository alone in its paragraph is an image block, with an optional width in percent of the line
@@ -734,8 +742,12 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			return container("block", styleAttributes(node), serializeBlocks(node.content ?? []));
 		case "solution":
 			return container("solution", [], serializeBlocks(node.content ?? []));
-		case "columns":
-			return container("columns", [validWidths(node.attrs?.widths, node.content?.length ?? 0) ? `widths=${node.attrs!.widths.join(",")}` : ""], serializeBlocks(node.content ?? []));
+		case "columns": {
+			const bodies = (node.content ?? []).map(column => serializeBlocks(column.content ?? []));
+			const inner = Math.max(...bodies.map(longestFence));
+			return container("columns", [validWidths(node.attrs?.widths, bodies.length) ? `widths=${node.attrs!.widths.join(",")}` : ""],
+				bodies.map(body => container("column", [], body, inner)).join("\n\n"));
+		}
 		case "choice":
 			return (node.content ?? [])
 				.map(item => `${marker} [${item.attrs?.correct ? "x" : " "}] ${serializeInline(item.content ?? [])}`)
@@ -1000,9 +1012,10 @@ function attributeValue(value: string): string {
 	return /^[^\s"'=<>`{}&]+$/.test(value) ? value : `"${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`;
 }
 
+const longestFence = (body: string) => Math.max(2, ...[...body.matchAll(/^(:{3,})/gm)].map(match => match[1].length));
+
 /** Uses one colon more than the longest fence inside, so that nested containers close where they should. */
-function container(name: string, attributes: string[], body: string): string {
-	const inner = Math.max(2, ...[...body.matchAll(/^(:{3,})/gm)].map(match => match[1].length));
+function container(name: string, attributes: string[], body: string, inner = longestFence(body)): string {
 	const fence = ":".repeat(inner + 1);
 	const list = attributes.filter(Boolean).join(" ");
 	return `${fence}${name}${list ? `{${list}}` : ""}\n${body}\n${fence}`;

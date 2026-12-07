@@ -2936,7 +2936,7 @@ button > .stars {
 	--block-background: #fbeaf0;
 }
 
-.ProseMirror-selectednode:is(.box, .task, .columns > *, .task-body > *, .ProseMirror > *) {
+.ProseMirror-selectednode:is(.box, .task, .column > *, .task-body > *, .ProseMirror > *) {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;
 	border-radius: 4px;
@@ -3155,6 +3155,30 @@ body.dragging {
 .columns > * {
 	margin-top: 0;
 	margin-bottom: 0;
+}
+
+.column > :first-child {
+	margin-top: 0;
+}
+
+.column > :last-child {
+	margin-bottom: 0;
+}
+
+/* The points keep a lane of their own beside columns, so no column runs under them. */
+.task:has(> .task-body > .columns-frame) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+}
+
+.task:has(> .task-body > .columns-frame) > :is(.task-header, .task-points-add) {
+	grid-area: 1 / 2;
+	float: none;
+}
+
+.task:has(> .task-body > .columns-frame) > .task-body {
+	grid-area: 1 / 1;
 }
 
 .lines {

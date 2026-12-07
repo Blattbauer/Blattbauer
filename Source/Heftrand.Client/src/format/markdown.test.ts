@@ -88,10 +88,10 @@ describe("worksheet markdown", () => {
 	});
 
 	it("reads and writes page breaks between blocks and keeps other ones as they are", () => {
-		const source = "Page one.\n\n::pagebreak\n\nPage two.\n\n::pagebreak{after=2}\n\n:::columns\n::pagebreak\n\nRight\n:::\n";
+		const source = "Page one.\n\n::pagebreak\n\nPage two.\n\n::pagebreak{after=2}\n\n::::columns\n:::column\n::pagebreak\n:::\n\n:::column\nRight\n:::\n::::\n";
 
 		expect(parseWorksheet(source).content.content!.map(block => block.type)).toEqual(["paragraph", "pageBreak", "paragraph", "raw", "columns"]);
-		expect(parseWorksheet(source).content.content![4].content![0].type).toBe("raw");
+		expect(parseWorksheet(source).content.content![4].content![0].content![0].type).toBe("raw");
 		expect(roundTrip(source)).toBe(source);
 	});
 
@@ -185,8 +185,8 @@ describe("worksheet markdown", () => {
 	it.each([
 		":::table{widths=20,60,20}\n| M | Task | Done |\n| --- | --- | --- |\n| M01 | Read. |  |\n:::\n",
 		":::table{header=none striped widths=33,33,34}\n| A | B | C |\n| --- | --- | --- |\n| 1 | 2 | 3 |\n:::\n",
-		":::columns{widths=15,85}\nM\n\nTriangles\n:::\n",
-		":::columns\nA\n\nB\n:::\n",
+		"::::columns{widths=15,85}\n:::column\nM\n:::\n\n:::column\nTriangles\n:::\n::::\n",
+		"::::columns\n:::column\nA\n:::\n\n:::column\nB\n:::\n::::\n",
 	])("reads and writes the column widths of %j", source => {
 		expect(roundTrip(source)).toBe(source);
 	});
@@ -297,13 +297,17 @@ describe("worksheet markdown", () => {
 A fraction has a numerator and a denominator.
 :::
 
-::::columns
+:::::columns
+::::column
 :::task{points=1 border=dashed}
 Simplify $\\frac{6}{8}$.
 :::
+::::
 
+::::column
 Info next to it.
 ::::
+:::::
 
 :::task{background=blue}
 Plain task.
@@ -319,7 +323,7 @@ Striped.
 		expect(striped.attrs).toEqual({ border: "line", background: "blue", pattern: "stripes", icon: null, align: null });
 		expect(box).toMatchObject({ type: "box", attrs: { border: "line", background: "yellow" } });
 		expect(box.content?.map(block => block.type)).toEqual(["heading", "paragraph"]);
-		expect(columns.content?.map(block => block.type)).toEqual(["task", "paragraph"]);
+		expect(columns.content?.map(column => column.content![0].type)).toEqual(["task", "paragraph"]);
 		expect(task.attrs).toEqual({ points: 0, label: "", difficulty: 0, restart: false, border: null, background: "blue", pattern: null, icon: null, align: null });
 	});
 
@@ -332,50 +336,98 @@ Striped.
 	});
 
 	it("keeps columns inside columns and blocks with unsupported content as they are", () => {
-		const source = ":::::columns\n::::columns\nA\n::::\n:::::\n\n:::block\n> quote\n:::\n";
+		const source = "::::::columns\n:::::column\n::::columns\nA\n::::\n:::::\n::::::\n\n:::block\n> quote\n:::\n";
 
-		expect(parseWorksheet(source).content.content![0].content![0].type).toBe("raw");
+		expect(parseWorksheet(source).content.content![0].content![0].content![0].type).toBe("raw");
 		expect(parseWorksheet(source).content.content![1].type).toBe("raw");
 	});
 
 	it("reads and writes columns inside a task", () => {
-		const source = `::::task{points=2}
+		const source = `:::::task{points=2}
 Scan the code and compare the tables.
 
-:::columns{widths=30,70}
+::::columns{widths=30,70}
+:::column
 ::qr{url="https://example.org/video"}
-
-Watch the video first.
 :::
 
-:::columns
+:::column
+Watch the video first.
+:::
+::::
+
+::::columns
+:::column
 | x | y |
 | --- | --- |
 | 1 | 2 |
+:::
 
+:::column
 - [x] Right
 - [ ] Wrong
+:::
 
-* Hint one
-* Hint two
+:::column
+- Hint one
+- Hint two
 :::
 ::::
+:::::
 `;
 
 		expect(roundTrip(source)).toBe(source);
 		const [, qr, tables] = parseWorksheet(source).content.content![0].content!;
 		expect(qr).toMatchObject({ type: "columns", attrs: { widths: [30, 70] } });
-		expect(qr.content!.map(block => block.type)).toEqual(["qr", "paragraph"]);
-		expect(tables.content!.map(block => block.type)).toEqual(["table", "choice", "bulletList"]);
+		expect(qr.content!.map(column => column.content![0].type)).toEqual(["qr", "paragraph"]);
+		expect(tables.content!.map(column => column.content![0].type)).toEqual(["table", "choice", "bulletList"]);
+	});
+
+	it("reads and writes columns that hold several blocks each, such as subtasks and writing space beside an image", () => {
+		const source = `:::::task{points=4}
+::::columns{widths=60,40}
+:::column
+Look at the lever.
+
+1. Which side goes down?
+2. Why?
+
+::lines{rows=2}
+:::
+
+:::column
+![Lever](/images/lever.png)
+
+- [x] Left
+- [ ] Right
+
+* Hint one
+:::
+::::
+:::::
+`;
+
+		expect(roundTrip(source)).toBe(source);
+		const [columns] = parseWorksheet(source).content.content![0].content!;
+		expect(columns.content!.map(column => column.content!.map(block => block.type))).toEqual([["paragraph", "subtasks", "lines"], ["image", "choice", "bulletList"]]);
+	});
+
+	it("reads columns written with one block for each column and writes them with a column around each block", () => {
+		const source = "::::task\n:::columns{widths=30,70}\n::qr{url=\"https://example.org\"}\n\nWatch the video first.\n:::\n::::\n";
+
+		const [columns] = parseWorksheet(source).content.content![0].content!;
+
+		expect(columns.content!.map(column => column.content!.map(block => block.type))).toEqual([["qr"], ["paragraph"]]);
+		expect(roundTrip(source)).toBe(":::::task\n::::columns{widths=30,70}\n:::column\n::qr{url=\"https://example.org\"}\n:::\n\n:::column\nWatch the video first.\n:::\n::::\n:::::\n");
 	});
 
 	it("keeps blocks that a task cannot hold as they are in columns inside a task", () => {
-		const source = "::::::task\n:::::columns\n## Heading\n\n:::task\nNested.\n:::\n\n::::block{border=line}\nBox.\n::::\n\n::::columns\nA\n\nB\n::::\n:::::\n::::::\n";
+		const source = "::::::::task\n:::::::columns\n::::::column\n## Heading\n\n:::task\nNested.\n:::\n::::::\n\n::::::column\n::::block{border=line}\nBox.\n::::\n\n:::::columns\n::::column\nA\n::::\n:::::\n::::::\n:::::::\n::::::::\n";
 
 		const [columns] = parseWorksheet(source).content.content![0].content!;
 
 		expect(columns.type).toBe("columns");
-		expect(columns.content!.map(block => block.type)).toEqual(["raw", "raw", "raw", "raw"]);
+		expect(columns.content!.map(column => column.content!.map(block => block.type))).toEqual([["raw", "raw"], ["raw", "raw"]]);
 		expect(roundTrip(source)).toBe(source);
 	});
 
@@ -441,7 +493,7 @@ Watch the video first.
 	});
 
 	it("reads and writes writing lines and grids, also inside tasks and columns", () => {
-		const source = "::lines{rows=4}\n\n:::task{points=2}\nShow your work.\n\n::grid{rows=8}\n:::\n\n:::columns\n::lines{rows=1}\n\nName\n:::\n";
+		const source = "::lines{rows=4}\n\n:::task{points=2}\nShow your work.\n\n::grid{rows=8}\n:::\n\n::::columns\n:::column\n::lines{rows=1}\n:::\n\n:::column\nName\n:::\n::::\n";
 
 		expect(roundTrip(source)).toBe(source);
 		const [lines, task] = parseWorksheet(source).content.content!;
@@ -594,7 +646,7 @@ Watch the video first.
 	});
 
 	it("reads and writes bullet lists in tasks, columns and on their own next to choices and subtasks", () => {
-		const source = "- Ruler\n- **Pencil** and $\\pi$\n-\n\n:::task\nWhat do you need?\n\n- [x] Ruler\n- [ ] Eraser\n\n* Hint one\n* [[gap]]\n\n1. First\n:::\n\n:::columns\n- Left\n\nRight\n:::\n";
+		const source = "- Ruler\n- **Pencil** and $\\pi$\n-\n\n:::task\nWhat do you need?\n\n- [x] Ruler\n- [ ] Eraser\n\n* Hint one\n* [[gap]]\n\n1. First\n:::\n\n::::columns\n:::column\n- Left\n:::\n\n:::column\nRight\n:::\n::::\n";
 
 		expect(roundTrip(source)).toBe(source);
 		const [list, task, columns] = parseWorksheet(source).content.content!;
@@ -607,7 +659,7 @@ Watch the video first.
 			],
 		});
 		expect(task.content!.map(block => block.type)).toEqual(["paragraph", "choice", "bulletList", "subtasks"]);
-		expect(columns.content!.map(block => block.type)).toEqual(["bulletList", "paragraph"]);
+		expect(columns.content!.map(column => column.content![0].type)).toEqual(["bulletList", "paragraph"]);
 	});
 
 	it("writes a list of dashes right after another one with stars, so they do not join", () => {
@@ -670,12 +722,12 @@ Watch the video first.
 	});
 
 	it("reads and writes timelines inside tasks and columns and leaves out the default color", () => {
-		const source = "::::task\nOrder the events.\n\n:::timeline\n- **1914** Start\n:::\n::::\n\n::::columns\n:::timeline{color=green}\n- **1** One\n:::\n\nNext to it.\n::::\n";
+		const source = "::::task\nOrder the events.\n\n:::timeline\n- **1914** Start\n:::\n::::\n\n:::::columns\n::::column\n:::timeline{color=green}\n- **1** One\n:::\n::::\n\n::::column\nNext to it.\n::::\n:::::\n";
 
 		expect(roundTrip(source)).toBe(source);
 		expect(roundTrip(":::timeline{color=blue}\n- **1914** Start\n:::\n")).toBe(":::timeline\n- **1914** Start\n:::\n");
 		const [task, columns] = parseWorksheet(source).content.content!;
-		expect([task.content![1].type, columns.content![0].type]).toEqual(["timeline", "timeline"]);
+		expect([task.content![1].type, columns.content![0].content![0].type]).toEqual(["timeline", "timeline"]);
 	});
 
 	it.each([
@@ -827,12 +879,12 @@ Watch the video first.
 	});
 
 	it("reads and writes grading scales with their own thresholds and the usual ones, also in columns", () => {
-		const source = "::grades{scale=austria}\n\n::grades{scale=germany thresholds=90,80,65,50,25}\n\n:::columns\n::grades{scale=germany}\n\nNext to it.\n:::\n";
+		const source = "::grades{scale=austria}\n\n::grades{scale=germany thresholds=90,80,65,50,25}\n\n::::columns\n:::column\n::grades{scale=germany}\n:::\n\n:::column\nNext to it.\n:::\n::::\n";
 		const [austria, germany, columns] = parseWorksheet(source).content.content!;
 
 		expect(austria).toEqual({ type: "gradingScale", attrs: { scale: "austria", thresholds: null } });
 		expect(germany.attrs).toEqual({ scale: "germany", thresholds: [90, 80, 65, 50, 25] });
-		expect(columns.content![0].type).toBe("gradingScale");
+		expect(columns.content![0].content![0].type).toBe("gradingScale");
 		expect(roundTrip(source)).toBe(source);
 	});
 

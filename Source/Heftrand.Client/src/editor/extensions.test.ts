@@ -22,7 +22,7 @@ describe("editor schema", () => {
 	it.each([
 		[
 			"styled blocks and columns",
-			":::block{border=line background=yellow}\n## Remember\n\nA fraction has two parts.\n:::\n\n::::columns\n:::task{points=1 border=dashed}\nSimplify $\\frac{6}{8}$.\n:::\n\nInfo next to it.\n::::\n",
+			":::block{border=line background=yellow}\n## Remember\n\nA fraction has two parts.\n:::\n\n:::::columns\n::::column\n:::task{points=1 border=dashed}\nSimplify $\\frac{6}{8}$.\n:::\n::::\n\n::::column\nInfo next to it.\n::::\n:::::\n",
 		],
 		[
 			"tables, also inside tasks and with formulas and gaps",
@@ -30,7 +30,7 @@ describe("editor schema", () => {
 		],
 		[
 			"columns inside tasks",
-			"::::task\nCompare.\n\n:::columns\n![A](/images/a.png)\n\n| x | y |\n| --- | --- |\n| 1 | 2 |\n:::\n::::\n",
+			":::::task{points=3}\nCompare.\n\n::::columns{widths=60,40}\n:::column\n1. First\n2. Second\n\n::lines{rows=2}\n:::\n\n:::column\n![A](/images/a.png)\n\n| x | y |\n| --- | --- |\n| 1 | 2 |\n:::\n::::\n:::::\n",
 		],
 		[
 			"tables, images and writing lines in styled blocks",
@@ -38,7 +38,7 @@ describe("editor schema", () => {
 		],
 		[
 			"written calculations, also inside tasks and columns",
-			":::arithmetic\n347 + 285\n936 : 4\n:::\n\n:::::task\nCalculate.\n\n::::columns\n:::arithmetic\n56 · 34\n:::\n\nInfo.\n::::\n:::::\n",
+			":::arithmetic\n347 + 285\n936 : 4\n:::\n\n::::::task\nCalculate.\n\n:::::columns\n::::column\n:::arithmetic\n56 · 34\n:::\n::::\n\n::::column\nInfo.\n::::\n:::::\n::::::\n",
 		],
 		[
 			"solution steps with formulas, lists and tables, inside tasks and after them",
@@ -261,14 +261,14 @@ describe("editor schema", () => {
 		expect(image.querySelector("img")!.getAttribute("src")).toMatch(/^blob:/);
 	});
 
-	it("lays out the blocks of columns side by side", () => {
-		const dom = load("::::columns\n:::task\nLeft\n:::\n\n:::task\nRight\n:::\n::::\n").view.dom;
+	it("lays out the columns side by side with their blocks below each other", () => {
+		const dom = load(":::::columns\n::::column\n:::task\nLeft\n:::\n\nBelow.\n::::\n\n::::column\n:::task\nRight\n:::\n::::\n:::::\n").view.dom;
 
-		expect([...dom.querySelectorAll(".columns > .task .task-body")].map(body => body.textContent)).toEqual(["Left", "Right"]);
+		expect([...dom.querySelectorAll(".columns > .column")].map(column => [...column.children].map(block => (block.querySelector(".task-body") ?? block).textContent))).toEqual([["Left", "Below."], ["Right"]]);
 	});
 
 	it("keeps the widths of tables and columns unchanged when they pass through the editor", () => {
-		const source = ":::table{widths=20,60,20}\n| M | Task | Done |\n| --- | --- | --- |\n| M01 | Read. |  |\n:::\n\n:::columns{widths=15,85}\nM\n\nTriangles\n:::\n";
+		const source = ":::table{widths=20,60,20}\n| M | Task | Done |\n| --- | --- | --- |\n| M01 | Read. |  |\n:::\n\n::::columns{widths=15,85}\n:::column\nM\n:::\n\n:::column\nTriangles\n:::\n::::\n";
 
 		expect(throughEditor(source)).toBe(source);
 		const dom = editor!.view.dom;
@@ -309,7 +309,7 @@ describe("editor schema", () => {
 	});
 
 	it("changes the widths of columns by dragging the handle between them, in whole percent", () => {
-		const dom = load(":::columns\nLeft\n\nRight\n:::\n").view.dom;
+		const dom = load("::::columns\n:::column\nLeft\n:::\n\n:::column\nRight\n:::\n::::\n").view.dom;
 		const columns = dom.querySelector<HTMLElement>(".columns")!;
 		columns.getBoundingClientRect = () => new DOMRect(100, 0, 1000, 200);
 		const handle = dom.querySelector(".column-handle")!;
@@ -320,14 +320,19 @@ describe("editor schema", () => {
 		window.dispatchEvent(new MouseEvent("pointermove", { clientX: 1090 }));
 		window.dispatchEvent(new MouseEvent("pointerup", {}));
 
-		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::columns{widths=95,5}\nLeft\n\nRight\n:::\n");
+		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe("::::columns{widths=95,5}\n:::column\nLeft\n:::\n\n:::column\nRight\n:::\n::::\n");
 	});
 
-	it("forgets the widths of columns when a block is added or removed", () => {
-		load(":::columns{widths=30,70}\nLeft\n\nRight\n:::\n");
-		editor!.commands.insertContentAt(editor!.state.doc.child(0).nodeSize - 1, { type: "paragraph", content: [{ type: "text", text: "Third" }] });
+	it("keeps the widths of columns when a block is added to a column and forgets them when a column is added", () => {
+		load("::::columns{widths=30,70}\n:::column\nLeft\n:::\n\n:::column\nRight\n:::\n::::\n");
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+		const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
 
-		expect(serializeWorksheet({ meta: {}, content: editor!.getJSON() })).toBe(":::columns\nLeft\n\nRight\n\nThird\n:::\n");
+		editor!.commands.insertContentAt(editor!.state.doc.child(0).nodeSize - 2, paragraph("Below"));
+		expect(markdown()).toBe("::::columns{widths=30,70}\n:::column\nLeft\n:::\n\n:::column\nRight\n\nBelow\n:::\n::::\n");
+
+		editor!.commands.insertContentAt(editor!.state.doc.child(0).nodeSize - 1, { type: "column", content: [paragraph("Third")] });
+		expect(markdown()).toBe("::::columns\n:::column\nLeft\n:::\n\n:::column\nRight\n\nBelow\n:::\n\n:::column\nThird\n:::\n::::\n");
 	});
 });
 

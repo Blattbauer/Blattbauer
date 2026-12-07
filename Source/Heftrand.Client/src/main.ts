@@ -857,11 +857,15 @@ async function connect(settings: Settings) {
 const isEmptyParagraph = ($from: ResolvedPos, depth: number) =>
 	$from.depth === depth && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
 
-/** Blocks a box can hold stay in the box the cursor is in, so text can be added before or after a table in the same border. */
+/**
+ * Blocks a box can hold stay in the box the cursor is in, so text can be added before or after a table in the same border.
+ * Blocks go into the column of the worksheet the cursor is in, except a page break, which would break no page there.
+ */
 const insertAfterCurrentBlock = (content: JSONContent) => {
 	const { $from } = editor.state.selection;
 	const box = boxBlocks.includes(content.type!) ? [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "box") : undefined;
-	const depth = box === undefined ? 1 : box + 1;
+	const inColumn = $from.depth >= 2 && $from.node(2).type.name === "column" && content.type !== "pageBreak";
+	const depth = box !== undefined ? box + 1 : inColumn ? 3 : 1;
 	const position = isEmptyParagraph($from, depth)
 		? { from: $from.before(depth), to: $from.after(depth) }
 		: $from.depth >= depth ? $from.after(depth) : editor.state.selection.to;
@@ -883,7 +887,7 @@ const insertTaskPart = (template: JSONContent) => {
 		editor.chain().insertContentAt(at, part).setTextSelection(at + 2).focus().run();
 		return;
 	}
-	if (selection instanceof NodeSelection ? selection.$from.parent.type.name === "task" : editor.isActive("task")) {
+	if (selection instanceof NodeSelection ? ["task", "column"].includes(selection.$from.parent.type.name) && editor.isActive("task") : editor.isActive("task")) {
 		const chain = editor.chain().focus();
 		const after = selection instanceof NodeSelection ? selection.to : selection.$from.parent.type.name === "taskTitle" ? selection.$from.after() : undefined;
 		(after === undefined ? chain.insertContent(part) : chain.insertContentAt(after, part)).run();
@@ -901,7 +905,7 @@ const insertTaskPart = (template: JSONContent) => {
 
 /**
  * Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction.
- * A table, list, image or figure goes into the solution steps the cursor is in, as they hold such blocks too.
+ * A table, list, image or figure goes into the solution steps the cursor is in, as they hold such blocks too, and into the column the cursor is in.
  */
 const insertInTaskOrAfter = (content: JSONContent) => {
 	const { selection } = editor.state;
@@ -910,8 +914,8 @@ const insertInTaskOrAfter = (content: JSONContent) => {
 	const blockDepth = selection instanceof NodeSelection ? $from.depth + 1 : $from.depth;
 	for (let depth = blockDepth - 1; depth > 0; depth--) {
 		const parent = $from.node(depth);
-		if (parent.type.name === "task" || (parent.type.name === "solution" && parent.canReplaceWith(0, 0, editor.schema.nodes[content.type!]))) {
-			const position = isEmptyParagraph($from, depth + 1) && $from.index(depth) > (parent.firstChild?.type.name === "taskTitle" ? 1 : 0)
+		if (parent.type.name === "task" || parent.type.name === "column" || (parent.type.name === "solution" && parent.canReplaceWith(0, 0, editor.schema.nodes[content.type!]))) {
+			const position = isEmptyParagraph($from, depth + 1) && (parent.type.name === "column" || $from.index(depth) > (parent.firstChild?.type.name === "taskTitle" ? 1 : 0))
 				? { from: $from.before(depth + 1), to: $from.after(depth + 1) }
 				: depth + 1 === blockDepth && selection instanceof NodeSelection ? selection.to : $from.after(depth + 1);
 			editor.chain().insertContentAt(position, content).focus().run();
