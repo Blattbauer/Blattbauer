@@ -118,6 +118,23 @@ function colorChoice(legend: string, name: string, value: string | undefined, ch
 	return fieldset;
 }
 
+/** The ends of a segment as icons with their names as tooltips, with none first, so the choices fit on one line. */
+function endsChoice(value: string, change: (value: string) => void) {
+	const ends: [string, string][] = [["marks", t("Strokes")], ["arrow", t("Arrow")], ["arrows", t("Two arrows")], ["inward", t("Arrows inward")]];
+	const fieldset = choice(t("Ends"), "figure-ends", [["", t("None")], ...ends.map(([end]) => [end, ""] as [string, string])], value, change);
+	const segmented = fieldset.querySelector(".segmented")!;
+	segmented.classList.add("figure-ends");
+	segmented.querySelectorAll("label").forEach((label, index) => {
+		if (index > 0) {
+			const [end, name] = ends[index - 1];
+			label.title = name;
+			label.setAttribute("aria-label", name);
+			label.appendChild(icon(`ends-${end}`));
+		}
+	});
+	return fieldset;
+}
+
 /** What an angle shows on the worksheet, as the four choices of the pane. */
 function showsOf(shape: Extract<Shape, { kind: "angle" }>): Shows {
 	return shape.label === undefined ? "size" : shape.label === "?" ? "ask" : shape.label === "" ? "nothing" : "text";
@@ -434,7 +451,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				box.lastElementChild!.textContent = t("Place the label automatically");
 			}
 			if (shape.kind === "segment") {
-				box.append(choice(t("Ends"), "figure-ends", [["", t("None")], ["marks", t("Strokes")], ["arrow", t("Arrow")], ["arrows", t("Two arrows")], ["inward", t("Arrows inward")]], shape.ends ?? "", ends => change(tokens => withOption(tokens, "ends", ends || undefined))));
+				box.append(endsChoice(shape.ends ?? "", ends => change(tokens => withOption(tokens, "ends", ends || undefined))));
 			}
 		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {
 			const pair = box.appendChild(element("div", "pair"));

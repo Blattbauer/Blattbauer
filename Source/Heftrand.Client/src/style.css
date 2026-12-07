@@ -4898,6 +4898,11 @@ body.dragging {
 	flex: 1;
 }
 
+.details .figure-ends label {
+	align-items: center;
+	justify-content: center;
+}
+
 .details .figure-pane-head fieldset {
 	margin: 0;
 }
