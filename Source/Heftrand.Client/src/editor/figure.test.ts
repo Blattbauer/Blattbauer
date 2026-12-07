@@ -104,6 +104,18 @@ describe("figures", () => {
 		expect(svg).toContain('<g class="figure-hits" aria-hidden="true"><g data-line="2"><line x1="0" y1="0" x2="2" y2="-1"/>');
 	});
 
+	it("leaves out the visible handle of a point an arrow points at, but keeps its grip", () => {
+		const visible = (source: string) => [...renderFigure(parseFigure(source), { handles: true }).matchAll(/class="figure-handle" data-point="(\w)"/g)].map(match => match[1]);
+		const grips = (source: string) => [...renderFigure(parseFigure(source), { handles: true }).matchAll(/class="figure-handle figure-grip" data-point="(\w)"/g)].map(match => match[1]);
+		const points = "A = (0, 0)\nB = (2, 0)\nC = (0, 2)\n";
+
+		expect(visible(points + "segment A B ends=arrow\nsegment A C"), "an arrow tip only sits at B").toEqual(["A", "C"]);
+		expect(visible(points + "segment A B ends=arrows"), "arrows sit at both ends").toEqual(["C"]);
+		expect(visible(points + "segment A B ends=inward"), "inward arrows point at both ends").toEqual(["C"]);
+		expect(visible(points + "segment A B ends=marks"), "strokes leave room for the handle").toEqual(["A", "B", "C"]);
+		expect(grips(points + "segment A B ends=arrows"), "the points stay draggable").toEqual(["A", "B", "C"]);
+	});
+
 	it("moves a point in its own line and keeps the rest as written", () => {
 		const source = "A = (0, 0)\n  B=(2, 1) hidden\nsegment A B";
 

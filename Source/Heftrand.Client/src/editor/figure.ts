@@ -707,6 +707,8 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		solutionOnly = shown;
 	};
 	const ends: string[] = [];
+	/** Points an arrow points at, whose visible handle would cover the arrow tip. */
+	const tipped = new Set<string>();
 	const away = new Map<string, { x: number; y: number }>([...figure.points.keys()].map(name => [name, { x: 0, y: 0 }]));
 	const push = (name: string, degrees: number) => {
 		const direction = unit(degrees);
@@ -790,6 +792,9 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 						extend(wing(1));
 						extend(wing(-1));
 						parts.push(`<path d="M${n(wing(1).x)} ${n(-wing(1).y)} L${n(tip.x)} ${n(-tip.y)} L${n(wing(-1).x)} ${n(-wing(-1).y)}"/>`);
+					}
+					for (const name of shape.ends === "arrow" ? [shape.to] : [shape.from, shape.to]) {
+						tipped.add(name);
 					}
 				}
 				push(shape.from, directionOf(a, b));
@@ -1183,7 +1188,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		grid.push(...layers.flat());
 	}
 	const handles = options.handles
-		? [...ends, ...[...figure.points].flatMap(([name, point]) => handle("", `data-point="${escape(name)}"`, point))]
+		? [...ends, ...[...figure.points].flatMap(([name, point]) => handle("", `data-point="${escape(name)}"`, point).slice(0, tipped.has(name) ? 1 : 2))]
 		: [];
 	/** In the editor every part is also drawn as a wide invisible stroke, so it can be clicked without hitting its thin line exactly. */
 	const hits = options.handles ? `<g class="figure-hits" aria-hidden="true">${parts.join("")}</g>` : "";
