@@ -124,7 +124,9 @@ export function headerPage(name: string, look: HeaderLook, measure: Measure, foo
 		const right = width - inset - (look.solution ? labelWidth + rem : 0);
 		parts.push(
 			`<text x="${right - nameLine - nameGap}" y="${top + 2.625 * rem}" text-anchor="end" font-size="${rem}" fill="${ink}">${escape(look.name)}</text>`,
-			`<rect x="${right - nameLine}" y="${top + 3.075 * rem}" width="${nameLine}" height="1.5" fill="${ink}"/>`,
+			colored
+				? `<rect x="${right - nameLine}" y="${top + 1.875 * rem}" width="${nameLine}" height="${1.5 * rem}" rx="4" fill="white"/>`
+				: `<rect x="${right - nameLine}" y="${top + 3.075 * rem}" width="${nameLine}" height="1.5" fill="${ink}"/>`,
 		);
 	}
 	if (look.solution) {

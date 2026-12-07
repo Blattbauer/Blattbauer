@@ -79,7 +79,7 @@ describe("header", () => {
 
 	it("draws the name line right of the subtitle, on its line, and leaves room for it", () => {
 		const subtitle = "x".repeat(60);
-		const line = (rule: string) => image(rule).querySelector("rect[height='1.5']")!;
+		const line = (rule: string) => image(rule).querySelector("rect[height='1.5'], rect[rx='4']")!;
 		const end = (rule: string) => Number(line(rule).getAttribute("x")) + Number(line(rule).getAttribute("width"));
 		const heights = (rule: string) => [...image(rule).querySelectorAll("text")].slice(1, 3).map(text => text.getAttribute("y"));
 		const width = 180 / 25.4 * 96;
@@ -93,6 +93,7 @@ describe("header", () => {
 		expect(nameHeight).toBe(subtitleHeight);
 		expect([line(plain).getAttribute("fill"), end(plain)]).toEqual(["#1d2733", width]);
 		expect([line(colored).getAttribute("fill"), end(colored)]).toEqual(["white", width - 16]);
+		expect(Number(line(colored).getAttribute("y")) + Number(line(colored).getAttribute("height")) / 2, "a colored header has a white field to write in, centred on the word").toBe(Number(nameHeight));
 		expect(texts(labelled)).toEqual(["Fractions", "Grade 6", "Name:", "Gruppe A"]);
 		expect(end(labelled)).toBeLessThan(Number(image(labelled).querySelector("rect[rx='5']")!.getAttribute("x")));
 	});
