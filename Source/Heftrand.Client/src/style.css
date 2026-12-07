@@ -4844,6 +4844,10 @@ body.dragging {
 	cursor: pointer;
 }
 
+.figure-done:hover {
+	background: #275fc0;
+}
+
 .figure-dialog-body {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 19rem;
