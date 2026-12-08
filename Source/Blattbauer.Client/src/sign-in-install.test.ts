@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
-import { addMissingBrowserApis, loadPage } from "./test/page";
+import { addMissingBrowserApis, element, loadPage, until } from "./test/page";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
@@ -31,18 +31,8 @@ vi.spyOn(globalThis, "fetch").mockImplementation(async input => {
 });
 await import("./main");
 
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = element<HTMLFormElement>("repository-form");
 const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
-
-async function until(condition: () => boolean | undefined, what: string) {
-	for (let waited = 0; !condition(); waited += 50) {
-		if (waited > 20000) {
-			throw new Error(`Timed out waiting for ${what}`);
-		}
-		await new Promise(resolve => setTimeout(resolve, 50));
-	}
-}
 
 it("guides through the two steps on GitHub when Blattbauer may save into no storage location yet", async () => {
 	await until(() => !element("repository-setup").hidden, "the steps");

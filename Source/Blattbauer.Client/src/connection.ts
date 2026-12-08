@@ -64,7 +64,7 @@ export const viaApp = (settings: Settings) => settings.via === "app" || !!settin
 
 export const tokensOf = ({ token, refreshToken, expiresAt }: Tokens): Tokens => ({ token, refreshToken, expiresAt });
 
-export type TabMessage =
+type TabMessage =
 	| { type: "ask"; url: string }
 	| { type: "tokens"; url: string; tokens: Tokens }
 	/** This browser's copy was replaced or deleted, or its sign-in ended, so other tabs must not keep writing into it nor keep its tokens. */

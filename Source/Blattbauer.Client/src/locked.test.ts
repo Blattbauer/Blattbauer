@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
-import { addMissingBrowserApis, loadPage } from "./test/page";
+import { addMissingBrowserApis, element, loadPage, until } from "./test/page";
 
 // The browser was closed without "stay signed in", so the connection is known but its tokens are gone with the session.
 loadPage();
@@ -11,17 +11,6 @@ localStorage.setItem("blattbauer.settings", JSON.stringify(settings));
 const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async input =>
 	String(input) === "/github-app" ? new Response(JSON.stringify({ clientId: "Iv23client", slug: "blattbauer" })) : new Response(null, { status: 404 }));
 await import("./main");
-
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-
-async function until(condition: () => boolean | undefined, what: string) {
-	for (let waited = 0; !condition(); waited += 50) {
-		if (waited > 20000) {
-			throw new Error(`Timed out waiting for ${what}`);
-		}
-		await new Promise(resolve => setTimeout(resolve, 50));
-	}
-}
 
 it("keeps the copy closed until the teacher signs in again, after no other tab had the sign-in", async () => {
 	await until(() => !element("locked").hidden && !element("sign-in-choice").hidden, "the closed copy");

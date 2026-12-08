@@ -22,7 +22,7 @@ describe("translations", () => {
 
 		expect(t("Updating with GitHub failed: {error}", { error: "offline" })).toBe("Abgleich mit GitHub fehlgeschlagen: offline");
 		expect(t("A text without translation")).toBe("A text without translation");
-		expect(t("Page {page} of {pages}")).toBe("Seite {page} von {pages}");
+		expect(t("Grade {grade}")).toBe("Klasse {grade}");
 	});
 
 	it("puts texts onto a worksheet in its own language, or in the language of the interface when it has none Blattbauer knows", () => {

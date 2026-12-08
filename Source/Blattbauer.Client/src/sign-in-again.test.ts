@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import LightningFS from "@isomorphic-git/lightning-fs";
 import { afterAll, expect, it, vi } from "vitest";
 import { GitServer, token } from "./test/git-server";
-import { addMissingBrowserApis, loadPage } from "./test/page";
+import { addMissingBrowserApis, element, loadPage, until as waitUntil } from "./test/page";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
@@ -46,18 +46,9 @@ afterAll(() => {
 	server.stop();
 });
 
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = () => element("status").textContent;
 const settings = () => JSON.parse(localStorage.getItem("blattbauer.settings")!);
-
-async function until(condition: () => boolean | undefined, what: string) {
-	for (let waited = 0; !condition(); waited += 50) {
-		if (waited > 20000) {
-			throw new Error(`Timed out waiting for ${what}. Status: ${status()}`);
-		}
-		await new Promise(resolve => setTimeout(resolve, 50));
-	}
-}
+const until = (condition: () => boolean | undefined, what: string) => waitUntil(condition, what, status);
 
 it("goes straight back to the worksheets after signing in again, without the list, and tells the other tabs", async () => {
 	await until(() => status() === "Saved on GitHub", "the sync with the new sign-in");
