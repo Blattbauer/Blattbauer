@@ -13,7 +13,7 @@ import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type Grading
 import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
-import { icon, setAttrs, setData, trackPointer } from "./dom";
+import { icon, setAttrs, setData, toggleButtons, trackPointer } from "./dom";
 import { seededRandom } from "./exercise-generator";
 import { imageUrl, pickImageFor } from "./images";
 import { Exercises } from "./exercises";
@@ -379,19 +379,13 @@ export const Lines = Node.create({
 			tools.className = "lines-tools";
 			tools.contentEditable = "false";
 			let current = node;
-			const kindButtons = lineKinds.map(kind => {
-				const button = tools.appendChild(document.createElement("button"));
-				button.type = "button";
+			const kindButtons = toggleButtons(tools, "kind", lineKinds, (button, kind) => {
 				button.className = "icon-button";
 				button.title = t({ lines: "Writing lines", grid: "Grid", mm: "Millimetre paper", space: "Empty space" }[kind]);
-				button.dataset.kind = kind;
 				button.appendChild(icon(kind));
-				button.addEventListener("mousedown", event => event.preventDefault());
-				button.addEventListener("click", () => {
-					const rows = Math.round(current.attrs.rows * rowHeights[current.attrs.kind as keyof typeof rowHeights] / rowHeights[kind]);
-					setAttrs(editor, getPos, { kind, rows: Math.min(maxRows, Math.max(1, rows)) });
-				});
-				return button;
+			}, kind => {
+				const rows = Math.round(current.attrs.rows * rowHeights[current.attrs.kind as keyof typeof rowHeights] / rowHeights[kind]);
+				setAttrs(editor, getPos, { kind, rows: Math.min(maxRows, Math.max(1, rows)) });
 			});
 			const rows = tools.appendChild(document.createElement("input"));
 			rows.type = "number";
@@ -405,9 +399,7 @@ export const Lines = Node.create({
 				dom.dataset.kind = updated.attrs.kind;
 				dom.style.setProperty("--rows", String(updated.attrs.rows));
 				rows.value = String(updated.attrs.rows);
-				for (const button of kindButtons) {
-					button.setAttribute("aria-pressed", String(button.dataset.kind === updated.attrs.kind));
-				}
+				kindButtons.select([updated.attrs.kind]);
 			};
 			render(node);
 			return {
@@ -437,22 +429,12 @@ export const PageBreak = Node.create({
 const pixelsPerCm = 96 / 2.54;
 
 function alignTools(tools: HTMLElement, editor: Editor, getPos: GetPos) {
-	const buttons = (["left", "center", "right"] as const).map(align => {
-		const button = tools.appendChild(document.createElement("button"));
-		button.type = "button";
+	const { select } = toggleButtons(tools, "align", ["left", "center", "right"] as const, (button, align) => {
 		button.className = "icon-button";
 		button.title = t({ left: "Align left", center: "Center", right: "Align right" }[align]);
-		button.dataset.align = align;
 		button.appendChild(icon(`align-${align}`));
-		button.addEventListener("mousedown", event => event.preventDefault());
-		button.addEventListener("click", () => setAttrs(editor, getPos, { align: align === "left" ? null : align }));
-		return button;
-	});
-	return (align: string | null) => {
-		for (const button of buttons) {
-			button.setAttribute("aria-pressed", String(button.dataset.align === (align ?? "left")));
-		}
-	};
+	}, align => setAttrs(editor, getPos, { align: align === "left" ? null : align }));
+	return (align: string | null) => select([align ?? "left"]);
 }
 
 function chooseImageButton(parent: HTMLElement, node: () => PmNode) {
@@ -692,17 +674,8 @@ export const Qr = Node.create({
 			const tools = dom.appendChild(document.createElement("div"));
 			tools.className = "qr-tools";
 			tools.contentEditable = "false";
-			const toggle = (text: string, data: Record<string, string>, attrs: Record<string, unknown>) => {
-				const button = tools.appendChild(document.createElement("button"));
-				button.type = "button";
-				Object.assign(button.dataset, data);
-				button.textContent = text;
-				button.addEventListener("mousedown", event => event.preventDefault());
-				button.addEventListener("click", () => setAttrs(editor, getPos, attrs));
-				return button;
-			};
-			const sizeButtons = qrSizes.map(size => toggle(t({ small: "Small", medium: "Medium", large: "Large" }[size]), { size }, { size }));
-			const placementButtons = qrPlacements.map(placement => toggle(t({ below: "Below", right: "Right" }[placement]), { placement }, { placement }));
+			const sizeButtons = toggleButtons(tools, "size", qrSizes, (button, size) => button.textContent = t({ small: "Small", medium: "Medium", large: "Large" }[size]), size => setAttrs(editor, getPos, { size }));
+			const placementButtons = toggleButtons(tools, "placement", qrPlacements, (button, placement) => button.textContent = t({ below: "Below", right: "Right" }[placement]), placement => setAttrs(editor, getPos, { placement }));
 			const showLinkLabel = tools.appendChild(document.createElement("label"));
 			const showLink = showLinkLabel.appendChild(document.createElement("input"));
 			showLink.type = "checkbox";
@@ -735,12 +708,8 @@ export const Qr = Node.create({
 				if (document.activeElement !== caption) {
 					caption.value = text;
 				}
-				for (const button of sizeButtons) {
-					button.setAttribute("aria-pressed", String(button.dataset.size === size));
-				}
-				for (const button of placementButtons) {
-					button.setAttribute("aria-pressed", String(button.dataset.placement === placement));
-				}
+				sizeButtons.select([size]);
+				placementButtons.select([placement]);
 			};
 			show(node);
 			code.addEventListener("click", async () => {
@@ -953,12 +922,7 @@ export const SelfCheck = Node.create({
 				group.setAttribute("role", "group");
 				return group;
 			};
-			const modeGroup = segments();
-			const modeButtons = (["word", "pool"] as const).map(mode => {
-				const button = toolButton(modeGroup, t({ word: "Solution word", pool: "Answer pool" }[mode]), () => setAttrs(editor, getPos, { mode }));
-				button.dataset.mode = mode;
-				return button;
-			});
+			const modeButtons = toggleButtons(segments(), "mode", ["word", "pool"] as const, (button, mode) => button.textContent = t({ word: "Solution word", pool: "Answer pool" }[mode]), mode => setAttrs(editor, getPos, { mode }));
 			const scope = options.appendChild(document.createElement("div"));
 			scope.className = "self-check-scope";
 			scope.append(t("Answers from"));
@@ -1025,9 +989,7 @@ export const SelfCheck = Node.create({
 				if (document.activeElement !== input) {
 					input.value = isWord ? pairs.map(pair => `${pair.answer} = ${pair.letter}`).join("\n") : extras.join("\n");
 				}
-				for (const button of modeButtons) {
-					button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
-				}
+				modeButtons.select([mode]);
 			};
 			show();
 			/** The pool follows the gaps of the whole sheet, which change outside of this block. */
@@ -1654,15 +1616,7 @@ export const GradingScaleNode = Node.create({
 			result.appendChild(document.createElement("span")).className = "grading-field";
 			const tools = dom.appendChild(document.createElement("div"));
 			tools.className = "grading-tools";
-			const scaleButtons = (Object.keys(gradeThresholds) as GradingScale[]).map(scale => {
-				const button = tools.appendChild(document.createElement("button"));
-				button.type = "button";
-				button.dataset.scale = scale;
-				button.textContent = t({ austria: "Austria", germany: "Germany" }[scale]);
-				button.addEventListener("mousedown", event => event.preventDefault());
-				button.addEventListener("click", () => setAttrs(editor, getPos, { scale, thresholds: null }));
-				return button;
-			});
+			const scaleButtons = toggleButtons(tools, "scale", Object.keys(gradeThresholds) as GradingScale[], (button, scale) => button.textContent = t({ austria: "Austria", germany: "Germany" }[scale]), scale => setAttrs(editor, getPos, { scale, thresholds: null }));
 			const render = (current: PmNode, shown: readonly Decoration[]) => {
 				node = current;
 				const spec = shown.find(decoration => decoration.spec.gradingTotal !== undefined)?.spec;
@@ -1697,9 +1651,7 @@ export const GradingScaleNode = Node.create({
 					}
 					return row;
 				}));
-				for (const button of scaleButtons) {
-					button.setAttribute("aria-pressed", String(button.dataset.scale === scale));
-				}
+				scaleButtons.select([scale]);
 			};
 			render(node, decorations);
 			return {

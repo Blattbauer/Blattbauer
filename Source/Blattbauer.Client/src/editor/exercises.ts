@@ -6,7 +6,7 @@ import {
 	operationLabels, type ExerciseKind, type ExerciseOption, type OptionValue,
 } from "../format/exercise-kinds";
 import { t } from "../i18n";
-import { icon, setAttrs } from "./dom";
+import { icon, setAttrs, toggleButtons } from "./dom";
 import { type ExerciseSettings, gapMark, generateExercises, groupSeed, isPattern, newSeed } from "./exercise-generator";
 
 /** Fractions are set as formulas; signs and words such as times, the decimal point or "of" are drawn by the style sheet in the language of the sheet. */
@@ -114,17 +114,7 @@ function segments(values: readonly string[], choose: (value: string) => void) {
 	const group = document.createElement("div");
 	group.className = "exercises-segments";
 	group.setAttribute("role", "group");
-	group.append(...values.map(value => {
-		const button = document.createElement("button");
-		button.type = "button";
-		button.dataset.value = value;
-		button.textContent = value;
-		button.addEventListener("mousedown", event => event.preventDefault());
-		button.addEventListener("click", () => choose(value));
-		return button;
-	}));
-	const buttons = [...group.children] as HTMLButtonElement[];
-	return { group, buttons, select: (chosen: string[]) => buttons.forEach(button => button.setAttribute("aria-pressed", String(chosen.includes(button.dataset.value!)))) };
+	return { group, ...toggleButtons(group, "value", values, (button, value) => button.textContent = value, choose) };
 }
 
 function exercisesView(initial: PmNode, getPos: () => number | undefined, editor: Editor) {

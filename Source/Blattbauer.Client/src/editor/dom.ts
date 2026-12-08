@@ -26,6 +26,20 @@ export function trackPointer(move: (event: PointerEvent) => void, up: () => void
 	window.addEventListener("pointerup", release);
 }
 
+/** A button per value that shows whether its value is chosen; pressing one keeps the focus in the editor. */
+export function toggleButtons<T extends string>(parent: HTMLElement, key: string, values: readonly T[], render: (button: HTMLButtonElement, value: T) => void, choose: (value: T) => void) {
+	const buttons = values.map(value => {
+		const button = parent.appendChild(document.createElement("button"));
+		button.type = "button";
+		render(button, value);
+		button.dataset[key] = value;
+		button.addEventListener("mousedown", event => event.preventDefault());
+		button.addEventListener("click", () => choose(value));
+		return button;
+	});
+	return { buttons, select: (chosen: readonly string[]) => buttons.forEach(button => button.setAttribute("aria-pressed", String(chosen.includes(button.dataset[key]!)))) };
+}
+
 export function icon(name: string) {
 	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	svg.setAttribute("class", "icon");
