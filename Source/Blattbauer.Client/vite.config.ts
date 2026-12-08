@@ -20,6 +20,7 @@ export default defineConfig({
 	server: {
 		proxy: {
 			"/git-proxy": "http://localhost:5190",
+			"/github-app": "http://localhost:5190",
 		},
 	},
 	plugins: [

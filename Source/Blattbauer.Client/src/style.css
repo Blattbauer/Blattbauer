@@ -5779,6 +5779,7 @@ dialog {
 }
 
 #connection-form p:first-child,
+#repository-form p:first-child,
 .connection-step > p:first-child,
 .start-choice > p:first-child {
 	margin-top: 0;
@@ -5786,6 +5787,13 @@ dialog {
 
 .start-choice > .hint {
 	margin-top: 0.4rem;
+}
+
+.repository-list label {
+	flex-direction: row;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 0.4rem;
 }
 
 .token-steps {

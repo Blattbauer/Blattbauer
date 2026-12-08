@@ -40,6 +40,14 @@ jobs:
         run: dotnet test --no-build --verbosity normal
       - name: Publish
         run: dotnet publish -c Release --output ${{ github.workspace }}/publish/ Source/Blattbauer.Web/Blattbauer.Web.csproj
+      - name: Configure GitHub App
+        # The client secret must stay off the repository, so the deploy writes it into the configuration only the server reads.
+        env:
+          APP_CLIENT_SECRET: ${{ secrets.APP_CLIENT_SECRET }}
+        run: |
+          if [ -n "$APP_CLIENT_SECRET" ]; then
+            jq -n --arg secret "$APP_CLIENT_SECRET" '{GitHubApp: {ClientSecret: $secret}}' > ${{ github.workspace }}/publish/appsettings.Production.json
+          fi
       - name: Install lftp
         run: sudo apt-get update && sudo apt-get install -y lftp
       - name: Deploy

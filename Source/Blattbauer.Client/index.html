@@ -598,6 +598,17 @@
 			</div>
 			<button id="edit-connection"><svg class="icon"><use href="#i-edit"/></svg>Edit</button>
 		</div>
+		<div id="sign-in" class="start-choice" hidden>
+			<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
+			<p class="hint">No storage location yet? <a href="https://github.com/new?name=worksheets&amp;visibility=private" target="_blank" rel="noopener">Create a private one on GitHub</a></p>
+			<button id="sign-in-github" type="button" class="primary"><svg class="icon"><use href="#i-github"/></svg>Sign in with GitHub</button>
+			<p class="hint">GitHub asks you to authorize Blattbauer and to install it on your storage location. Blattbauer can then save into it, and into nothing else.</p>
+			<p id="sign-in-error" class="settings-error" role="alert"></p>
+			<div class="dialog-buttons">
+				<button type="button" id="use-token" class="link-button">Use an access token instead</button>
+				<button type="button" id="sign-in-cancel">Cancel</button>
+			</div>
+		</div>
 		<form id="connection-form">
 			<p id="connection-step-number" class="hint"></p>
 			<fieldset class="connection-step">
@@ -624,6 +635,19 @@
 				<button type="button" id="connection-cancel">Cancel</button>
 				<button type="button" id="connection-back">Back</button>
 				<button id="connection-submit" class="primary">Connect</button>
+			</div>
+		</form>
+		<form id="repository-form" hidden>
+			<p id="repository-intro">Choose your storage location.</p>
+			<div id="repository-list" class="repository-list"></div>
+			<p class="hint"><a id="install-link" href="https://github.com/apps">Storage location missing? Install Blattbauer on it</a></p>
+			<p>Blattbauer writes your name and email into every version it saves.</p>
+			<label>Your name<input name="name" required></label>
+			<label>Your email<input name="email" type="email" required></label>
+			<p id="repository-error" class="settings-error" role="alert"></p>
+			<div class="dialog-buttons">
+				<button type="button" id="repository-cancel">Cancel</button>
+				<button id="repository-submit" class="primary">Connect</button>
 			</div>
 		</form>
 		<h3>About Blattbauer</h3>

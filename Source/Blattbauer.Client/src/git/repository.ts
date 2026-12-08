@@ -11,6 +11,9 @@ export interface Settings {
 	token: string;
 	name: string;
 	email: string;
+	/** Renews the token of a GitHub sign-in before it ends; access tokens have none. */
+	refreshToken?: string;
+	expiresAt?: number;
 }
 
 export interface Version {

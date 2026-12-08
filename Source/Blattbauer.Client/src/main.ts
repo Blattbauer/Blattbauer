@@ -28,6 +28,7 @@ import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { inPackageOrder, type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
 import { Repository, type Settings } from "./git/repository";
+import { type GitHubApp, account, comeBack, finishSignIn, forgetSignIn, installUrl, loadApp, refresh, rememberReturn, repositories, signedIn, signInUrl } from "./github";
 import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
 import { showLicenses } from "./licenses";
@@ -46,11 +47,18 @@ const nameLineKey = "blattbauer.nameLine";
 const pointsTotalKey = "blattbauer.pointsTotal";
 const status = element("status");
 const settingsPanel = element("settings");
-const settingsForm = settingsPanel.querySelector("form")!;
+const settingsForm = element<HTMLFormElement>("connection-form");
+const repositoryForm = element<HTMLFormElement>("repository-form");
 const settingsKey = "blattbauer.settings";
 declare const __VERSION__: string;
 
 let repository: Repository | undefined;
+/** The settings the repository was opened with, whose token renewing replaces in place. */
+let connection: Settings | undefined;
+/** Undefined until the server says it has the Blattbauer GitHub App, and where it has none. */
+let gitHubApp: GitHubApp | undefined;
+/** Whether the teacher chose an access token over signing in with GitHub. */
+let usingToken = false;
 /** Whether the teacher chose to try Blattbauer first, so the worksheets are only in this browser until GitHub is connected. */
 let browserOnly = false;
 let currentFile: string | undefined;
@@ -186,7 +194,10 @@ async function sync(): Promise<boolean> {
 	}
 	setStatus(t("Updating…"), "busy");
 	try {
-		await queue(() => repository!.sync());
+		await queue(async () => {
+			await renewToken(connection!);
+			await repository!.sync();
+		});
 		setStatus(t("Saved on GitHub"), "synced");
 		await showFiles();
 		if (currentFile && saveTimer === undefined) {
@@ -203,6 +214,15 @@ async function sync(): Promise<boolean> {
 		setStatus(t("Updating with GitHub failed: {error}", { error: describe(error) }), "error");
 		return false;
 	}
+}
+
+/** A GitHub sign-in lasts eight hours, so its token is renewed shortly before it ends. Access tokens are never renewed. */
+async function renewToken(settings: Settings) {
+	if (!settings.refreshToken || Date.now() < settings.expiresAt! - 5 * 60 * 1000) {
+		return;
+	}
+	Object.assign(settings, await refresh(settings.refreshToken));
+	localStorage.setItem(settingsKey, JSON.stringify(settings));
 }
 
 function load(markdown: string) {
@@ -820,6 +840,7 @@ async function connect(settings: Settings) {
 	const shown = fileInAddress(location.pathname);
 	document.body.dataset.opening = "";
 	browserOnly = !settings.url;
+	connection = settings;
 	setStatus(t("Opening the storage location…"), "busy");
 	try {
 		repository = await Repository.open(settings);
@@ -2033,21 +2054,29 @@ for (const radio of settingsPanel.querySelectorAll<HTMLInputElement>("[name=inte
 }
 element("version").textContent = __VERSION__;
 
-/** Shows the stored connection, the note that the worksheets are only in this browser, or the choice how to start, or else the form to connect GitHub. */
+/**
+ * Shows the stored connection, the note that the worksheets are only in this browser, or the choice how to start.
+ * To connect, it shows the storage locations to choose from once signed in with GitHub, else the button to sign in, or the form for an access token where the server has no GitHub App.
+ */
 function editConnection(editing: boolean) {
 	const settings = readSettings();
 	const connected = !!settings?.url;
+	const choosing = editing && !!signedIn();
+	const signingIn = editing && !choosing && !!gitHubApp && !usingToken;
 	element("connection").hidden = editing || !connected;
 	element("browser-only").hidden = editing || !settings || connected;
 	element("first-start").hidden = editing || !!settings;
-	settingsForm.hidden = !editing;
+	element("sign-in").hidden = !signingIn;
+	element("sign-in-error").textContent = "";
+	repositoryForm.hidden = !choosing;
+	settingsForm.hidden = !editing || signingIn || choosing;
 	if (connected) {
 		const link = element<HTMLAnchorElement>("connection-url");
 		link.href = settings.url;
 		link.textContent = settings.url.replace("https://github.com/", "");
 		element("connection-author").textContent = `${settings.name} · ${settings.email}`;
-		for (const [key, value] of Object.entries(settings)) {
-			(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
+		for (const key of ["url", "token", "name", "email"] as const) {
+			(settingsForm.elements.namedItem(key) as HTMLInputElement).value = settings[key];
 		}
 	}
 	showConnectionStep(connected ? undefined : 0);
@@ -2074,7 +2103,13 @@ function showConnectionStep(step: number | undefined) {
 }
 
 function focusConnectionStep() {
-	settingsForm.querySelector<HTMLInputElement>(".connection-step:not([hidden]) input")!.focus();
+	if (!element("sign-in").hidden) {
+		element("sign-in-github").focus();
+	} else if (!repositoryForm.hidden) {
+		repositoryForm.querySelector("input")?.focus();
+	} else {
+		settingsForm.querySelector<HTMLInputElement>(".connection-step:not([hidden]) input")!.focus();
+	}
 }
 
 /** Prepares the token page on GitHub for the storage location, so only choosing the repository is left to do there. */
@@ -2099,7 +2134,7 @@ function updateTokenSteps() {
 function openSettings(editing = false) {
 	editConnection(editing);
 	settingsPanel.showPopover();
-	if (settingsForm.hidden) {
+	if (!editing) {
 		settingsPanel.querySelector<HTMLInputElement>("[name=interface-language]:checked")!.focus();
 	} else {
 		focusConnectionStep();
@@ -2118,11 +2153,62 @@ element("connection-back").addEventListener("click", () => {
 	showConnectionStep(connectionStep! - 1);
 	focusConnectionStep();
 });
-element("connection-cancel").addEventListener("click", () => {
-	const settings = readSettings();
-	editConnection(false);
-	element(settings?.url ? "edit-connection" : settings ? "connect-later" : "connect-github").focus();
+for (const id of ["connection-cancel", "sign-in-cancel", "repository-cancel"]) {
+	element(id).addEventListener("click", () => {
+		const settings = readSettings();
+		usingToken = false;
+		forgetSignIn();
+		editConnection(false);
+		element(settings?.url ? "edit-connection" : settings ? "connect-later" : "connect-github").focus();
+	});
+}
+element("use-token").addEventListener("click", () => {
+	usingToken = true;
+	editConnection(true);
+	focusConnectionStep();
 });
+element("sign-in-github").addEventListener("click", async () => {
+	if (saveTimer !== undefined) {
+		await save();
+	}
+	rememberReturn();
+	location.assign(await signInUrl(gitHubApp!));
+});
+element("install-link").addEventListener("click", rememberReturn);
+
+/** Lists the storage locations the app is installed on, with the name and email of the GitHub account unless a connection already has its own. */
+async function listRepositories() {
+	const { token } = signedIn()!;
+	const list = element("repository-list");
+	const error = element("repository-error");
+	list.replaceChildren();
+	error.textContent = t("Looking for your storage locations…");
+	try {
+		const [user, urls] = await Promise.all([account(token), repositories(token)]);
+		const stored = readSettings();
+		(repositoryForm.elements.namedItem("name") as HTMLInputElement).value = stored?.url ? stored.name : user.name;
+		(repositoryForm.elements.namedItem("email") as HTMLInputElement).value = stored?.url ? stored.email : user.email;
+		list.replaceChildren(...urls.map(url => {
+			const label = document.createElement("label");
+			const radio = Object.assign(document.createElement("input"), { type: "radio", name: "url", value: url, required: true });
+			radio.checked = url === stored?.url || urls.length === 1;
+			label.append(radio, url.replace("https://github.com/", ""));
+			return label;
+		}));
+		element("repository-intro").textContent = urls.length
+			? t("Choose your storage location.")
+			: t("Blattbauer is not installed on any storage location yet. Install it on GitHub and choose your storage location there.");
+		const install = element<HTMLAnchorElement>("install-link");
+		install.href = installUrl(gitHubApp!, user);
+		install.textContent = urls.length ? t("Storage location missing? Install Blattbauer on it") : t("Install Blattbauer on your storage location");
+		element<HTMLButtonElement>("repository-submit").disabled = !urls.length;
+		error.textContent = "";
+		focusConnectionStep();
+	} catch (failure) {
+		error.textContent = describe(failure);
+	}
+}
+
 element("try-first").addEventListener("click", () => {
 	const settings: Settings = { url: "", token: "", name: "Blattbauer", email: "" };
 	localStorage.setItem(settingsKey, JSON.stringify(settings));
@@ -2162,21 +2248,34 @@ settingsForm.addEventListener("submit", async event => {
 		focusConnectionStep();
 		return;
 	}
-	const settings = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
-	const error = element("settings-error");
+	const entered = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
+	const stored = readSettings();
+	// Changing the name of a GitHub sign-in keeps its refresh token, which a new token makes useless.
+	await connectWith({ ...stored?.token === entered.token ? stored : {}, ...entered }, settingsForm, element("settings-error"));
+});
+repositoryForm.addEventListener("submit", async event => {
+	event.preventDefault();
+	const { url, name, email } = Object.fromEntries(new FormData(repositoryForm)) as Record<string, string>;
+	if (await connectWith({ ...signedIn()!, url, name, email }, repositoryForm, element("repository-error"))) {
+		forgetSignIn();
+	}
+});
+
+/** Checks the settings with GitHub before keeping them, so wrong ones fail before anything is stored. Returns whether they were kept. */
+async function connectWith(settings: Settings, form: HTMLFormElement, error: HTMLElement): Promise<boolean> {
 	error.textContent = t("Checking the connection…");
-	settingsForm.inert = true;
+	form.inert = true;
 	try {
 		await Repository.check(settings);
 		if (browserOnly && (await repository!.listWorksheets()).length > 0 && !await Repository.isEmpty(settings)) {
 			error.textContent = t("This storage location already has content. Blattbauer can only move the worksheets from this browser into an empty one, so create a new, empty storage location on GitHub.");
-			return;
+			return false;
 		}
 	} catch (failure) {
 		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location.");
-		return;
+		return false;
 	} finally {
-		settingsForm.inert = false;
+		form.inert = false;
 	}
 	error.textContent = "";
 	if (saveTimer !== undefined) {
@@ -2185,7 +2284,8 @@ settingsForm.addEventListener("submit", async event => {
 	localStorage.setItem(settingsKey, JSON.stringify(settings));
 	settingsPanel.hidePopover();
 	void connect(settings);
-});
+	return true;
+}
 window.addEventListener("online", () => void commitAndSync());
 const saveForm = element<HTMLFormElement>("save-version");
 const saveName = saveForm.elements.namedItem("name") as HTMLInputElement;
@@ -2252,6 +2352,8 @@ function readSettings(): Settings | undefined {
 	return stored ? JSON.parse(stored) as Settings : undefined;
 }
 
+// Before connecting, which opens the worksheet in the address the teacher left for GitHub.
+const gitHubAnswer = comeBack();
 const settings = readSettings();
 if (settings) {
 	void connect(settings);
@@ -2259,3 +2361,19 @@ if (settings) {
 	setStatus(t("Connect a storage location to start"), "none");
 	openSettings();
 }
+void loadApp().then(async app => {
+	gitHubApp = app;
+	if (gitHubAnswer?.has("state")) {
+		try {
+			await finishSignIn(gitHubAnswer);
+		} catch (failure) {
+			openSettings(true);
+			element("sign-in-error").textContent = (failure as Error).message;
+			return;
+		}
+	}
+	if (signedIn()) {
+		openSettings(true);
+		await listRepositories();
+	}
+});
