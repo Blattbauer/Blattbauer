@@ -6402,6 +6402,7 @@ dialog {
 	}
 
 	.task,
+	.lines,
 	.ProseMirror tr {
 		break-inside: avoid;
 	}

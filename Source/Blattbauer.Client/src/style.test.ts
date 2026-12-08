@@ -29,6 +29,14 @@ describe("print", () => {
 		expect(rules.some(rule => rule.selectorText === ".sheet-header:has(> .name-line)" && rule.style.display === "grid")).toBe(true);
 		expect([print.display, print.getPropertyPriority("display")]).toEqual(["none", "important"]);
 	});
+
+	it("keeps a task and an answer field each on one page, but may break between a task and the answer field below it", () => {
+		const unbroken = [...style.sheet!.cssRules].filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText === "print")
+			.flatMap(rule => [...rule.cssRules] as CSSStyleRule[]).filter(rule => rule.style.breakInside === "avoid")
+			.flatMap(rule => rule.selectorText.split(",").map(selector => selector.trim()));
+
+		expect(unbroken).toEqual(expect.arrayContaining([".task", ".lines"]));
+	});
 });
 
 describe("headings", () => {
