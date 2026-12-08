@@ -141,9 +141,19 @@ function currentMarkdown(): string {
 	return serializeWorksheet({ meta, content: editor.getJSON() });
 }
 
-function save(): Promise<void> {
+async function saveIfPending() {
+	if (saveTimer !== undefined) {
+		await save();
+	}
+}
+
+function cancelSave() {
 	clearTimeout(saveTimer);
 	saveTimer = undefined;
+}
+
+function save(): Promise<void> {
+	cancelSave();
 	const file = currentFile;
 	if (!repository) {
 		return Promise.resolve();
@@ -165,9 +175,7 @@ function save(): Promise<void> {
 async function commitAndSync(name = ""): Promise<void> {
 	clearTimeout(commitTimer);
 	commitTimer = undefined;
-	if (saveTimer !== undefined) {
-		await save();
-	}
+	await saveIfPending();
 	if (!repository) {
 		return;
 	}
@@ -832,8 +840,7 @@ async function deleteWorksheet(file: string) {
 	}
 	const wasOpen = file === currentFile;
 	if (wasOpen) {
-		clearTimeout(saveTimer);
-		saveTimer = undefined;
+		cancelSave();
 	} else if (saveTimer !== undefined || commitTimer !== undefined) {
 		await commitAndSync();
 	}
@@ -929,8 +936,7 @@ async function connect(settings: Settings, carry = !!localStorage.getItem(carryK
 	setStatus(t("Opening the storage location…"), "busy");
 	try {
 		await busy;
-		clearTimeout(saveTimer);
-		saveTimer = undefined;
+		cancelSave();
 		repository = undefined;
 		currentFile = undefined;
 		// The getting started worksheet stays behind unchanged, as a storage location with worksheets of its own does not need it.
@@ -969,6 +975,8 @@ async function connect(settings: Settings, carry = !!localStorage.getItem(carryK
 	}
 }
 
+const depthOf = ($pos: ResolvedPos, names: string[]) => [...Array($pos.depth + 1).keys()].findLast(depth => names.includes($pos.node(depth).type.name));
+
 /** A block added from an empty paragraph takes its place, so no empty line is left above it. */
 const isEmptyParagraph = ($from: ResolvedPos, depth: number) =>
 	$from.depth === depth && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
@@ -979,7 +987,7 @@ const isEmptyParagraph = ($from: ResolvedPos, depth: number) =>
  */
 const insertAfterCurrentBlock = (content: JSONContent) => {
 	const { $from } = editor.state.selection;
-	const box = boxBlocks.includes(content.type!) ? [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "box") : undefined;
+	const box = boxBlocks.includes(content.type!) ? depthOf($from, ["box"]) : undefined;
 	const inColumn = $from.depth >= 2 && $from.node(2).type.name === "column" && content.type !== "pageBreak";
 	const depth = box !== undefined ? box + 1 : inColumn ? 3 : 1;
 	const position = isEmptyParagraph($from, depth)
@@ -997,7 +1005,7 @@ const insertTaskPart = (template: JSONContent) => {
 	const { selection } = editor.state;
 	const part = template.content![1];
 	const $cursor = selection.$from;
-	const subtask = [...Array($cursor.depth + 1).keys()].findLast(depth => $cursor.node(depth).type.name === "subtask");
+	const subtask = depthOf($cursor, ["subtask"]);
 	if (part.type === "choice" && subtask !== undefined && !(selection instanceof NodeSelection)) {
 		const at = $cursor.node(subtask).childCount === 1 ? $cursor.end(subtask) : $cursor.after(subtask - 1);
 		editor.chain().insertContentAt(at, part).setTextSelection(at + 2).focus().run();
@@ -1015,8 +1023,7 @@ const insertTaskPart = (template: JSONContent) => {
 	}
 	insertAfterCurrentBlock(template);
 	const { $from } = editor.state.selection;
-	const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "task")!;
-	editor.commands.setTextSelection($from.start(depth) + 1);
+	editor.commands.setTextSelection($from.start(depthOf($from, ["task"])!) + 1);
 };
 
 /**
@@ -1044,9 +1051,14 @@ const insertInTaskOrAfter = (content: JSONContent) => {
 	insertAfterCurrentBlock(content);
 };
 
-function cellDepthAtCursor(): number | undefined {
+const insertAndEnter = (template: JSONContent, offset = 1) => {
+	insertInTaskOrAfter(template);
 	const { $from } = editor.state.selection;
-	return [...Array($from.depth + 1).keys()].findLast(depth => ["tableCell", "tableHeader"].includes($from.node(depth).type.name));
+	editor.commands.setTextSelection($from.start(depthOf($from, [template.type!])!) + offset);
+};
+
+function cellDepthAtCursor(): number | undefined {
+	return depthOf(editor.state.selection.$from, ["tableCell", "tableHeader"]);
 }
 
 /** A cell holds one figure below its text, so a figure chosen in a cell takes the place of the one it may have. */
@@ -1173,42 +1185,12 @@ const commands: Record<string, () => void> = {
 			}
 		});
 	},
-	note: () => {
-		insertInTaskOrAfter(blockTemplates.note);
-		const { $from } = editor.state.selection;
-		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "note")!;
-		editor.commands.setTextSelection($from.start(depth) + 1);
-	},
-	solution: () => {
-		insertInTaskOrAfter(blockTemplates.solution);
-		const { $from } = editor.state.selection;
-		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "solution")!;
-		editor.commands.setTextSelection($from.start(depth) + 1);
-	},
-	hint: () => {
-		insertInTaskOrAfter(blockTemplates.hint);
-		const { $from } = editor.state.selection;
-		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "hint")!;
-		editor.commands.setTextSelection($from.start(depth) + 1);
-	},
-	bullets: () => {
-		insertInTaskOrAfter(blockTemplates.bullets);
-		const { $from } = editor.state.selection;
-		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "bulletList")!;
-		editor.commands.setTextSelection($from.start(depth) + 1);
-	},
-	timeline: () => {
-		insertInTaskOrAfter(blockTemplates.timeline);
-		const { $from } = editor.state.selection;
-		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "timeline")!;
-		editor.commands.setTextSelection($from.start(depth) + 2);
-	},
-	table: () => {
-		insertInTaskOrAfter(blockTemplates.table);
-		const { $from } = editor.state.selection;
-		const depth = [...Array($from.depth + 1).keys()].findLast(depth => $from.node(depth).type.name === "table")!;
-		editor.commands.setTextSelection($from.start(depth) + 3);
-	},
+	note: () => insertAndEnter(blockTemplates.note),
+	solution: () => insertAndEnter(blockTemplates.solution),
+	hint: () => insertAndEnter(blockTemplates.hint),
+	bullets: () => insertAndEnter(blockTemplates.bullets),
+	timeline: () => insertAndEnter(blockTemplates.timeline, 2),
+	table: () => insertAndEnter(blockTemplates.table, 3),
 	gap: async () => {
 		const { from, to } = editor.state.selection;
 		const gap = from === to ? await editValueAndWidth(editor, caret(from), { ...gapOptions, value: "", width: null }) : { value: editor.state.doc.textBetween(from, to), width: null };
@@ -2011,9 +1993,7 @@ let printingPackage: { sheets: HTMLElement[]; footers: string[]; editors: Editor
 
 /** Prints a cover page with the title, the description and the contents of the package, then each worksheet on pages of its own. */
 async function printPackage(folder: string, files: string[], version: string) {
-	if (saveTimer !== undefined) {
-		await save();
-	}
+	await saveIfPending();
 	const pack = parsePackage(await queue(() => repository!.read(`${folder}/${packageFile}`)).catch(() => ""));
 	const worksheets = await Promise.all(files.map(async file => parseWorksheet(await repository!.read(file))));
 	const languages = new Set(worksheets.map(worksheet => worksheet.meta.language));
@@ -2154,9 +2134,7 @@ for (const radio of settingsPanel.querySelectorAll<HTMLInputElement>("[name=inte
 	radio.checked = radio.value === language;
 	radio.addEventListener("change", async () => {
 		setLanguage(radio.value as Language);
-		if (saveTimer !== undefined) {
-			await save();
-		}
+		await saveIfPending();
 		location.reload();
 	});
 }
@@ -2360,9 +2338,7 @@ element("use-token").addEventListener("click", () => {
  * "Stay signed in" travels along, so the tokens are kept lastingly only when the teacher asked for it.
  */
 async function startSignIn(purpose: Purpose, stay: boolean) {
-	if (saveTimer !== undefined) {
-		await save();
-	}
+	await saveIfPending();
 	rememberReturn();
 	leavingPage = true;
 	location.assign(await signInUrl(gitHubApp!, stay, purpose));
@@ -2647,8 +2623,7 @@ element("choose-other").addEventListener("click", async () => {
 
 /** Leaves the page in a fresh state, which a deleted copy or a sign-out needs, with a note to show there, once queued writes are done. */
 async function restart(notice?: string, logout = false) {
-	clearTimeout(saveTimer);
-	saveTimer = undefined;
+	cancelSave();
 	leavingPage = true;
 	await busy;
 	if (notice) {
@@ -2665,8 +2640,7 @@ const noticeKey = "blattbauer.notice";
  * Tells the other tabs, which must stop writing into the copy.
  */
 async function forgetBrowserCopy() {
-	clearTimeout(saveTimer);
-	saveTimer = undefined;
+	cancelSave();
 	clearTimeout(commitTimer);
 	await busy;
 	localStorage.setItem(forgetKey, "1");
@@ -2687,9 +2661,7 @@ element("sign-out").addEventListener("click", async () => {
 	const settings = connection ?? readSettings()!;
 	const app = viaApp(settings);
 	const canUpload = !!repository && navigator.onLine && !syncProblem;
-	if (saveTimer !== undefined) {
-		await save();
-	}
+	await saveIfPending();
 	// Where nothing waits for GitHub, the copy can be deleted even without uploading.
 	const uploadedAlready = !canUpload && (repository ? await queue(() => repository!.isUploaded()) : await Repository.isCopyUploaded());
 	const message = !canUpload && !uploadedAlready
@@ -2866,9 +2838,7 @@ async function connectWith(settings: Settings, form: HTMLFormElement, error: HTM
 		form.inert = false;
 	}
 	error.textContent = "";
-	if (saveTimer !== undefined) {
-		await save();
-	}
+	await saveIfPending();
 	// The upload above may have renewed the tokens of the connection, which GitHub then ended for the copy taken when the list was shown.
 	if (kept && connection) {
 		Object.assign(settings, tokensOf(connection));
@@ -2983,8 +2953,7 @@ window.addEventListener("beforeunload", event => {
  * Without forgetting them, this tab would hand the ended sign-in back to the tab that signed out.
  */
 function showReplacedInOtherTab() {
-	clearTimeout(saveTimer);
-	saveTimer = undefined;
+	cancelSave();
 	clearTimeout(commitTimer);
 	repository = undefined;
 	connection = undefined;
