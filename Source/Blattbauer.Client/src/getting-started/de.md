@@ -1,47 +1,42 @@
 ---
 title: Erste Schritte
 subtitle: Lies mich, ändere mich, drucke mich aus
-color: blue
+color: green
 footer: Seite {page} / {pages}
 description: Ein Beispiel, das zeigt, wie Blattbauer funktioniert. Du kannst es
   ändern oder löschen.
 ---
 
-Dieses Arbeitsblatt zeigt dir in fünf Minuten, wie Blattbauer funktioniert. Ändere darin, was du willst. Du kannst nichts kaputt machen, und jede Änderung wird von selbst gespeichert.
-
-## Die Bibliothek
-
-Oben links neben dem Logo öffnest du die **Bibliothek**. Dort findest du alle deine Arbeitsblätter, legst Ordner an und erstellst mit **Neues Arbeitsblatt** ein neues Blatt.
+Dieses Arbeitsblatt zeigt dir, wie Blattbauer funktioniert. Ändere darin, was du willst: Jede Änderung wird von selbst gespeichert.
 
 ## Aufgaben schreiben
 
-Die Bausteine am linken Rand fügst du dort ein, wo der Cursor steht. Oder du tippst **/** in eine leere Zeile. Aufgaben werden von selbst nummeriert:
+Tippe **/** in eine leere Zeile, um eine Aufgabe, eine Tabelle, eine Figur und mehr einzufügen. Aufgaben werden von selbst nummeriert:
 
-:::task{points=2}
+:::task{points=1}
 Rechne aus: $\frac{1}{2} + \frac{1}{4} =$ [[$\frac{3}{4}$]]
 :::
 
-:::task{points=1}
-Welche Zahl ist größer?
+::::task{points=2}
+Wie lang ist der Weg um das Rechteck?
 
-- [ ] 0,05
-- [x] 0,5
+:::figure
+A = (0, 0)
+B = (4, 0)
+C = (4, 2)
+D = (0, 2)
+polygon A B C D fill=green
+segment A B "4 cm"
+segment B C "2 cm"
 :::
 
-:::task
-Schreibe einen Satz über dein Lieblingsfach.
-
-::lines{rows=2}
-:::
-
-:::note
-Die Lücke und die Kreuze bleiben auf dem Arbeitsblatt leer. In der **Lösung** stehen die Antworten darin.
-:::
+Der Weg um das Rechteck ist [[12 cm]] lang.
+::::
 
 ## Drucken
 
-Mit dem Drucker oben rechts druckst du das Arbeitsblatt oder speicherst es als PDF. Dabei wählst du das Arbeitsblatt, die Lösung oder beides.
+Mit dem Drucker oben rechts druckst du das Blatt oder speicherst es als PDF, mit oder ohne **Lösung**. In der Lösung stehen die Antworten in den Lücken.
 
-:::block{border=line background=yellow icon=idea}
-Probiere es gleich aus: Drucke dieses Blatt mit der Lösung und sieh dir die Lücken an.
+:::block{border=line background=green icon=idea}
+Deine Arbeitsblätter findest du in der **Bibliothek**, oben links neben dem Logo.
 :::
