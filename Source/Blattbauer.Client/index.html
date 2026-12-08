@@ -599,23 +599,31 @@
 			<button id="edit-connection"><svg class="icon"><use href="#i-edit"/></svg>Edit</button>
 		</div>
 		<form id="connection-form">
-			<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
-			<label>Address of the storage location<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of the storage location on GitHub, for example https://github.com/you/worksheets" required></label>
-			<label>Access token<input name="token" type="password" required></label>
-			<p class="hint">How to get an access token on GitHub:</p>
-			<ol class="hint token-steps">
-				<li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Open the page for a new token on GitHub</a></li>
-				<li>Enter Blattbauer as “Token name” and choose an “Expiration” date.</li>
-				<li>Under “Repository access”, choose “Only select repositories” and select your storage location.</li>
-				<li>Under “Permissions”, add “Contents” and set its access to “Read and write”.</li>
-				<li>Click “Generate token”, copy the token and paste it as the access token. GitHub shows it only once.</li>
-			</ol>
-			<label>Your name<input name="name" required></label>
-			<label>Your email<input name="email" type="email" required></label>
+			<p id="connection-step-number" class="hint"></p>
+			<fieldset class="connection-step">
+				<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
+				<p class="hint">No storage location yet? <a href="https://github.com/new?name=worksheets&amp;visibility=private" target="_blank" rel="noopener">Create a private one on GitHub</a></p>
+				<label>Address of the storage location<input name="url" type="url" placeholder="https://github.com/you/worksheets" pattern="https://github\.com/[^\/\s]+/[^\/\s]+" title="The address of the storage location on GitHub, for example https://github.com/you/worksheets" required></label>
+			</fieldset>
+			<fieldset class="connection-step">
+				<p>Blattbauer writes your name and email into every version it saves.</p>
+				<label>Your name<input name="name" required></label>
+				<label>Your email<input name="email" type="email" required></label>
+			</fieldset>
+			<fieldset class="connection-step">
+				<p>An access token lets Blattbauer save into your storage location, and into nothing else.</p>
+				<ol class="hint token-steps">
+					<li><a id="token-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Open the prepared page for a new token on GitHub</a></li>
+					<li id="token-repository">Under “Repository access”, choose “Only select repositories” and select your storage location.</li>
+					<li>Click “Generate token”, copy the token and paste it here. GitHub shows it only once.</li>
+				</ol>
+				<label>Access token<input name="token" type="password" required></label>
+			</fieldset>
 			<p id="settings-error" class="settings-error" role="alert"></p>
 			<div class="dialog-buttons">
 				<button type="button" id="connection-cancel">Cancel</button>
-				<button class="primary">Connect</button>
+				<button type="button" id="connection-back">Back</button>
+				<button id="connection-submit" class="primary">Connect</button>
 			</div>
 		</form>
 		<h3>About Blattbauer</h3>

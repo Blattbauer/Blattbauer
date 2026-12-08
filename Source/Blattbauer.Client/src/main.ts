@@ -2041,7 +2041,6 @@ function editConnection(editing: boolean) {
 	element("browser-only").hidden = editing || !settings || connected;
 	element("first-start").hidden = editing || !!settings;
 	settingsForm.hidden = !editing;
-	element("settings-error").textContent = "";
 	if (connected) {
 		const link = element<HTMLAnchorElement>("connection-url");
 		link.href = settings.url;
@@ -2051,21 +2050,74 @@ function editConnection(editing: boolean) {
 			(settingsForm.elements.namedItem(key) as HTMLInputElement).value = value;
 		}
 	}
+	showConnectionStep(connected ? undefined : 0);
+}
+
+const connectionSteps = [...settingsForm.querySelectorAll<HTMLFieldSetElement>(".connection-step")];
+/** The step of a new connection, or undefined while changing an existing one, which shows all fields at once. */
+let connectionStep: number | undefined;
+
+function showConnectionStep(step: number | undefined) {
+	connectionStep = step;
+	connectionSteps.forEach((fieldset, index) => {
+		fieldset.hidden = step !== undefined && index !== step;
+		// Disabled fields are not validated, so the empty fields of later steps do not keep the form from going on.
+		fieldset.disabled = step !== undefined && index > step;
+	});
+	const number = element("connection-step-number");
+	number.hidden = step === undefined;
+	number.textContent = t("Step {step} of {steps}", { step: (step ?? 0) + 1, steps: connectionSteps.length });
+	element("connection-back").hidden = !step;
+	element("connection-submit").textContent = step === undefined || step === connectionSteps.length - 1 ? t("Connect") : t("Next");
+	element("settings-error").textContent = "";
+	updateTokenSteps();
+}
+
+function focusConnectionStep() {
+	settingsForm.querySelector<HTMLInputElement>(".connection-step:not([hidden]) input")!.focus();
+}
+
+/** Prepares the token page on GitHub for the storage location, so only choosing the repository is left to do there. */
+function updateTokenSteps() {
+	const [, owner, repository] = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)/.exec((settingsForm.elements.namedItem("url") as HTMLInputElement).value) ?? [];
+	const parameters = new URLSearchParams({
+		// GitHub refuses a second token with the same name, so the date keeps a renewed token apart from the old one.
+		name: `Blattbauer ${new Date().toISOString().slice(0, 10)}`,
+		// An expired token would stop syncing without warning. An organization can still limit the lifetime on GitHub's page.
+		expires_in: "none",
+		contents: "write",
+	});
+	if (owner) {
+		parameters.set("target_name", owner);
+	}
+	element<HTMLAnchorElement>("token-link").href = `https://github.com/settings/personal-access-tokens/new?${parameters}`;
+	element("token-repository").textContent = repository
+		? t("Under “Repository access”, choose “Only select repositories” and select {repository}.", { repository })
+		: t("Under “Repository access”, choose “Only select repositories” and select your storage location.");
 }
 
 function openSettings(editing = false) {
 	editConnection(editing);
 	settingsPanel.showPopover();
-	(settingsForm.hidden ? settingsPanel.querySelector<HTMLInputElement>("[name=interface-language]:checked")! : settingsForm.elements[0] as HTMLInputElement).focus();
+	if (settingsForm.hidden) {
+		settingsPanel.querySelector<HTMLInputElement>("[name=interface-language]:checked")!.focus();
+	} else {
+		focusConnectionStep();
+	}
 }
 
 element("open-settings").addEventListener("click", () => openSettings());
 for (const id of ["edit-connection", "connect-github", "connect-later"]) {
 	element(id).addEventListener("click", () => {
 		editConnection(true);
-		(settingsForm.elements[0] as HTMLInputElement).focus();
+		focusConnectionStep();
 	});
 }
+(settingsForm.elements.namedItem("url") as HTMLInputElement).addEventListener("input", updateTokenSteps);
+element("connection-back").addEventListener("click", () => {
+	showConnectionStep(connectionStep! - 1);
+	focusConnectionStep();
+});
 element("connection-cancel").addEventListener("click", () => {
 	const settings = readSettings();
 	editConnection(false);
@@ -2105,6 +2157,11 @@ element("history-button").addEventListener("click", event => {
 });
 settingsForm.addEventListener("submit", async event => {
 	event.preventDefault();
+	if (connectionStep !== undefined && connectionStep < connectionSteps.length - 1) {
+		showConnectionStep(connectionStep + 1);
+		focusConnectionStep();
+		return;
+	}
 	const settings = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
 	const error = element("settings-error");
 	error.textContent = t("Checking the connection…");

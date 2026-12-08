@@ -28,15 +28,42 @@ describe("first start", () => {
 		expect(element("try-first").textContent).toBe("Try it first");
 	});
 
-	it("guides through creating the token step by step", () => {
+	it("guides through connecting GitHub step by step, with a token page prepared for the storage location", () => {
+		const form = element<HTMLFormElement>("connection-form");
+		const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+		const next = () => form.requestSubmit(element<HTMLButtonElement>("connection-submit"));
 		element("connect-github").click();
 
-		expect(element("connection-form").hidden).toBe(false);
+		expect(form.hidden).toBe(false);
 		expect(element("first-start").hidden).toBe(true);
-		expect(element("connection-form").querySelector<HTMLAnchorElement>(".token-steps a")!.href).toBe("https://github.com/settings/personal-access-tokens/new");
-		expect(element("connection-form").querySelector(".token-steps")!.textContent).toContain("“Contents” and set its access to “Read and write”");
-		expect(element("connection-form").querySelectorAll(".token-steps li")).toHaveLength(5);
+		expect(element("connection-step-number").textContent).toBe("Step 1 of 3");
+		expect(document.activeElement).toBe(field("url"));
+		expect(element("connection-back").hidden).toBe(true);
+		expect(element("connection-submit").textContent).toBe("Next");
+		expect(form.querySelector<HTMLAnchorElement>("a[href^='https://github.com/new']")!.href).toBe("https://github.com/new?name=worksheets&visibility=private");
 
+		next();
+		expect(element("connection-step-number").textContent, "an empty address keeps the first step").toBe("Step 1 of 3");
+		field("url").value = "https://github.com/teacher/worksheets";
+		next();
+
+		expect(element("connection-step-number").textContent).toBe("Step 2 of 3");
+		expect(document.activeElement).toBe(field("name"));
+		field("name").value = "Teacher";
+		field("email").value = "teacher@example.com";
+		next();
+
+		expect(element("connection-step-number").textContent).toBe("Step 3 of 3");
+		expect(document.activeElement).toBe(field("token"));
+		expect(element("connection-submit").textContent).toBe("Connect");
+		const link = new URL(element<HTMLAnchorElement>("token-link").href);
+		expect(link.origin + link.pathname).toBe("https://github.com/settings/personal-access-tokens/new");
+		expect(Object.fromEntries(link.searchParams)).toMatchObject({ target_name: "teacher", contents: "write", expires_in: "none" });
+		expect(link.searchParams.get("name")).toMatch(/^Blattbauer \d{4}-\d{2}-\d{2}$/);
+		expect(element("token-repository").textContent).toContain("select worksheets.");
+
+		element("connection-back").click();
+		expect(element("connection-step-number").textContent).toBe("Step 2 of 3");
 		element("connection-cancel").click();
 
 		expect(element("first-start").hidden).toBe(false);
