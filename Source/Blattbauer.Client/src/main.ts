@@ -432,13 +432,21 @@ async function renameInPackage(from: string, to: string) {
 	}
 }
 
-async function catalog(): Promise<Entry[]> {
-	const entries: Entry[] = [];
-	const changes = await repository?.lastChanges();
+/** Reads the worksheets one after another, asking `include` about each only when its turn comes. */
+async function readWorksheets(include = (_file: string) => true): Promise<{ entry: Entry; markdown: string }[]> {
+	const sheets: { entry: Entry; markdown: string }[] = [];
 	for (const file of await repository?.listWorksheets() ?? []) {
-		entries.push(entryOf(file, readMeta(await repository!.read(file)), changes?.get(file)));
+		if (include(file)) {
+			const markdown = await repository!.read(file);
+			sheets.push({ entry: entryOf(file, readMeta(markdown)), markdown });
+		}
 	}
-	return entries;
+	return sheets;
+}
+
+async function catalog(): Promise<Entry[]> {
+	const changes = await repository?.lastChanges();
+	return (await readWorksheets()).map(({ entry }) => ({ ...entry, changed: changes?.get(entry.file) }));
 }
 
 /** Keeps the worksheet in the address, so reloading the page opens it again. */
@@ -1147,13 +1155,7 @@ const commands: Record<string, () => void> = {
 	stampCard: () => insertAfterCurrentBlock(blockTemplates.stampCard),
 	grades: () => insertAfterCurrentBlock({ type: "gradingScale" }),
 	taskBank: async () => {
-		const tasks: BankTask[] = [];
-		for (const file of await repository?.listWorksheets() ?? []) {
-			if (file !== currentFile) {
-				const markdown = await repository!.read(file);
-				tasks.push(...tasksIn(entryOf(file, readMeta(markdown)), markdown));
-			}
-		}
+		const tasks: BankTask[] = (await readWorksheets(file => file !== currentFile)).flatMap(({ entry, markdown }) => tasksIn(entry, markdown));
 		const task = await pickTask(tasks);
 		if (task) {
 			insertAfterCurrentBlock(task);
@@ -1602,9 +1604,7 @@ let galleryImages: GalleryImage[] = [];
 function loadGallery(): Promise<GalleryImage[]> {
 	return repository ? queue(async () => {
 		const uses = new Map<string, { alts: string[]; worksheets: string[] }>();
-		for (const file of await repository!.listWorksheets()) {
-			const source = await repository!.read(file);
-			const { title } = entryOf(file, readMeta(source));
+		for (const { entry: { title }, markdown: source } of await readWorksheets()) {
 			const shown = new Set<string>();
 			for (const { src, alt } of imagesIn(source)) {
 				const use = uses.get(src) ?? { alts: [], worksheets: [] };
