@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -89,20 +89,21 @@ export class GitServer {
 			.toString().split("\n").filter(Boolean);
 	}
 
-	/** Commits a file directly into a repository on the server, as if another device had pushed it. */
+	/**
+	 * Commits a file directly into a repository on the server, as if another device had pushed it.
+	 * A single `git fast-import` instead of a clone, commit and push, as every Git process takes seconds on a busy Windows machine and tests commit several files in a row.
+	 */
 	commit(name: string, file: string, content: string) {
-		const work = mkdtempSync(path.join(tmpdir(), "blattbauer-work-"));
-		const git = (...args: string[]) => execFileSync("git", ["-C", work, "-c", "user.name=Other", "-c", "user.email=other@example.com", ...args], { stdio: "pipe" });
-		try {
-			execFileSync("git", ["clone", "--quiet", path.join(this.root, "test", `${name}.git`), work], { stdio: "pipe" });
-			mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
-			writeFileSync(path.join(work, file), content);
-			git("add", "--all");
-			git("commit", "--quiet", "-m", `Update ${file}`);
-			git("push", "--quiet", "origin", "HEAD:main");
-		} finally {
-			rmSync(work, { recursive: true, force: true });
-		}
+		const message = Buffer.from(`Update ${file}`);
+		const data = Buffer.from(content);
+		const parent = this.branches(name).includes("main") ? "from refs/heads/main^0\n" : "";
+		execFileSync("git", ["-C", path.join(this.root, "test", `${name}.git`), "fast-import", "--quiet", "--date-format=now"], {
+			stdio: "pipe",
+			input: Buffer.concat([
+				Buffer.from(`commit refs/heads/main\ncommitter Other <other@example.com> now\ndata ${message.length}\n`), message,
+				Buffer.from(`\n${parent}M 100644 inline ${file}\ndata ${data.length}\n`), data, Buffer.from("\n"),
+			]),
+		});
 	}
 
 	async stop(): Promise<void> {

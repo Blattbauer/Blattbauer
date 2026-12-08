@@ -22,7 +22,11 @@ server.commit(repository, "README.md", "Worksheets\n");
 localStorage.setItem("blattbauer.settings", JSON.stringify({ url, token, name: "Teacher", email: "teacher@example.com" }));
 await import("./main");
 const openingAtStart = "opening" in document.body.dataset;
-afterAll(() => server.stop());
+afterAll(async () => {
+	// Opening a storage location goes on after its worksheet shows and would otherwise end after jsdom is gone.
+	await until(() => !("opening" in document.body.dataset), "the storage location");
+	await server.stop();
+});
 
 const status = () => element("status").textContent;
 const versionDialog = () => element<HTMLDialogElement>("version-preview");
@@ -571,10 +575,9 @@ describe("deleting", () => {
 		type(element("subject"), "Changed before deleting");
 		await remove("Revised copy", true);
 		await until(() => server.show(repository, "Physics/revised-copy.md") === undefined, "the deletion");
-		await new Promise(resolve => setTimeout(resolve, 200));
+		await until(() => element("file-name").textContent !== "Revised copy", "opening another worksheet");
 
 		expect(titles()).not.toContain("Revised copy");
-		expect(element("file-name").textContent).not.toBe("Revised copy");
 		expect(location.pathname).toMatch(/^\/library\/(?!Physics\/revised-copy$)/);
 		expect(server.show(repository, "Physics/revised-copy.md")).toBeUndefined();
 
