@@ -89,7 +89,7 @@ export type Shape = ShapeData & { line: number; color?: string; style?: string; 
 /** The colours the text can have, so a figure prints like the text around it. */
 export const colors = ["red", "blue", "green", "orange", "purple", "gray"];
 /** What a segment can have at its ends: a stroke across each, an arrow at its second point, an arrow at each, or arrows outside its ends pointing at them. */
-const segmentEnds = ["marks", "arrow", "arrows", "inward"] as const;
+export const segmentEnds = ["marks", "arrow", "arrows", "inward"] as const;
 type SegmentEnds = typeof segmentEnds[number];
 /** The ways a line can be drawn other than solid. */
 export const lineStyles = ["dashed", "dotted"];

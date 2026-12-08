@@ -5023,6 +5023,138 @@ body.dragging {
 	font: 0.8rem/1.5 ui-monospace, Consolas, monospace;
 }
 
+.figure-source {
+	position: relative;
+}
+
+.figure-suggestions {
+	position: absolute;
+	z-index: 2;
+	width: 15rem;
+	max-height: 13rem;
+	margin: 0;
+	padding: 0.2rem;
+	overflow-y: auto;
+	list-style: none;
+	background: white;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+	color: var(--ink);
+}
+
+.figure-suggestions li {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	padding: 0.2rem 0.4rem;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.figure-suggestions li[aria-selected="true"] {
+	background: var(--accent-tint);
+}
+
+.figure-suggestions code {
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.figure-suggestions small {
+	overflow: hidden;
+	color: var(--muted);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.figure-syntax {
+	margin: 0.4rem 0 0.9rem;
+	padding: 0.35rem 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: #fbfcfd;
+	font-size: 0.8rem;
+}
+
+.figure-syntax p {
+	margin: 0.15rem 0 0;
+	color: var(--muted);
+}
+
+.figure-syntax .current {
+	border-radius: 3px;
+	background: var(--accent-pale);
+	font-weight: 700;
+}
+
+.figure-syntax .options {
+	color: var(--muted);
+}
+
+.details details.figure-help {
+	margin: 0 -1rem;
+	border-top: 1px solid var(--line);
+	border-bottom: none;
+}
+
+.figure-help h4 {
+	margin: 0.6rem 0 0.2rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--muted);
+}
+
+.figure-help ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.figure-help li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0 0.4rem;
+	padding: 0.15rem 0.3rem;
+	border-radius: 6px;
+}
+
+.figure-help li:hover {
+	background: var(--hover);
+}
+
+.figure-help li span {
+	font-size: 0.8rem;
+}
+
+.figure-help li code {
+	grid-row: 2;
+	overflow: hidden;
+	color: var(--accent);
+	font-size: 0.75rem;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.figure-help button {
+	grid-row: 1 / span 2;
+	grid-column: 2;
+	padding: 0.1rem 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	background: white;
+	color: var(--accent);
+	font: inherit;
+	font-size: 0.75rem;
+	cursor: pointer;
+}
+
+.figure-help button:hover {
+	background: var(--accent);
+	color: white;
+}
+
 .figure-errors {
 	margin: 0.25rem 0 0;
 	padding: 0;

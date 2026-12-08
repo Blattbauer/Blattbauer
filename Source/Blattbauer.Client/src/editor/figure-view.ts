@@ -3,6 +3,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
 import { addLines, angleAt, angleSpan, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import type { ChartType } from "./chart";
+import { textHelp } from "./figure-help";
 import { editValue } from "./popover";
 
 type Tool = "select" | "point" | "segment" | "ray" | "line" | "polygon" | "circle" | "angle" | "text";
@@ -346,7 +347,8 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				commit(input.value);
 			}
 		});
-		return [label, problems, element("p", "hint", t("One element per line, in cm."))];
+		const [syntax, help] = textHelp(input);
+		return [label, syntax, problems, element("p", "hint", t("One element per line, in cm.")), help];
 	};
 
 	const partsView = (figure: FigureModel) => {
