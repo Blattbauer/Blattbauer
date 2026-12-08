@@ -3411,7 +3411,9 @@ body.dragging {
 }
 
 .image:hover .image-resize,
-.image.ProseMirror-selectednode .image-resize {
+.image.ProseMirror-selectednode .image-resize,
+.figure:hover .image-resize,
+.figure.ProseMirror-selectednode .image-resize {
 	opacity: 1;
 }
 
@@ -4439,6 +4441,18 @@ body.dragging {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;
 	border-radius: 4px;
+}
+
+.figure-canvas {
+	position: relative;
+}
+
+.figure-size {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0 0.4rem;
+	font-size: 0.85rem;
 }
 
 .figure-canvas:empty::after {

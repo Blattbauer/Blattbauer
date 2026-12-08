@@ -793,6 +793,7 @@ const german: Record<string, string> = {
 	"Rows": "Zeilen",
 	"Height": "Höhe",
 	"Height (cm)": "Höhe (cm)",
+	"Size (%)": "Größe (%)",
 	"Drag to resize": "Ziehen, um die Größe zu ändern",
 	"Image missing": "Bild fehlt",
 	"Drop an image here": "Bild hierher ziehen",

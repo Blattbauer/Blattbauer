@@ -192,6 +192,18 @@ const chartNames: Record<ChartType, string> = {
 	venn: "Venn diagram",
 };
 
+const minSize = 20;
+const maxSize = 300;
+const sizeStep = 10;
+
+const snapSize = (percent: number) => Math.min(maxSize, Math.max(minSize, Math.round(percent / sizeStep) * sizeStep));
+
+/** The source with its `size` line set to the percentage, or without one at 100 %. */
+function withSize(source: string, percent: number) {
+	const rest = removeLines(source, source.split("\n").flatMap((line, index) => /^size\b/.test(line.trim()) ? [index] : []));
+	return percent === 100 ? rest : [`size ${percent}%`, ...rest ? [rest] : []].join("\n");
+}
+
 /** Draws the figure, or what is wrong with its text, which only the editor shows. */
 function showFigure(drawing: HTMLElement, errors: HTMLElement, figure: FigureModel, options: Parameters<typeof renderFigure>[1]) {
 	drawing.innerHTML = renderFigure(figure, options);
@@ -268,6 +280,38 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		return created;
 	});
 	bar.appendChild(button("figure-tool figure-enlarge", t("Edit larger"), () => openDialog())).append(icon("enlarge"));
+	const sizeLabel = bar.appendChild(element("label", "figure-size", `${t("Size")} `));
+	const sizeInput = sizeLabel.appendChild(element("input", "image-height"));
+	sizeInput.type = "number";
+	sizeInput.min = String(minSize);
+	sizeInput.max = String(maxSize);
+	sizeInput.step = String(sizeStep);
+	sizeInput.setAttribute("aria-label", t("Size (%)"));
+	sizeLabel.append(" %");
+	sizeInput.addEventListener("change", () => commit(withSize(source, snapSize(Number(sizeInput.value) || 100))));
+	const resize = element("span", "image-resize");
+	resize.title = t("Drag to resize");
+	resize.addEventListener("pointerdown", down => {
+		const svg = drawing.querySelector("svg");
+		if (!svg?.getBoundingClientRect().height) {
+			return;
+		}
+		down.preventDefault();
+		const { top, height } = svg.getBoundingClientRect();
+		const start = parseFigure(source).size;
+		let percent = Math.round(start * 100);
+		const move = (event: PointerEvent) => {
+			percent = snapSize(start * 100 * (event.clientY - top) / height);
+			render(withSize(source, percent));
+		};
+		const up = () => {
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+			commit(withSize(source, percent));
+		};
+		window.addEventListener("pointermove", move);
+		window.addEventListener("pointerup", up);
+	});
 	const done = button("figure-done", t("Done"), () => closeDialog());
 	done.textContent = t("Done");
 	dialogHead.append(element("h2", "", t("Edit figure")));
@@ -289,6 +333,10 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			selected = undefined;
 		}
 		showFigure(drawing, errors, figure, { handles: true, selected, margin: tool === "select" ? 0 : 1 });
+		if (drawing.querySelector("svg")) {
+			drawing.append(resize);
+		}
+		sizeInput.value = String(Math.round(figure.size * 100));
 		const svg = drawing.querySelector("svg");
 		if (svg && zoom !== 1) {
 			svg.style.width = `calc(${svg.getAttribute("width")} * ${zoom})`;
@@ -382,11 +430,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			const rest = removeLines(source, gridLines);
 			commit(chosen ? [chosen === "mm" ? "grid mm" : "grid", ...rest ? [rest] : []].join("\n") : rest);
 		});
-		const size = choice(t("Size"), "figure-size", ["50", "75", "100", "125", "150", "200"].map(percent => [percent, `${percent}%`]), String(Math.round(figure.size * 100)), chosen => {
-			const rest = removeLines(source, source.split("\n").flatMap((line, index) => /^size\b/.test(line.trim()) ? [index] : []));
-			commit(chosen === "100" ? rest : [`size ${chosen}%`, ...rest ? [rest] : []].join("\n"));
-		});
-		return [parts, grid, size, inspector(figure)];
+		return [parts, grid, inspector(figure)];
 	};
 
 	const inspector = (figure: FigureModel) => {
@@ -815,7 +859,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		},
 		stopEvent: (event: Event) => {
 			const target = event.target as Element;
-			return bar.contains(target) || !!target.closest?.(".figure-handle") || (tool !== "select" && drawing.contains(target));
+			return bar.contains(target) || target === resize || !!target.closest?.(".figure-handle") || (tool !== "select" && drawing.contains(target));
 		},
 		ignoreMutation: () => true,
 	};

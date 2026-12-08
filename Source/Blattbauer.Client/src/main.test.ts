@@ -1302,6 +1302,30 @@ describe("blocks menu", () => {
 		details.querySelector<HTMLButtonElement>(".figure-done")!.click();
 	});
 
+	it("sizes a figure in steps of 10 % with the size in its toolbar or by dragging its lower edge", () => {
+		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)\nB = (4, 3)\nsegment A B" } }, { type: "paragraph" }]);
+		editor.commands.setNodeSelection(0);
+		const figure = document.querySelector<HTMLElement>(".ProseMirror .figure")!;
+		const source = () => editor.getJSON().content![0].attrs!.source;
+		const size = figure.querySelector<HTMLInputElement>(".figure-tools .figure-size input")!;
+
+		size.value = "77";
+		size.dispatchEvent(new Event("change"));
+		expect(source()).toBe("size 80%\nA = (0, 0)\nB = (4, 3)\nsegment A B");
+
+		const svg = figure.querySelector(".figure-canvas svg")!;
+		svg.getBoundingClientRect = () => ({ top: 0, height: 100 }) as DOMRect;
+		figure.querySelector(".figure-canvas .image-resize")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientY: 100 }));
+		window.dispatchEvent(new MouseEvent("pointermove", { clientY: 150 }));
+		window.dispatchEvent(new MouseEvent("pointerup"));
+		expect(source()).toBe("size 120%\nA = (0, 0)\nB = (4, 3)\nsegment A B");
+		expect(size.value).toBe("120");
+
+		size.value = "100";
+		size.dispatchEvent(new Event("change"));
+		expect(source()).toBe("A = (0, 0)\nB = (4, 3)\nsegment A B");
+	});
+
 	it("keeps asking for a free text in a figure after the button is released, until Done", async () => {
 		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)" } }, { type: "paragraph" }]);
 		editor.commands.setNodeSelection(0);
