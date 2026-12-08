@@ -21,6 +21,16 @@ describe("solution switch", () => {
 	});
 });
 
+describe("print", () => {
+	it("hides the header of the sheet also with a name line, as the page margin prints it", () => {
+		const print = [...style.sheet!.cssRules].filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText === "print")
+			.flatMap(rule => [...rule.cssRules] as CSSStyleRule[]).findLast(rule => rule.selectorText === ".sheet-header")!.style;
+
+		expect(rules.some(rule => rule.selectorText === ".sheet-header:has(> .name-line)" && rule.style.display === "grid")).toBe(true);
+		expect([print.display, print.getPropertyPriority("display")]).toEqual(["none", "important"]);
+	});
+});
+
 describe("headings", () => {
 	it("take the header color of the sheet, and the blue of sheets without one", () => {
 		const colorOf = (header: string) => rules.find(rule => rule.selectorText.includes(`.sheet[data-header-color="${header}"] :is(`) && rule.selectorText.includes(".ProseMirror h2"))?.style.getPropertyValue("--text-color").trim();

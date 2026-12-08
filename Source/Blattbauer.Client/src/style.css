@@ -6370,9 +6370,9 @@ dialog {
 		box-shadow: none;
 	}
 
-	/* The page margin repeats the header on every page of its sheet. */
+	/* The page margin repeats the header on every page of its sheet. Wins over the grid of a header with a name line. */
 	.sheet-header {
-		display: none;
+		display: none !important;
 	}
 
 	.sheet.print-copy,
