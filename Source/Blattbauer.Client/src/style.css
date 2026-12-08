@@ -3411,7 +3411,9 @@ body.dragging {
 }
 
 .image:hover .image-resize,
-.image.ProseMirror-selectednode .image-resize {
+.image.ProseMirror-selectednode .image-resize,
+.figure:hover .image-resize,
+.figure.ProseMirror-selectednode .image-resize {
 	opacity: 1;
 }
 
@@ -4441,6 +4443,18 @@ body.dragging {
 	border-radius: 4px;
 }
 
+.figure-canvas {
+	position: relative;
+}
+
+.figure-size {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0 0.4rem;
+	font-size: 0.85rem;
+}
+
 .figure-canvas:empty::after {
 	content: attr(data-empty);
 	color: var(--muted);
@@ -4456,23 +4470,23 @@ body.dragging {
 .figure-shapes :is(line, polygon, path, circle) {
 	fill: none;
 	stroke: var(--ink);
-	stroke-width: 0.035;
+	stroke-width: calc(0.035px / var(--figure-size, 1));
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
 
 .figure-shapes .figure-arc {
-	stroke-width: 0.025;
+	stroke-width: calc(0.025px / var(--figure-size, 1));
 }
 
 .figure-shapes .figure-dashed,
 .figure-shapes [data-style="dashed"] :is(line, polygon, path, circle):not(.figure-fill, .figure-dot) {
-	stroke-dasharray: 0.15 0.1;
+	stroke-dasharray: calc(0.15px / var(--figure-size, 1)) calc(0.1px / var(--figure-size, 1));
 }
 
 .figure-shapes [data-style="dotted"] :is(line, polygon, path, circle):not(.figure-fill, .figure-dot) {
-	stroke-dasharray: 0 0.1;
-	stroke-width: 0.05;
+	stroke-dasharray: 0 calc(0.1px / var(--figure-size, 1));
+	stroke-width: calc(0.05px / var(--figure-size, 1));
 }
 
 .figure-shapes .figure-dot {
@@ -4526,35 +4540,35 @@ body.dragging {
 
 .figure-grid line {
 	stroke: #cfd6de;
-	stroke-width: 0.012;
+	stroke-width: calc(0.012px / var(--figure-size, 1));
 }
 
 /* The colours of the millimetre paper block. */
 .figure-grid[data-kind="mm"] line {
 	stroke: #f9e6d6;
-	stroke-width: 0.008;
+	stroke-width: calc(0.008px / var(--figure-size, 1));
 	print-color-adjust: exact;
 }
 
 .figure-grid[data-kind="mm"] .figure-half {
 	stroke: #f2cdad;
-	stroke-width: 0.012;
+	stroke-width: calc(0.012px / var(--figure-size, 1));
 }
 
 .figure-grid[data-kind="mm"] .figure-cm {
 	stroke: #e8ae80;
-	stroke-width: 0.016;
+	stroke-width: calc(0.016px / var(--figure-size, 1));
 }
 
 .figure-drawing text {
-	font-size: 0.42px;
+	font-size: calc(0.42px / var(--figure-size, 1));
 	fill: var(--ink);
 	text-anchor: middle;
 	dominant-baseline: central;
 }
 
 .figure-drawing .figure-point {
-	font-size: 0.36px;
+	font-size: calc(0.36px / var(--figure-size, 1));
 	fill: var(--sheet-accent);
 }
 
@@ -4578,7 +4592,7 @@ body.dragging {
 }
 
 .figure-drawing .figure-number {
-	font-size: 0.3px;
+	font-size: calc(0.3px / var(--figure-size, 1));
 }
 
 /* Gaps, formulas and answer lines in labels, laid out 100 times larger than the figure as figure.ts scales them down. */
@@ -4634,7 +4648,7 @@ body.dragging {
 }
 
 .figure-shapes .figure-mark {
-	stroke-width: 0.05;
+	stroke-width: calc(0.05px / var(--figure-size, 1));
 }
 
 .figure-shapes .figure-mark.figure-solution {
@@ -4653,7 +4667,7 @@ body.dragging {
 .figure-handle {
 	fill: white;
 	stroke: var(--accent);
-	stroke-width: 0.03;
+	stroke-width: calc(0.03px / var(--figure-size, 1));
 	cursor: grab;
 	opacity: 0;
 }
@@ -4680,7 +4694,7 @@ body.dragging {
 
 .figure-hits * {
 	fill: none;
-	stroke-width: 0.4;
+	stroke-width: calc(0.4px / var(--figure-size, 1));
 	pointer-events: stroke;
 	cursor: pointer;
 }

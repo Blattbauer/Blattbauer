@@ -44,6 +44,7 @@ function elements(): Help[] {
 		{ group: t("Angles"), keywords: ["right-angle"], name: t("Right angle"), args: [t("corner")], example: "right-angle A", about: t("Marks a corner of a triangle or polygon."), options: ["color", "solution"] },
 		{ group: t("Texts"), keywords: ["text"], name: t("Free text"), args: [t("(x, y) or point"), `"${t("text")}"`], example: `text (1, 2) "${t("Garden")}"`, about: t("A text anywhere in the figure."), options: ["color", "solution"] },
 		{ group: t("Texts"), keywords: ["grid"], name: t("Squared paper"), args: ["mm"], example: "grid", about: t("5 mm squares behind the figure, or millimetre paper with grid mm."), options: [] },
+		{ group: t("Texts"), keywords: ["size"], name: t("Size"), args: ["…%"], example: "size 75%", about: t("Prints the drawing smaller or larger, with labels and lines as they are."), options: [] },
 		{ group: coordinates, keywords: ["axes"], name: t("Coordinate system"), args: ["x=…", "y=…"], example: "axes x=-4..4 y=-2..6", about: t("Coordinates below it are in its units."), options: ["xunit", "yunit", "xname", "yname", "xnumbers", "ynumbers"] },
 		{ group: coordinates, keywords: ["graph"], name: t("Function graph"), args: ["y = …"], example: "graph y = 0.5x^2 - 1", about: t("The graph of a function on the axes above it."), options: lines },
 		{ group: coordinates, keywords: ["xtick", "ytick"], name: t("Tick"), args: [t("value"), `"${t("text")}"`], example: "xtick 0.5 \"½\"", about: t("A mark with a text on the x axis, or with ytick on the y axis."), options: ["solution"] },
