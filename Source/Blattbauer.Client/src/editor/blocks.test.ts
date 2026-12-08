@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { addTaskTitle, alignBlock, alignableAtCursor, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isAlignable, isStyleable, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, toggleTaskRestart, type Block } from "./blocks";
+import { addTaskTitle, alignBlock, alignableAtCursor, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isAlignable, isStyleable, pickedBlocks, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, togglePickedBlock, toggleTaskRestart, type Block } from "./blocks";
 import { canPutBesidePrevious, putBesidePrevious } from "./drag";
 import { extensions } from "./extensions";
 
@@ -371,5 +371,41 @@ describe("block tools", () => {
 		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
 		editor.commands.setNodeSelection(editor.state.doc.content.size - editor.state.doc.lastChild!.nodeSize);
 		expect(canPutBesidePrevious(editor, selectedBlock(editor)!)).toBe(false);
+	});
+
+	it("picks blocks with Ctrl+click in addition to the selected one and lets go of them on the next plain selection", () => {
+		load("A\n\nB\n\nC\n");
+		const ctrlClick = (index: number) => editor.view.dom.children[index].dispatchEvent(new MouseEvent("mousedown", { button: 0, ctrlKey: true, bubbles: true }));
+		selectFirst();
+
+		ctrlClick(2);
+		expect(pickedBlocks(editor).map(block => block.node.textContent)).toEqual(["A", "C"]);
+		ctrlClick(0);
+		expect(pickedBlocks(editor).map(block => block.node.textContent)).toEqual(["C"]);
+		ctrlClick(2);
+		ctrlClick(1);
+		expect(pickedBlocks(editor).map(block => block.node.textContent)).toEqual(["B"]);
+
+		selectFirst();
+		expect(pickedBlocks(editor)).toEqual([]);
+	});
+
+	it("keeps picked blocks when a plugin appends the trailing paragraph and lets go of them on an edit", () => {
+		load(":::task\nDo it.\n:::\n");
+
+		togglePickedBlock(editor, { pos: 0, node: editor.state.doc.child(0) });
+		expect(pickedBlocks(editor).map(block => block.node.type.name)).toEqual(["task"]);
+
+		editor.commands.insertContentAt(editor.state.doc.content.size, "More.");
+		expect(pickedBlocks(editor)).toEqual([]);
+	});
+
+	it("never picks a block together with a block inside it", () => {
+		load(":::task\nDo it.\n:::\n\nAfter.\n");
+		togglePickedBlock(editor, { pos: 1, node: editor.state.doc.child(0).child(0) });
+
+		togglePickedBlock(editor, { pos: 0, node: editor.state.doc.child(0) });
+
+		expect(pickedBlocks(editor).map(block => block.node.type.name)).toEqual(["task"]);
 	});
 });
