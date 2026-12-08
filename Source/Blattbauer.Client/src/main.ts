@@ -843,7 +843,8 @@ async function connect(settings: Settings) {
 	connection = settings;
 	setStatus(t("Opening the storage location…"), "busy");
 	try {
-		repository = await Repository.open(settings);
+		// The getting started worksheet stays behind unchanged, as a storage location with worksheets of its own does not need it.
+		repository = await Repository.open(settings, (["de", "en"] as const).map(gettingStarted));
 		currentFile = undefined;
 		if (!await repository.hasCommits() && (await repository.listWorksheets()).length === 0) {
 			const { file, markdown } = gettingStarted(language);
@@ -2267,10 +2268,6 @@ async function connectWith(settings: Settings, form: HTMLFormElement, error: HTM
 	form.inert = true;
 	try {
 		await Repository.check(settings);
-		if (browserOnly && (await repository!.listWorksheets()).length > 0 && !await Repository.isEmpty(settings)) {
-			error.textContent = t("This storage location already has content. Blattbauer can only move the worksheets from this browser into an empty one, so create a new, empty storage location on GitHub.");
-			return false;
-		}
 	} catch (failure) {
 		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location.");
 		return false;
