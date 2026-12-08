@@ -2984,7 +2984,8 @@ button > .stars {
 	--block-background: #fbeaf0;
 }
 
-.ProseMirror-selectednode:is(.box, .task, .column > *, .task-body > *, .ProseMirror > *) {
+.ProseMirror-selectednode:is(.box, .task, .column > *, .task-body > *, .ProseMirror > *),
+.picked-block {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;
 	border-radius: 4px;
@@ -6331,7 +6332,8 @@ dialog {
 		content: none;
 	}
 
-	.ProseMirror-selectednode {
+	.ProseMirror-selectednode,
+	.picked-block {
 		outline: none !important;
 	}
 

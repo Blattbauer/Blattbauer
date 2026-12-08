@@ -231,3 +231,48 @@ describe("dragging blocks", () => {
 		expect(markdown()).toBe("Text.\n\nLast.\n\n:::task\n| a | b |\n| --- | --- |\n| c | d |\n:::\n");
 	});
 });
+
+describe("dragging picked blocks", () => {
+	const together = (...items: DragItem[]): DragItem => ({ ...items[0], others: items.slice(1).map(item => ({ pos: item.pos!, node: item.node })) });
+
+	it("moves picked blocks together in the order of the worksheet", () => {
+		load("A\n\nB\n\nC\n\nD\n");
+
+		drag(together(blockAt(2), blockAt(0)), 200, 3 * rowHeight + 70);
+
+		expect(markdown()).toBe("B\n\nD\n\nA\n\nC\n");
+	});
+
+	it("puts picked blocks beside a block in one column", () => {
+		load("A\n\nB\n\nC\n");
+
+		drag(together(blockAt(0), blockAt(1)), width - 10, 2 * rowHeight + 40);
+
+		expect(markdown()).toBe(columns("C", "A\n\nB"));
+	});
+
+	it("takes along the columns whose blocks are all picked", () => {
+		load(columns("A", "B") + "\nC\n");
+
+		drag(together(blockAt(0, 0, 0), blockAt(0, 1, 0)), 200, rowHeight + 70);
+
+		expect(markdown()).toBe("C\n\nA\n\nB\n");
+	});
+
+	it("puts picked blocks above or below a row only if the worksheet can hold them all", () => {
+		load(":::task\nDo.\n\n1. a\n2. b\n:::\n\nZ\n\nW\n");
+		const subtasks = blockAt(0, 1);
+
+		drag(together(subtasks, blockAt(1)), 200, 2 * rowHeight + 70);
+
+		expect(markdown()).toBe(":::task\nDo.\n\n1. a\n2. b\n:::\n\nZ\n\nW\n");
+	});
+
+	it("leaves the worksheet alone when picked blocks are dropped onto one of them", () => {
+		load("A\n\nB\n\nC\n");
+
+		drag(together(blockAt(0), blockAt(2)), 200, 2 * rowHeight + 20);
+
+		expect(markdown()).toBe("A\n\nB\n\nC\n");
+	});
+});

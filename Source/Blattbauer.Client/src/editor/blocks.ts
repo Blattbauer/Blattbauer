@@ -1,8 +1,9 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { type BlockStyle, boxBlocks, styleKeys } from "../format/markdown";
-import { enableDrag } from "./drag";
+import { contains, enableDrag, type Place } from "./drag";
 
 export type { BlockStyle };
 
@@ -244,6 +245,76 @@ export const ColumnsCleanup = Extension.create({
 	},
 });
 
+/** Undefined until the first pick after a selection, which takes along the selected block. */
+const pickedKey = new PluginKey<number[] | undefined>("pickedBlocks");
+
+/** The blocks picked with Ctrl+click, in the order of the worksheet. */
+export const pickedBlocks = (editor: Editor): Place[] =>
+	(pickedKey.getState(editor.state) ?? []).map(pos => ({ pos, node: editor.state.doc.nodeAt(pos)! }));
+
+/** Ctrl+click on a Mac opens the context menu, so there it is Cmd+click, as in ProseMirror. */
+export const isPickClick = (event: MouseEvent) => /Mac|iPhone|iPad/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
+
+/**
+ * Picks a block in addition to the selected one, or lets go of it if it is picked already. A block and a block inside it
+ * are never picked together, as moving the one moves the other.
+ */
+export function togglePickedBlock(editor: Editor, block: Place) {
+	const picked = pickedBlocks(editor);
+	const selected = selectedBlock(editor);
+	if (pickedKey.getState(editor.state) === undefined && selected) {
+		picked.push(selected);
+	}
+	const next = picked.some(place => place.pos === block.pos)
+		? picked.filter(place => place.pos !== block.pos)
+		: [...picked.filter(place => !contains(place, block.pos) && !contains(block, place.pos)), block];
+	editor.view.dispatch(editor.state.tr.setMeta(pickedKey, next.map(place => place.pos).sort((a, b) => a - b)));
+}
+
+/**
+ * Picks blocks to move together. Changes that plugins append, like the trailing paragraph, keep them;
+ * any other change of the worksheet or the selection lets go of them.
+ */
+export const PickedBlocks = Extension.create({
+	name: "pickedBlocks",
+	addProseMirrorPlugins() {
+		const editor = this.editor;
+		return [new Plugin<number[] | undefined>({
+			key: pickedKey,
+			state: {
+				init: () => undefined,
+				apply: (tr, picked) => {
+					if (tr.getMeta(pickedKey)) {
+						return tr.getMeta(pickedKey);
+					}
+					if (tr.getMeta("appendedTransaction")) {
+						return picked?.flatMap(pos => {
+							const mapped = tr.mapping.mapResult(pos, 1);
+							return mapped.deleted ? [] : [mapped.pos];
+						});
+					}
+					return tr.docChanged || tr.selectionSet ? undefined : picked;
+				},
+			},
+			props: {
+				decorations: state => DecorationSet.create(state.doc, (pickedKey.getState(state) ?? []).map(pos =>
+					Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { class: "picked-block" }))),
+				handleDOMEvents: {
+					mousedown: (_, event) => {
+						const block = isPickClick(event) && event.button === 0 && blockAt(editor, event.target as Node);
+						if (!block) {
+							return false;
+						}
+						event.preventDefault();
+						togglePickedBlock(editor, block);
+						return true;
+					},
+				},
+			},
+		})];
+	},
+});
+
 /**
  * Shows a handle next to the block under the mouse, which selects the block on a click and moves it
  * on a drag, and a toolbar for the selected block or else the block the cursor is in, so its actions
@@ -274,15 +345,19 @@ export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLE
 	});
 	const current = () => hovered && blockAt(editor, hovered.dom);
 	handle.addEventListener("mousedown", event => event.preventDefault());
-	handle.addEventListener("click", () => {
+	handle.addEventListener("click", event => {
 		const block = current();
-		if (block) {
+		if (block && isPickClick(event)) {
+			togglePickedBlock(editor, block);
+		} else if (block) {
 			editor.chain().setNodeSelection(block.pos).focus().run();
 		}
 	});
 	enableDrag(handle, editor, sheet, () => {
 		const block = current();
-		return block && { node: block.node, pos: block.pos, label: labelOf(block.node) };
+		const picked = pickedBlocks(editor);
+		const others = block && picked.some(place => place.pos === block.pos) ? picked.filter(place => place.pos !== block.pos) : undefined;
+		return block && { node: block.node, pos: block.pos, label: labelOf(block.node), others };
 	});
 	const update = () => {
 		const block = selectedBlock(editor) ?? blockAtCursor(editor);

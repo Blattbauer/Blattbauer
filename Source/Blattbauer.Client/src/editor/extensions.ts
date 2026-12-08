@@ -11,7 +11,7 @@ import katex from "katex";
 import { renderSVG } from "uqr";
 import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
 import { type Language, language, sheetLanguage, t } from "../i18n";
-import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
+import { ColumnsCleanup, lastPointsLabel, PickedBlocks, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
 import { icon, setAttrs, setData, toggleButtons, trackPointer } from "./dom";
 import { seededRandom } from "./exercise-generator";
@@ -2389,6 +2389,7 @@ export const extensions = [
 	Column,
 	Columns,
 	ColumnsCleanup,
+	PickedBlocks,
 	EmptyFirstLine,
 	Lines,
 	PageBreak,
