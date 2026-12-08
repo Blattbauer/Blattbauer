@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
-import { afterAll, describe, expect, it } from "vitest";
+import git from "isomorphic-git";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { GitServer, token } from "../test/git-server";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
@@ -63,6 +64,50 @@ describe("connecting", () => {
 
 		expect(server.show(name, "tried.md")).toBe("# Tried\n");
 		expect((await connected.history("tried.md")).map(version => version.message)).toEqual(["Update tried.md"]);
+	});
+
+	it("adds the worksheets tried in this browser to a repository with worksheets of its own, leaving the unchanged getting started worksheet behind", async () => {
+		const browser = { url: "", token: "", name: "Blattbauer", email: "" };
+		const local = await Repository.open(browser);
+		await local.write("first-steps.md", "# First steps\n");
+		await local.write("tried.md", "# Tried\n![](/images/drawing.png)\n");
+		await local.write("images/drawing.png", new Uint8Array([1, 2, 3]));
+		await local.write("Physics/levers.md", "# My levers\n");
+		await local.write("same.md", "# Same\n");
+		await local.commit("Update worksheets");
+		const { name, settings } = newRepository();
+		server.commit(name, "Physics/levers.md", "# Their levers\n");
+		server.commit(name, "same.md", "# Same\n");
+
+		const connected = await Repository.open(settings, [{ file: "first-steps.md", markdown: "# First steps\n" }]);
+		await connected.sync();
+
+		expect(server.show(name, "tried.md")).toBe("# Tried\n![](/images/drawing.png)\n");
+		expect(server.show(name, "images/drawing.png")).toBeDefined();
+		expect(server.show(name, "Physics/levers.md"), "a worksheet of the repository is never replaced").toBe("# Their levers\n");
+		expect(server.show(name, "Physics/levers-2.md")).toBe("# My levers\n");
+		expect(server.show(name, "same-2.md"), "the same worksheet is not added twice").toBeUndefined();
+		expect(server.show(name, "first-steps.md")).toBeUndefined();
+		expect((await connected.history("tried.md")).map(version => version.message)).toEqual(["Add the worksheets from this browser"]);
+	});
+
+	it("keeps the worksheets tried in this browser when the repository cannot be cloned, so connecting again adds them", async () => {
+		const browser = { url: "", token: "", name: "Blattbauer", email: "" };
+		const local = await Repository.open(browser);
+		await local.write("tried.md", "# Tried\n");
+		await local.commit("Update tried.md");
+		const { name, settings } = newRepository();
+		server.commit(name, "other.md", "# Other\n");
+		const clone = vi.spyOn(git, "clone").mockRejectedValueOnce(new Error("Offline"));
+
+		await expect(Repository.open(settings)).rejects.toThrow("Offline");
+		expect(await (await Repository.open(browser)).listWorksheets()).toEqual(["tried.md"]);
+		clone.mockRestore();
+		const connected = await Repository.open(settings);
+		await connected.sync();
+
+		expect(server.show(name, "tried.md")).toBe("# Tried\n");
+		expect(server.show(name, "other.md")).toBe("# Other\n");
 	});
 
 	it("tells whether a repository has no commits yet", async () => {

@@ -31,6 +31,10 @@ const namedTrailer = "Blattbauer-Version";
 const namedFile = (message: string) => new RegExp(`^(?:${namedTrailer}|Heftrand-Version): (.+)$`, "m").exec(message)?.[1];
 
 const dir = "/repo";
+const isWorksheet = (file: string) => {
+	const name = file.split("/").at(-1)!;
+	return name.endsWith(".md") && name.toLowerCase() !== "readme.md" && name !== packageFile;
+};
 /** Stands for the repository address while the worksheets are kept only in this browser, which settings without an address ask for. */
 const browserOnly = "browser-only";
 const corsProxy = `${location.origin}/git-proxy`;
@@ -79,8 +83,10 @@ export class Repository {
 	 * A clone counts only once it is complete: a failed clone leaves a repository on `master` behind,
 	 * because the browser file system cannot remove it, and work committed there would go to the wrong branch.
 	 * Settings without an address keep the worksheets only in this browser; connecting an empty repository later keeps them and their history.
+	 * A repository with commits of its own cannot take that history, so the files from this browser are added to it as a new version instead,
+	 * all but the worksheets in `leftBehind` while they are unchanged.
 	 */
-	static async open(settings: Settings): Promise<Repository> {
+	static async open(settings: Settings, leftBehind: { file: string; markdown: string }[] = []): Promise<Repository> {
 		const fs = new LightningFS("blattbauer");
 		const repository = new Repository(fs, settings);
 		const url = await repository.config("blattbauer.url");
@@ -92,6 +98,7 @@ export class Repository {
 			await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
 			return repository;
 		}
+		const tried = url === browserOnly ? await repository.readFiles(leftBehind) : new Map<string, Uint8Array>();
 		const wipe = async () => {
 			fs.init("blattbauer", { wipe: true });
 			await repository.pfs.mkdir(dir).catch(() => undefined);
@@ -107,6 +114,13 @@ export class Repository {
 		} catch (error) {
 			await wipe();
 			if (!(error instanceof Errors.NotFoundError) && !(error instanceof Errors.EmptyServerResponseError)) {
+				if (tried.size > 0) {
+					// Back into this browser, so a clone that failed, for example offline, loses nothing; connecting again adds them.
+					await git.init({ fs, dir, defaultBranch: "main" });
+					await git.setConfig({ fs, dir, path: "blattbauer.url", value: browserOnly });
+					await repository.addFiles(tried);
+					await repository.commit("Keep the worksheets from this browser");
+				}
 				throw error;
 			}
 			await git.init({ fs, dir, defaultBranch: "main" });
@@ -116,7 +130,55 @@ export class Repository {
 			await git.writeRef({ fs, dir, ref: "HEAD", value: "refs/heads/main", symbolic: true, force: true });
 		}
 		await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
+		if (tried.size > 0) {
+			await repository.addFiles(tried);
+			await repository.commit("Add the worksheets from this browser");
+		}
 		return repository;
+	}
+
+	/** Reads all files but the hidden ones and the worksheets in `leftBehind` while they are unchanged. */
+	private async readFiles(leftBehind: { file: string; markdown: string }[], folder = "", files = new Map<string, Uint8Array>()): Promise<Map<string, Uint8Array>> {
+		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
+			const file = folder ? `${folder}/${name}` : name;
+			if (name.startsWith(".")) {
+				continue;
+			}
+			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
+				await this.readFiles(leftBehind, file, files);
+				continue;
+			}
+			const content = await this.pfs.readFile(`${dir}/${file}`) as Uint8Array;
+			if (!leftBehind.some(worksheet => worksheet.file === file && worksheet.markdown === new TextDecoder().decode(content))) {
+				files.set(file, content);
+			}
+		}
+		return files;
+	}
+
+	/**
+	 * Adds files without replacing any: a worksheet whose name a different one has already gets a number.
+	 * Other files that exist already stay, as an image's name stands for its content, and a folder's package keeps its own order.
+	 */
+	private async addFiles(files: Map<string, Uint8Array>) {
+		for (const [file, content] of files) {
+			const existing = await this.pfs.readFile(`${dir}/${file}`).catch(() => undefined) as Uint8Array | undefined;
+			if (!existing) {
+				await this.write(file, content);
+			} else if (isWorksheet(file) && new TextDecoder().decode(existing) !== new TextDecoder().decode(content)) {
+				await this.write(await this.unusedName(file), content);
+			}
+		}
+	}
+
+	private async unusedName(file: string): Promise<string> {
+		const base = file.slice(0, -".md".length);
+		for (let number = 2; ; number++) {
+			const candidate = `${base}-${number}.md`;
+			if (!await this.pfs.stat(`${dir}/${candidate}`).then(() => true, () => false)) {
+				return candidate;
+			}
+		}
 	}
 
 	private async config(path: string): Promise<string | undefined> {
@@ -137,7 +199,7 @@ export class Repository {
 			}
 			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
 				files.push(...await this.listWorksheets(file));
-			} else if (name.endsWith(".md") && name.toLowerCase() !== "readme.md" && name !== packageFile) {
+			} else if (isWorksheet(name)) {
 				files.push(file);
 			}
 		}
