@@ -30,7 +30,7 @@ vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 		"/github-app/token": { access_token: token, expires_in: 28800, refresh_token: `ghr_${tokenRequests.length}` },
 		"https://api.github.com/user": { id: 42, login: "teacher", name: "Ada Teacher", email: null },
 		"https://api.github.com/user/installations?per_page=100": { installations: [{ id: 7 }] },
-		"https://api.github.com/user/installations/7/repositories?per_page=100": { repositories: [{ html_url: url }] },
+		"https://api.github.com/user/installations/7/repositories?per_page=100": { repositories: [{ html_url: url, permissions: { push: true } }] },
 	};
 	return address in api ? json(api[address]) : realFetch(input, init);
 });
