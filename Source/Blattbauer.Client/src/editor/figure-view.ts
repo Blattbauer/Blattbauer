@@ -3,7 +3,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
 import { addLines, angleAt, angleSpan, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import type { ChartType } from "./chart";
-import { icon as iconOf } from "./dom";
+import { icon as iconOf, trackPointer } from "./dom";
 import { element, textHelp } from "./figure-help";
 import { editValue } from "./popover";
 
@@ -644,18 +644,14 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				render();
 			}
 		};
-		const up = () => {
-			window.removeEventListener("pointermove", move);
-			window.removeEventListener("pointerup", up);
+		trackPointer(move, () => {
 			if (source !== original) {
 				selected = line;
 				commit(source);
 			} else {
 				choose(line);
 			}
-		};
-		window.addEventListener("pointermove", move);
-		window.addEventListener("pointerup", up);
+		});
 	};
 
 	drawing.addEventListener("pointerdown", down => {
@@ -708,18 +704,14 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			}
 			render();
 		};
-		const up = () => {
-			window.removeEventListener("pointermove", move);
-			window.removeEventListener("pointerup", up);
+		trackPointer(move, () => {
 			if (source !== original) {
 				commit(source);
 			} else {
 				selected = start ? start.line : rayLine;
 				render();
 			}
-		};
-		window.addEventListener("pointermove", move);
-		window.addEventListener("pointerup", up);
+		});
 	});
 
 	/** Escape puts the drawing tool away before the editor gets to deselect the figure. */

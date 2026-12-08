@@ -13,7 +13,7 @@ import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type Grading
 import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
-import { icon, setAttrs, setData } from "./dom";
+import { icon, setAttrs, setData, trackPointer } from "./dom";
 import { seededRandom } from "./exercise-generator";
 import { imageUrl, pickImageFor } from "./images";
 import { Exercises } from "./exercises";
@@ -340,13 +340,7 @@ export const Columns = Node.create({
 					widths = widths.map((width, column) => column === index ? left : column === index + 1 ? pair - left : width);
 					show();
 				};
-				const up = () => {
-					window.removeEventListener("pointermove", move);
-					window.removeEventListener("pointerup", up);
-					setAttrs(editor, getPos, { widths });
-				};
-				window.addEventListener("pointermove", move);
-				window.addEventListener("pointerup", up);
+				trackPointer(move, () => setAttrs(editor, getPos, { widths }));
 			};
 			render(node);
 			return {
@@ -492,15 +486,11 @@ function imageResizeHandle(parent: HTMLElement, img: HTMLImageElement, editor: E
 			onMove?.();
 			img.style.height = `${cm}cm`;
 		};
-		const up = () => {
-			window.removeEventListener("pointermove", move);
-			window.removeEventListener("pointerup", up);
+		trackPointer(move, () => {
 			if (cm) {
 				setAttrs(editor, getPos, { height: cm, ...attrs });
 			}
-		};
-		window.addEventListener("pointermove", move);
-		window.addEventListener("pointerup", up);
+		});
 	});
 	return resize;
 }

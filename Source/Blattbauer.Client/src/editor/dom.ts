@@ -15,6 +15,17 @@ export function setData(element: HTMLElement, key: string, value: string | null 
 	}
 }
 
+/** Follows a pointer drag on the window until the pointer is released. */
+export function trackPointer(move: (event: PointerEvent) => void, up: () => void) {
+	const release = () => {
+		window.removeEventListener("pointermove", move);
+		window.removeEventListener("pointerup", release);
+		up();
+	};
+	window.addEventListener("pointermove", move);
+	window.addEventListener("pointerup", release);
+}
+
 export function icon(name: string) {
 	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	svg.setAttribute("class", "icon");
