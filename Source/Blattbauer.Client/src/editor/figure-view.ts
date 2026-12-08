@@ -292,6 +292,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 	const resize = element("span", "image-resize");
 	resize.title = t("Drag to resize");
 	resize.addEventListener("pointerdown", down => {
+		down.stopPropagation();
 		const svg = drawing.querySelector("svg");
 		if (!svg?.getBoundingClientRect().height) {
 			return;
