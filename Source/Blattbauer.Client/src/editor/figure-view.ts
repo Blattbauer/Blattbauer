@@ -301,17 +301,10 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		const { top, height } = svg.getBoundingClientRect();
 		const start = parseFigure(source).size;
 		let percent = Math.round(start * 100);
-		const move = (event: PointerEvent) => {
+		trackPointer(event => {
 			percent = snapSize(start * 100 * (event.clientY - top) / height);
 			render(withSize(source, percent));
-		};
-		const up = () => {
-			window.removeEventListener("pointermove", move);
-			window.removeEventListener("pointerup", up);
-			commit(withSize(source, percent));
-		};
-		window.addEventListener("pointermove", move);
-		window.addEventListener("pointerup", up);
+		}, () => commit(withSize(source, percent)));
 	});
 	const done = button("figure-done", t("Done"), () => closeDialog());
 	done.textContent = t("Done");
