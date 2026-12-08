@@ -2175,40 +2175,55 @@ element("sign-in-github").addEventListener("click", async () => {
 	rememberReturn();
 	location.assign(await signInUrl(gitHubApp!));
 });
-element("install-link").addEventListener("click", rememberReturn);
-
-/** Lists the storage locations the app is installed on, with the name and email of the GitHub account unless a connection already has its own. */
-async function listRepositories() {
+/**
+ * Lists the storage locations the app is installed on, with the name and email of the GitHub account unless a connection already has its own.
+ * Listing again, after installing the app, keeps the choice and what the teacher typed.
+ */
+async function listRepositories(again = false) {
 	const { token } = signedIn()!;
 	const list = element("repository-list");
 	const error = element("repository-error");
-	list.replaceChildren();
-	error.textContent = t("Looking for your storage locations…");
+	const chosen = list.querySelector<HTMLInputElement>("input:checked")?.value;
+	if (!again) {
+		list.replaceChildren();
+		error.textContent = t("Looking for your storage locations…");
+	}
 	try {
 		const [user, urls] = await Promise.all([account(token), repositories(token)]);
 		const stored = readSettings();
-		(repositoryForm.elements.namedItem("name") as HTMLInputElement).value = stored?.url ? stored.name : user.name;
-		(repositoryForm.elements.namedItem("email") as HTMLInputElement).value = stored?.url ? stored.email : user.email;
+		if (!again) {
+			(repositoryForm.elements.namedItem("name") as HTMLInputElement).value = stored?.url ? stored.name : user.name;
+			(repositoryForm.elements.namedItem("email") as HTMLInputElement).value = stored?.url ? stored.email : user.email;
+		}
 		list.replaceChildren(...urls.map(url => {
 			const label = document.createElement("label");
 			const radio = Object.assign(document.createElement("input"), { type: "radio", name: "url", value: url, required: true });
-			radio.checked = url === stored?.url || urls.length === 1;
+			radio.checked = url === (chosen ?? stored?.url) || urls.length === 1;
 			label.append(radio, url.replace("https://github.com/", ""));
 			return label;
 		}));
 		element("repository-intro").textContent = urls.length
 			? t("Choose your storage location.")
-			: t("Blattbauer is not installed on any storage location yet. Install it on GitHub and choose your storage location there.");
+			: t("Blattbauer is not installed on any storage location yet. Install it on GitHub, then come back to this tab.");
 		const install = element<HTMLAnchorElement>("install-link");
 		install.href = installUrl(gitHubApp!, user);
 		install.textContent = urls.length ? t("Storage location missing? Install Blattbauer on it") : t("Install Blattbauer on your storage location");
 		element<HTMLButtonElement>("repository-submit").disabled = !urls.length;
 		error.textContent = "";
-		focusConnectionStep();
+		if (!again) {
+			focusConnectionStep();
+		}
 	} catch (failure) {
 		error.textContent = describe(failure);
 	}
 }
+
+// GitHub's install page opens in a tab of its own, as GitHub does not always come back after installing, so the list is read again on returning to this one.
+document.addEventListener("visibilitychange", () => {
+	if (document.visibilityState === "visible" && !repositoryForm.hidden && signedIn()) {
+		void listRepositories(true);
+	}
+});
 
 element("try-first").addEventListener("click", () => {
 	const settings: Settings = { url: "", token: "", name: "Blattbauer", email: "" };
@@ -2372,5 +2387,9 @@ void loadApp().then(async app => {
 	if (signedIn()) {
 		openSettings(true);
 		await listRepositories();
+	} else if (gitHubAnswer?.has("installation_id")) {
+		// GitHub comes back from installing in the tab the install page opened in, which does not know the sign-in of the tab the teacher came from.
+		element("installed").hidden = false;
+		openSettings();
 	}
 });

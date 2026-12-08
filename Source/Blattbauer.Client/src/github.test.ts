@@ -107,11 +107,16 @@ describe("the GitHub account", () => {
 		expect(new Headers(fetched.mock.calls[0][1]!.headers).get("Authorization")).toBe("Bearer ghu_1");
 	});
 
-	it("lists the repositories of every installation of the app", async () => {
+	it("lists the repositories of every installation of the app that the teacher may write to", async () => {
 		fakeApi({
 			"/user/installations?per_page=100": { installations: [{ id: 1 }, { id: 2 }] },
-			"/user/installations/1/repositories?per_page=100": { repositories: [{ html_url: "https://github.com/teacher/worksheets" }] },
-			"/user/installations/2/repositories?per_page=100": { repositories: [{ html_url: "https://github.com/school/maths" }] },
+			"/user/installations/1/repositories?per_page=100": { repositories: [{ html_url: "https://github.com/teacher/worksheets", permissions: { push: true } }] },
+			"/user/installations/2/repositories?per_page=100": {
+				repositories: [
+					{ html_url: "https://github.com/school/maths", permissions: { push: true } },
+					{ html_url: "https://github.com/school/archive", permissions: { push: false } },
+				],
+			},
 		});
 
 		await expect(repositories("ghu_1")).resolves.toEqual(["https://github.com/school/maths", "https://github.com/teacher/worksheets"]);

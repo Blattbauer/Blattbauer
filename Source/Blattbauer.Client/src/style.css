@@ -5789,11 +5789,27 @@ dialog {
 	margin-top: 0.4rem;
 }
 
+.settings .hint a {
+	color: var(--accent);
+}
+
+.repository-list {
+	margin-bottom: 1rem;
+}
+
 .repository-list label {
 	flex-direction: row;
 	align-items: center;
 	gap: 0.5rem;
 	margin-bottom: 0.4rem;
+}
+
+/* Without the padding and border of the text fields, so the focus ring fits the round button. */
+.repository-list input {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	accent-color: var(--accent);
 }
 
 .token-steps {

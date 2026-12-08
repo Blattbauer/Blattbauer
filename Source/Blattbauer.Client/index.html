@@ -579,6 +579,7 @@
 			</span>
 		</fieldset>
 		<h3>Storage location</h3>
+		<p id="installed" hidden>Blattbauer is installed. Close this tab and choose your storage location in the Blattbauer tab you came from.</p>
 		<div id="first-start" class="start-choice">
 			<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub. You can also try it first without one.</p>
 			<button id="try-first" class="primary">Try it first</button>
@@ -640,7 +641,7 @@
 		<form id="repository-form" hidden>
 			<p id="repository-intro">Choose your storage location.</p>
 			<div id="repository-list" class="repository-list"></div>
-			<p class="hint"><a id="install-link" href="https://github.com/apps">Storage location missing? Install Blattbauer on it</a></p>
+			<p class="hint"><a id="install-link" href="https://github.com/apps" target="_blank" rel="noopener">Storage location missing? Install Blattbauer on it</a></p>
 			<p>Blattbauer writes your name and email into every version it saves.</p>
 			<label>Your name<input name="name" required></label>
 			<label>Your email<input name="email" type="email" required></label>

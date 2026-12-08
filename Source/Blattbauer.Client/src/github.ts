@@ -112,10 +112,13 @@ export async function account(token: string): Promise<Account> {
 	return { id: user.id, name: user.name || user.login, email: user.email || `${user.id}+${user.login}@users.noreply.github.com` };
 }
 
-/** The addresses of the repositories the teacher installed the app on, which are the only ones its token can reach. */
+/**
+ * The addresses of the repositories with the app that the teacher may write to, which are the only ones Blattbauer can save into.
+ * GitHub also lists those with the app installed by someone else where the teacher may only read.
+ */
 export async function repositories(token: string): Promise<string[]> {
 	const { installations } = await get<{ installations: { id: number }[] }>(token, "/user/installations?per_page=100");
 	const lists = await Promise.all(installations.map(installation =>
-		get<{ repositories: { html_url: string }[] }>(token, `/user/installations/${installation.id}/repositories?per_page=100`)));
-	return lists.flatMap(list => list.repositories.map(repository => repository.html_url)).sort();
+		get<{ repositories: { html_url: string; permissions?: { push?: boolean } }[] }>(token, `/user/installations/${installation.id}/repositories?per_page=100`)));
+	return lists.flatMap(list => list.repositories.filter(repository => repository.permissions?.push).map(repository => repository.html_url)).sort();
 }
