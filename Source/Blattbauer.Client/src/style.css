@@ -4731,6 +4731,7 @@ body.dragging {
 }
 
 .figure-tools {
+	flex-wrap: wrap;
 	gap: 2px;
 	width: fit-content;
 	margin-bottom: 0.4rem;
@@ -4769,7 +4770,7 @@ body.dragging {
 	width: fit-content;
 	margin: 0.4rem 0 0;
 	padding: 0.25rem 0.7rem;
-	border-radius: 999px;
+	border-radius: 0.85rem;
 	background: var(--ink);
 	color: white;
 	font-size: 0.8rem;

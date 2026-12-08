@@ -1139,9 +1139,10 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				.sort((a, b) => preference(a, sum) - preference(b, sum))];
 		/** Above a number line the name clears the mark, below it also the numbers. */
 		const reach = !marked ? 0 : nameBelow ? 0.55 : 0.2;
+		const gap = options.handles ? handleRadius + labelGap : labelGap;
 		text(name, "figure-point", (w, h) => directions.map(degrees => {
 			const direction = unit(degrees);
-			const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap + reach) / Math.abs(direction.y));
+			const distance = Math.min((w + gap) / Math.abs(direction.x), (h + gap + reach) / Math.abs(direction.y));
 			return { x: point.x + direction.x * distance, y: point.y + direction.y * distance };
 		}));
 	}
@@ -1202,8 +1203,10 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 /** A handle to drag, with an invisible larger grip around it that is easier to hit. */
 function handle(classes: string, data: string, at: { x: number; y: number }) {
 	const circle = (more: string, r: number) => `<circle class="figure-handle${more}${classes}" ${data} cx="${n(at.x)}" cy="${n(-at.y)}" r="${r}"/>`;
-	return [circle(" figure-grip", 0.3), circle("", 0.14)];
+	return [circle(" figure-grip", 0.3), circle("", handleRadius)];
 }
+
+const handleRadius = 0.14;
 
 /** A label's centre and half its width and height. */
 type Box = { x: number; y: number; w: number; h: number };
