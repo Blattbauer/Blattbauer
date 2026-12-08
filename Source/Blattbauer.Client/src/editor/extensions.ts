@@ -13,6 +13,8 @@ import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type Grading
 import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
+import { icon, setAttrs, setData } from "./dom";
+import { seededRandom } from "./exercise-generator";
 import { imageUrl, pickImageFor } from "./images";
 import { Exercises } from "./exercises";
 import { Figure } from "./figure-view";
@@ -22,13 +24,6 @@ import { editValue, editValueAndWidth, type EditOptions } from "./popover";
 import { StampCard } from "./stamp-card";
 
 type GetPos = () => number | undefined;
-
-function setAttrs(editor: Editor, getPos: GetPos, attrs: Record<string, unknown>) {
-	const pos = getPos();
-	if (pos !== undefined) {
-		editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)?.attrs, ...attrs }));
-	}
-}
 
 /** Border, background and pattern of a block, shown through data attributes that the style sheet draws. */
 const styleAttributes = () => Object.fromEntries(styleKeys.map(key => [key, {
@@ -127,11 +122,7 @@ export const Task = Node.create({
 				dom.toggleAttribute("data-restart", current.attrs.restart);
 				stars.dataset.difficulty = String(current.attrs.difficulty);
 				for (const key of styleKeys) {
-					if (current.attrs[key]) {
-						dom.dataset[key] = current.attrs[key];
-					} else {
-						delete dom.dataset[key];
-					}
+					setData(dom, key, current.attrs[key]);
 				}
 			};
 			render(node);
@@ -400,9 +391,7 @@ export const Lines = Node.create({
 				button.className = "icon-button";
 				button.title = t({ lines: "Writing lines", grid: "Grid", mm: "Millimetre paper", space: "Empty space" }[kind]);
 				button.dataset.kind = kind;
-				const icon = button.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
-				icon.classList.add("icon");
-				icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", `#i-${kind}`);
+				button.appendChild(icon(kind));
 				button.addEventListener("mousedown", event => event.preventDefault());
 				button.addEventListener("click", () => {
 					const rows = Math.round(current.attrs.rows * rowHeights[current.attrs.kind as keyof typeof rowHeights] / rowHeights[kind]);
@@ -453,6 +442,25 @@ export const PageBreak = Node.create({
 /** CSS fixes 1 in at 96 px, so a dragged distance converts to the cm that get printed. */
 const pixelsPerCm = 96 / 2.54;
 
+function alignTools(tools: HTMLElement, editor: Editor, getPos: GetPos) {
+	const buttons = (["left", "center", "right"] as const).map(align => {
+		const button = tools.appendChild(document.createElement("button"));
+		button.type = "button";
+		button.className = "icon-button";
+		button.title = t({ left: "Align left", center: "Center", right: "Align right" }[align]);
+		button.dataset.align = align;
+		button.appendChild(icon(`align-${align}`));
+		button.addEventListener("mousedown", event => event.preventDefault());
+		button.addEventListener("click", () => setAttrs(editor, getPos, { align: align === "left" ? null : align }));
+		return button;
+	});
+	return (align: string | null) => {
+		for (const button of buttons) {
+			button.setAttribute("aria-pressed", String(button.dataset.align === (align ?? "left")));
+		}
+	};
+}
+
 export const Image = Node.create({
 	name: "image",
 	group: "block",
@@ -488,19 +496,7 @@ export const Image = Node.create({
 			const tools = dom.appendChild(document.createElement("span"));
 			tools.className = "image-tools";
 			tools.contentEditable = "false";
-			const alignButtons = (["left", "center", "right"] as const).map(align => {
-				const button = tools.appendChild(document.createElement("button"));
-				button.type = "button";
-				button.className = "icon-button";
-				button.title = t({ left: "Align left", center: "Center", right: "Align right" }[align]);
-				button.dataset.align = align;
-				const icon = button.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
-				icon.classList.add("icon");
-				icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", `#i-align-${align}`);
-				button.addEventListener("mousedown", event => event.preventDefault());
-				button.addEventListener("click", () => setAttrs(editor, getPos, { align: align === "left" ? null : align }));
-				return button;
-			});
+			const showAlign = alignTools(tools, editor, getPos);
 			const heightLabel = tools.appendChild(document.createElement("label"));
 			heightLabel.title = t("Height (cm)");
 			heightLabel.append(t("Height"), " ");
@@ -541,14 +537,8 @@ export const Image = Node.create({
 				placeholder.style.height = cm ? `${cm}cm` : "";
 				missing.textContent = current.attrs.src ? [t("Image missing"), current.attrs.src.split("/").pop()].filter(Boolean).join("\n") : t("Drop an image here");
 				height.value = cm ? String(cm) : "";
-				if (align) {
-					dom.dataset.align = align;
-				} else {
-					delete dom.dataset.align;
-				}
-				for (const button of alignButtons) {
-					button.setAttribute("aria-pressed", String(button.dataset.align === (align ?? "left")));
-				}
+				setData(dom, "align", align);
+				showAlign(align);
 				img.alt = current.attrs.alt;
 				void (current.attrs.src ? imageUrl(current.attrs.src) : Promise.resolve(undefined)).then(url => {
 					dom.classList.toggle("missing", !url);
@@ -748,11 +738,7 @@ export const Qr = Node.create({
 			const show = (current: PmNode) => {
 				const { url, size, caption: text, link: linked, placement } = current.attrs;
 				dom.dataset.size = size;
-				if (placement === "right") {
-					dom.dataset.placement = placement;
-				} else {
-					delete dom.dataset.placement;
-				}
+				setData(dom, "placement", placement === "right" ? placement : null);
 				captionBox.hidden = !text && !linked;
 				captionText.textContent = text;
 				if (/^https?:/i.test(url)) {
@@ -860,13 +846,7 @@ export const Arithmetic = Node.create({
 /** A seeded shuffle, so the printed order stays the same across saves and changes only with the items. */
 export function shuffled<T>(items: T[], seed: number): T[] {
 	const result = [...items];
-	let state = seed;
-	const random = () => {
-		state = (state + 0x6d2b79f5) | 0;
-		let value = Math.imul(state ^ (state >>> 15), 1 | state);
-		value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-		return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-	};
+	const random = seededRandom(seed);
 	for (let index = result.length - 1; index > 0; index--) {
 		const other = Math.floor(random() * (index + 1));
 		[result[index], result[other]] = [result[other], result[index]];
@@ -1271,33 +1251,15 @@ export const Note = Node.create({
 			const dom = document.createElement("div");
 			dom.className = "note";
 			const colors = colorTools(noteColors, "paper", color => setAttrs(editor, getPos, { color }));
-			const alignButtons = (["left", "center", "right"] as const).map(align => {
-				const button = colors.tools.appendChild(document.createElement("button"));
-				button.type = "button";
-				button.className = "icon-button";
-				button.title = t({ left: "Align left", center: "Center", right: "Align right" }[align]);
-				button.dataset.align = align;
-				const icon = button.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
-				icon.classList.add("icon");
-				icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", `#i-align-${align}`);
-				button.addEventListener("mousedown", event => event.preventDefault());
-				button.addEventListener("click", () => setAttrs(editor, getPos, { align: align === "left" ? null : align }));
-				return button;
-			});
+			const showAlign = alignTools(colors.tools, editor, getPos);
 			const contentDOM = document.createElement("div");
 			contentDOM.className = "note-body";
 			dom.append(colors.tools, contentDOM);
 			const render = (current: PmNode) => {
 				dom.dataset.paper = current.attrs.color;
 				colors.show(current.attrs.color);
-				if (current.attrs.align) {
-					dom.dataset.align = current.attrs.align;
-				} else {
-					delete dom.dataset.align;
-				}
-				for (const button of alignButtons) {
-					button.setAttribute("aria-pressed", String(button.dataset.align === (current.attrs.align ?? "left")));
-				}
+				setData(dom, "align", current.attrs.align);
+				showAlign(current.attrs.align);
 			};
 			render(node);
 			return {
@@ -1507,9 +1469,7 @@ export const Score = Node.create({
 			small.type = "button";
 			small.className = "icon-button score-size";
 			small.title = t("Small text");
-			const icon = small.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
-			icon.classList.add("icon");
-			icon.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", "#i-size");
+			small.appendChild(icon("size"));
 			small.addEventListener("mousedown", event => event.preventDefault());
 			small.addEventListener("click", () => setAttrs(editor, getPos, { size: node.attrs.size ? null : "small" }));
 			tools.prepend(chips, passLabel);
@@ -1523,11 +1483,7 @@ export const Score = Node.create({
 				colors.show(current.attrs.background ?? "header");
 				small.setAttribute("aria-pressed", String(!!current.attrs.size));
 				for (const key of ["background", "align", "size"]) {
-					if (current.attrs[key]) {
-						dom.dataset[key] = current.attrs[key];
-					} else {
-						delete dom.dataset[key];
-					}
+					setData(dom, key, current.attrs[key]);
 				}
 			};
 			render(node);

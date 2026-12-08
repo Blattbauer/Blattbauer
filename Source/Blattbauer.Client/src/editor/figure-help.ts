@@ -201,7 +201,7 @@ export function insertLine(source: string, cursor: number, line: string): { sour
 	return { source: source.slice(0, end) + "\n" + line + source.slice(end), cursor: end + 1 + line.length };
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
+export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
 	const created = document.createElement(tag);
 	created.className = className;
 	created.textContent = text;

@@ -1130,7 +1130,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		}
 		const nameBelow = point.label?.startsWith("below") ?? false;
 		if (point.value !== undefined) {
-			text(point.value, "figure-label", (w, h) => [{ x: point.x, y: point.y - (marked ? 0.55 : 0.15) - labelGap - h - (nameBelow ? h + labelGap : 0) }]);
+			text(point.value, "figure-label", (_, h) => [{ x: point.x, y: point.y - (marked ? 0.55 : 0.15) - labelGap - h - (nameBelow ? h + labelGap : 0) }]);
 		}
 		const sum = away.get(name)!;
 		const directions = point.label !== undefined

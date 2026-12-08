@@ -1,3 +1,4 @@
+import { icon } from "./editor/dom";
 import { footerField, pageBlocks } from "./footer-field";
 import { t } from "./i18n";
 
@@ -173,15 +174,6 @@ function showFolders() {
 		item.append(button);
 		return item;
 	}));
-}
-
-function icon(name: string): SVGSVGElement {
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.classList.add("icon");
-	const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-	use.setAttribute("href", `#i-${name}`);
-	svg.append(use);
-	return svg;
 }
 
 function showFolderName() {

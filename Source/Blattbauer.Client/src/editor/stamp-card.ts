@@ -2,6 +2,7 @@ import { Node, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { maxStampColumns, minStampColumns, stampCardModes } from "../format/markdown";
 import { t } from "../i18n";
+import { setAttrs, setData } from "./dom";
 
 export interface StampCardTask {
 	title: string;
@@ -103,12 +104,6 @@ function stampCardView(initial: PmNode, getPos: () => number | undefined, editor
 	let node = initial;
 	let content: StampCardContent | undefined;
 	let request = 0;
-	const setAttrs = (attrs: Record<string, unknown>) => {
-		const pos = getPos();
-		if (pos !== undefined) {
-			editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs }));
-		}
-	};
 	const dom = element("div", "stamp-card");
 	const tools = element("div", "stamp-card-tools", dom);
 	tools.contentEditable = "false";
@@ -119,7 +114,7 @@ function stampCardView(initial: PmNode, getPos: () => number | undefined, editor
 		button.textContent = label;
 		button.title = title;
 		button.addEventListener("mousedown", event => event.preventDefault());
-		button.addEventListener("click", () => setAttrs(attrs));
+		button.addEventListener("click", () => setAttrs(editor, getPos, attrs));
 		return { button, attrs };
 	};
 	const perButtons = stampCardModes.map(per => toggle(per === "sheet" ? t("One field per worksheet") : t("One field per task"), { per }));
@@ -136,11 +131,7 @@ function stampCardView(initial: PmNode, getPos: () => number | undefined, editor
 		}
 		dom.dataset.per = per;
 		groups.style.setProperty("--columns", String(columns));
-		if (content?.color) {
-			body.dataset.color = content.color;
-		} else {
-			delete body.dataset.color;
-		}
+		setData(body, "color", content?.color);
 		const shown = stampGroups(content?.sheets ?? [], per);
 		groups.replaceChildren(...shown.map(group => {
 			const section = element("section", "stamp-card-group");

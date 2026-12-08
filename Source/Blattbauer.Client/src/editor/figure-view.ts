@@ -3,7 +3,8 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
 import { addLines, angleAt, angleSpan, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, turnRay, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import type { ChartType } from "./chart";
-import { textHelp } from "./figure-help";
+import { icon as iconOf } from "./dom";
+import { element, textHelp } from "./figure-help";
 import { editValue } from "./popover";
 
 type Tool = "select" | "point" | "segment" | "ray" | "line" | "polygon" | "circle" | "angle" | "text";
@@ -39,21 +40,7 @@ const round = (value: number) => Math.round(value * 10) / 10;
 const number = (value: number) => value.toLocaleString(language);
 const degrees = (value: number) => `${number(Math.round(value * 10) / 10)}°`;
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
-	const created = document.createElement(tag);
-	created.className = className;
-	created.textContent = text;
-	return created;
-}
-
-function icon(name: string) {
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("class", "icon");
-	svg.setAttribute("aria-hidden", "true");
-	const use = svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use"));
-	use.setAttribute("href", `#i-figure-${name}`);
-	return svg;
-}
+const icon = (name: string) => iconOf(`figure-${name}`);
 
 function button(className: string, label: string, click: () => void) {
 	const created = element("button", className);
