@@ -93,10 +93,17 @@ function scale(min: number, max: number, length: number, whole = false) {
 
 function arrow(from: P, to: P): Mark[] {
 	const length = Math.hypot(to.x - from.x, to.y - from.y);
-	const along = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
-	const wing = (side: number) => ({ x: to.x - 0.2 * along.x - side * 0.1 * along.y, y: to.y - 0.2 * along.y + side * 0.1 * along.x });
-	return [{ kind: "line", from, to }, { kind: "line", from: wing(1), to }, { kind: "line", from: wing(-1), to }];
+	const [left, right] = wings(to, { x: (to.x - from.x) / length, y: (to.y - from.y) / length }, 0.2);
+	return [{ kind: "line", from, to }, { kind: "line", from: left, to }, { kind: "line", from: right, to }];
 }
+
+/** The ends of the two strokes of an arrowhead of the given length at a tip, pointing along a unit direction. */
+export function wings(tip: P, along: P, length: number): [P, P] {
+	const wing = (side: number) => ({ x: tip.x - length * along.x - side * 0.1 * along.y, y: tip.y - length * along.y + side * 0.1 * along.x });
+	return [wing(1), wing(-1)];
+}
+
+export const mean = (points: P[]) => ({ x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length });
 
 /** The y axis with its numbers left of it, up from y = 0 at x = 0, and its name. */
 function valueAxis(values: number[], at: (value: number) => number, name: string): Mark[] {
@@ -312,7 +319,6 @@ const vennLayouts = {
 function vennMarks(chart: Chart, entries: Entry[]): { frame: Mark[]; entries: Mark[][] } {
 	const { radius, centres, names, box } = vennLayouts[chart.sets.length as 2 | 3];
 	const corners = [{ x: box.left, y: box.bottom }, { x: box.right, y: box.bottom }, { x: box.right, y: box.top }, { x: box.left, y: box.top }];
-	const mean = (points: P[]) => ({ x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length });
 	/** The middle of the circles of a region, moved away from the other circles into the part only they share. */
 	const middleOf = (sets: string[]): P => {
 		const inside = centres.filter((_, index) => sets.includes(chart.sets[index]));

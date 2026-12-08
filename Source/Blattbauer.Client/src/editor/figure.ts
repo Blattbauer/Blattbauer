@@ -1,6 +1,6 @@
 import katex from "katex";
 import { language, t } from "../i18n";
-import { chartMarks, chartTypes, readEntry, type Chart, type ChartType, type Entry, type Mark } from "./chart";
+import { chartMarks, chartTypes, mean, readEntry, wings, type Chart, type ChartType, type Entry, type Mark } from "./chart";
 import { parseFormula } from "./formula";
 import { katexOptions } from "./math-field";
 
@@ -667,6 +667,11 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		strokes.push([a, b]);
 		parts.push(`<line${dashed ? ` class="figure-dashed"` : ""} x1="${n(a.x)}" y1="${n(-a.y)}" x2="${n(b.x)}" y2="${n(-b.y)}"/>`);
 	};
+	const arrowhead = (tip: { x: number; y: number }, direction: { x: number; y: number }, length: number) => {
+		const [left, right] = wings(tip, direction, length);
+		parts.push(`<path d="M${n(left.x)} ${n(-left.y)} L${n(tip.x)} ${n(-tip.y)} L${n(right.x)} ${n(-right.y)}"/>`);
+		return [left, right];
+	};
 	const curve = (centre: { x: number; y: number }, radius: number, from: number, span: number, height = radius) => {
 		const around = (step: number) => ({ x: centre.x + unit(from + span * step / 12).x * radius, y: centre.y + unit(from + span * step / 12).y * height });
 		for (let step = 0; step < 12; step++) {
@@ -716,9 +721,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		away.set(name, { x: sum.x + direction.x, y: sum.y + direction.y });
 	};
 	const pointNames = [...figure.points.keys()];
-	const centre = pointNames.length > 0
-		? { x: pointNames.reduce((sum, name) => sum + at(name).x, 0) / pointNames.length, y: pointNames.reduce((sum, name) => sum + at(name).y, 0) / pointNames.length }
-		: { x: 0, y: 0 };
+	const centre = pointNames.length > 0 ? mean(pointNames.map(at)) : { x: 0, y: 0 };
 	const used = new Set<string>();
 	const arcsAt = new Map<string, number>();
 	const charts = new Map<Chart, ReturnType<typeof chartMarks>>();
@@ -733,13 +736,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 			case "area": {
 				drawn.points.forEach(p => extend(p));
 				drawn.points.forEach((p, index) => strokes.push([p, drawn.points[(index + 1) % drawn.points.length]]));
-				const outline = `points="${drawn.points.map(p => `${n(p.x)},${n(-p.y)}`).join(" ")}"`;
-				if (color) {
-					parts.push(`<polygon class="figure-fill" data-color="${color}" ${outline}/>`);
-				} else if (drawn.shade !== undefined) {
-					parts.push(`<polygon class="chart-shade" data-shade="${drawn.shade}" ${outline}/>`);
-				}
-				parts.push(`<polygon ${outline}/>`);
+				parts.push(polygonSvg(drawn.points, color, drawn.shade));
 				break;
 			}
 			case "circle":
@@ -757,9 +754,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 					if (toward === undefined) {
 						return [place];
 					}
-					const direction = unit(toward);
-					const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap) / Math.abs(direction.y));
-					return [{ x: place.x + direction.x * distance, y: place.y + direction.y * distance }];
+					return [clearOf(place, toward, w + labelGap, h + labelGap)];
 				});
 				break;
 			}
@@ -787,11 +782,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 					const outward = directionOf(a, b);
 					const tips = ({ arrow: [[b, outward]], arrows: [[b, outward], [a, outward + 180]], inward: [[a, outward], [b, outward + 180]] } satisfies Record<string, [Point, number][]>)[shape.ends];
 					for (const [tip, degrees] of tips) {
-						const direction = unit(degrees);
-						const wing = (side: number) => ({ x: tip.x - 0.25 * direction.x - side * 0.1 * direction.y, y: tip.y - 0.25 * direction.y + side * 0.1 * direction.x });
-						extend(wing(1));
-						extend(wing(-1));
-						parts.push(`<path d="M${n(wing(1).x)} ${n(-wing(1).y)} L${n(tip.x)} ${n(-tip.y)} L${n(wing(-1).x)} ${n(-wing(-1).y)}"/>`);
+						arrowhead(tip, unit(degrees), 0.25).forEach(wing => extend(wing));
 					}
 					for (const name of shape.ends === "arrow" ? [shape.to] : [shape.from, shape.to]) {
 						tipped.add(name);
@@ -806,9 +797,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				} else if (shape.label) {
 					const normal = across(a, b);
 					const side = normal.x * ((a.x + b.x) / 2 - centre.x) + normal.y * ((a.y + b.y) / 2 - centre.y) < 0 ? -1 : 1;
-					/** Also off the middle, since diagonals cross there. */
-					const towards = (share: number) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
-					text(shape.label, "figure-label", (w, h) => [1, 0.5, 1.5].flatMap(share => beside(a, towards(share), side, w, h)), false, true);
+					text(shape.label, "figure-label", (w, h) => besideOffMiddle(a, b, side, w, h), false, true);
 				}
 				break;
 			}
@@ -834,12 +823,8 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 			case "polygon": {
 				const corners = shape.points.map(at);
 				corners.forEach(corner => extend(corner));
-				const outline = `points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"`;
-				if (shape.fill) {
-					parts.push(`<polygon class="figure-fill" data-color="${shape.fill}" ${outline}/>`);
-				}
-				parts.push(`<polygon ${outline}/>`);
-				const middle = { x: corners.reduce((sum, c) => sum + c.x, 0) / corners.length, y: corners.reduce((sum, c) => sum + c.y, 0) / corners.length };
+				parts.push(polygonSvg(corners, shape.fill));
+				const middle = mean(corners);
 				const area = corners.reduce((sum, c, index) => sum + c.x * corners[(index + 1) % corners.length].y - corners[(index + 1) % corners.length].x * c.y, 0);
 				shape.points.forEach((name, index) => {
 					push(name, directionOf(middle, at(name)) + 180);
@@ -923,16 +908,12 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const origin = { x: crossing.x * across.unit, y: crossing.y * up.unit };
 				const xEnd = { x: across.range[1] * across.unit + 0.5, y: origin.y };
 				const yEnd = { x: origin.x, y: up.range[1] * up.unit + 0.5 };
-				const arrow = (end: { x: number; y: number }, along: { x: number; y: number }) => {
-					const wing = (side: number) => `${n(end.x - 0.2 * along.x - side * 0.1 * along.y)} ${n(-(end.y - 0.2 * along.y + side * 0.1 * along.x))}`;
-					parts.push(`<path d="M${wing(1)} L${n(end.x)} ${n(-end.y)} L${wing(-1)}"/>`);
-				};
 				const axes = shape.numberLine ? ["x" as const] : ["x" as const, "y" as const];
 				line({ x: across.range[0] * across.unit, y: origin.y }, xEnd);
-				arrow(xEnd, { x: 1, y: 0 });
+				arrowhead(xEnd, { x: 1, y: 0 }, 0.2);
 				if (!shape.numberLine) {
 					line({ x: origin.x, y: up.range[0] * up.unit }, yEnd);
-					arrow(yEnd, { x: 0, y: 1 });
+					arrowhead(yEnd, { x: 0, y: 1 }, 0.2);
 				}
 				const automatic = axes.filter(axis => !figure.shapes.some(other => other.kind === "tick" && other.axes === shape && other.axis === axis));
 				for (const axis of automatic) {
@@ -1008,9 +989,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const measures = shape.labels.length > 0 ? shape.labels : shape.sides ? shape.sizes.map(size => `${number(size)} cm`) : [];
 				const label = (index: number, a: { x: number; y: number }, b: { x: number; y: number }, side: number) => {
 					if (measures[index]) {
-						/** Also off the middle, since the edges of a solid crowd around its height. */
-						const towards = (share: number) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
-						text(measures[index], "figure-label", (w, h) => [1, 0.5, 1.5].flatMap(share => beside(a, towards(share), side, w, h)));
+						text(measures[index], "figure-label", (w, h) => besideOffMiddle(a, b, side, w, h));
 					}
 				};
 				if (shape.kind === "net") {
@@ -1022,7 +1001,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 							extend(corner);
 							strokes.push([corner, corners[(index + 1) % 4]]);
 						});
-						parts.push(`<polygon points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"/>`);
+						parts.push(polygonSvg(corners));
 					}
 					label(0, p(0, h + d), p(l, h + d), 1);
 					label(1, p(l, h), p(l, h + d), -1);
@@ -1070,10 +1049,8 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 			case "vector": {
 				const from = at(shape.from);
 				const to = typeof shape.to === "string" ? at(shape.to) : { x: from.x + shape.to.x, y: from.y + shape.to.y };
-				const direction = unit(directionOf(from, to));
 				line(from, to);
-				const wing = (side: number) => `${n(to.x - 0.25 * direction.x - side * 0.1 * direction.y)} ${n(-(to.y - 0.25 * direction.y + side * 0.1 * direction.x))}`;
-				parts.push(`<path d="M${wing(1)} L${n(to.x)} ${n(-to.y)} L${wing(-1)}"/>`);
+				arrowhead(to, unit(directionOf(from, to)), 0.25);
 				push(shape.from, directionOf(from, to));
 				used.add(shape.from);
 				if (typeof shape.to === "string") {
@@ -1087,12 +1064,8 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 			}
 			case "image": {
 				const corners = shape.corners;
-				const outline = `points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"`;
-				if (shape.fill) {
-					parts.push(`<polygon class="figure-fill" data-color="${shape.fill}" ${outline}/>`);
-				}
-				parts.push(`<polygon ${outline}/>`);
-				const middle = { x: corners.reduce((sum, c) => sum + c.x, 0) / corners.length, y: corners.reduce((sum, c) => sum + c.y, 0) / corners.length };
+				parts.push(polygonSvg(corners, shape.fill));
+				const middle = mean(corners);
 				corners.forEach((corner, index) => {
 					extend(corner);
 					strokes.push([corner, corners[(index + 1) % corners.length]]);
@@ -1100,11 +1073,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				corners.forEach((corner, index) => {
 					const inward = unit(directionOf(corner, middle));
 					const directions = [directionOf(middle, corner), ...[0, 45, 90, 135, 180, 225, 270, 315].sort((a, b) => preference(a, inward) - preference(b, inward))];
-					text(`${shape.of[index]}'`, "figure-point", (w, h) => directions.map(degrees => {
-						const direction = unit(degrees);
-						const distance = Math.min((w + labelGap) / Math.abs(direction.x), (h + labelGap) / Math.abs(direction.y));
-						return { x: corner.x + direction.x * distance, y: corner.y + direction.y * distance };
-					}));
+					text(`${shape.of[index]}'`, "figure-point", (w, h) => directions.map(degrees => clearOf(corner, degrees, w + labelGap, h + labelGap)));
 				});
 				break;
 			}
@@ -1140,11 +1109,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		/** Above a number line the name clears the mark, below it also the numbers. */
 		const reach = !marked ? 0 : nameBelow ? 0.55 : 0.2;
 		const gap = options.handles ? handleRadius + labelGap : labelGap;
-		text(name, "figure-point", (w, h) => directions.map(degrees => {
-			const direction = unit(degrees);
-			const distance = Math.min((w + gap) / Math.abs(direction.x), (h + gap + reach) / Math.abs(direction.y));
-			return { x: point.x + direction.x * distance, y: point.y + direction.y * distance };
-		}));
+		text(name, "figure-point", (w, h) => directions.map(degrees => clearOf(point, degrees, w + gap, h + gap + reach)));
 	}
 
 	const placed: Box[] = [];
@@ -1283,6 +1248,26 @@ function beside(a: { x: number; y: number }, b: { x: number; y: number }, side: 
 	const normal = across(a, b);
 	const distance = labelGap + Math.abs(normal.x) * w + Math.abs(normal.y) * h;
 	return [side, -side].map(sign => ({ x: (a.x + b.x) / 2 + sign * normal.x * distance, y: (a.y + b.y) / 2 + sign * normal.y * distance }));
+}
+
+/** {@link beside}, but also off the middle, since diagonals cross there and the edges of a solid crowd around its height. */
+function besideOffMiddle(a: { x: number; y: number }, b: { x: number; y: number }, side: number, w: number, h: number) {
+	const towards = (share: number) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+	return [1, 0.5, 1.5].flatMap(share => beside(a, towards(share), side, w, h));
+}
+
+/** The middle of a label at an angle from a point, just far enough that a box of half the given width and height clears it. */
+function clearOf(p: { x: number; y: number }, degrees: number, w: number, h: number) {
+	const direction = unit(degrees);
+	const distance = Math.min(w / Math.abs(direction.x), h / Math.abs(direction.y));
+	return { x: p.x + direction.x * distance, y: p.y + direction.y * distance };
+}
+
+/** A polygon, over a light fill of a colour or else a shade of a chart if it has one. */
+function polygonSvg(corners: { x: number; y: number }[], fill?: string, shade?: number) {
+	const outline = `points="${corners.map(corner => `${n(corner.x)},${n(-corner.y)}`).join(" ")}"`;
+	const under = fill ? `<polygon class="figure-fill" data-color="${fill}" ${outline}/>` : shade !== undefined ? `<polygon class="chart-shade" data-shade="${shade}" ${outline}/>` : "";
+	return `${under}<polygon ${outline}/>`;
 }
 
 /** Lower for the directions away from where the lines at a point leave it, and above right among equals. */
