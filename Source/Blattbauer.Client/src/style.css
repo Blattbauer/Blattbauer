@@ -2183,9 +2183,8 @@ button > .stars {
 	top: 1.75rem;
 	width: 1.5rem;
 	text-align: center;
-	font-size: 0.55rem;
+	font-size: 0.8rem;
 	line-height: 1;
-	letter-spacing: -0.05em;
 	white-space: nowrap;
 }
 
