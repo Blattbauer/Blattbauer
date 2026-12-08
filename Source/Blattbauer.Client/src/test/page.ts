@@ -54,3 +54,16 @@ export function press(element: Element, key: string, options: KeyboardEventInit 
 export function fire(element: Element, type: "input" | "change") {
 	element.dispatchEvent(new Event(type, { bubbles: true }));
 }
+
+export function element<T extends HTMLElement>(id: string) {
+	return document.getElementById(id) as T;
+}
+
+export async function until(condition: () => boolean | undefined, what: string, status?: () => string | null) {
+	for (let waited = 0; !condition(); waited += 50) {
+		if (waited > 20000) {
+			throw new Error(`Timed out waiting for ${what}${status ? `. Status: ${status()}` : ""}`);
+		}
+		await new Promise(resolve => setTimeout(resolve, 50));
+	}
+}

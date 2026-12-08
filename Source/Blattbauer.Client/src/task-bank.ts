@@ -8,7 +8,7 @@ export interface BankTask {
 	task: JSONContent;
 }
 
-export interface TaskFilter {
+interface TaskFilter {
 	query: string;
 	subject: string;
 	grade: string;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { expect, it, vi } from "vitest";
-import { addMissingBrowserApis, loadPage } from "./test/page";
+import { addMissingBrowserApis, element, loadPage } from "./test/page";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
@@ -13,8 +13,6 @@ localStorage.setItem("blattbauer.settings", JSON.stringify({ url: "https://githu
 const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async input =>
 	String(input) === "/github-app" ? new Response(JSON.stringify({ clientId: "Iv23client", slug: "blattbauer" })) : new Response(null, { status: 404 }));
 await import("./main");
-
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 it("sends the teacher back to the tab they came from, without opening the storage location a second time", async () => {
 	for (let waited = 0; element("settings-notice").hidden; waited += 50) {

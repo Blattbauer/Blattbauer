@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 
 /** A building block of a footer, stored as `{name}` in its text. */
-export interface FooterBlock {
+interface FooterBlock {
 	name: string;
 	label: string;
 	/** What the preview shows in its place. */

@@ -77,7 +77,7 @@ const previewObserver = new IntersectionObserver(observed => {
 	}
 });
 
-export interface LibraryActions {
+interface LibraryActions {
 	open(file: string): void;
 	/** Creates a worksheet in the folder selected in the library, or at the top when all worksheets are shown. */
 	create(folder: string): void;

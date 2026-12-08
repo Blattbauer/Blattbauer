@@ -2,11 +2,11 @@
 import "fake-indexeddb/auto";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { CellSelection } from "@tiptap/pm/tables";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "./format/markdown";
 import { gettingStarted } from "./getting-started";
 import { GitServer, token } from "./test/git-server";
-import { addMissingBrowserApis, fire, loadPage, press } from "./test/page";
+import { addMissingBrowserApis, element, fire, loadPage, press, until as waitUntil } from "./test/page";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
@@ -24,7 +24,6 @@ await import("./main");
 const openingAtStart = "opening" in document.body.dataset;
 afterAll(() => server.stop());
 
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = () => element("status").textContent;
 const versionDialog = () => element<HTMLDialogElement>("version-preview");
 const form = element<HTMLFormElement>("details");
@@ -41,14 +40,7 @@ const details = {
 	querySelector: <T extends Element>(selector: string) => form.querySelector<T>(selector),
 };
 
-async function until(condition: () => boolean | undefined, what: string) {
-	for (let waited = 0; !condition(); waited += 50) {
-		if (waited > 20000) {
-			throw new Error(`Timed out waiting for ${what}. Status: ${status()}`);
-		}
-		await new Promise(resolve => setTimeout(resolve, 50));
-	}
-}
+const until = (condition: () => boolean | undefined, what: string) => waitUntil(condition, what, status);
 
 /** Once there is a worksheet, Ctrl+S asks for a name, and pressing it again saves. */
 async function saveAndSync(name = "") {

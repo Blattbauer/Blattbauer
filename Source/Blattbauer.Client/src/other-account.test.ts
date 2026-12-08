@@ -2,7 +2,7 @@
 import "fake-indexeddb/auto";
 import { afterAll, expect, it, vi } from "vitest";
 import { GitServer, token } from "./test/git-server";
-import { addMissingBrowserApis, loadPage } from "./test/page";
+import { addMissingBrowserApis, element, loadPage, until as waitUntil } from "./test/page";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
@@ -31,17 +31,8 @@ vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 await import("./main");
 afterAll(() => server.stop());
 
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = () => element("status").textContent;
-
-async function until(condition: () => boolean | undefined, what: string) {
-	for (let waited = 0; !condition(); waited += 50) {
-		if (waited > 20000) {
-			throw new Error(`Timed out waiting for ${what}. Status: ${status()}`);
-		}
-		await new Promise(resolve => setTimeout(resolve, 50));
-	}
-}
+const until = (condition: () => boolean | undefined, what: string) => waitUntil(condition, what, status);
 
 it("deletes the other teacher's copy only after asking, and goes on with the sign-in once the page started again", async () => {
 	await until(() => document.querySelector("dialog.ask-dialog[open]") !== null, "the question");

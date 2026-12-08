@@ -1,24 +1,15 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
-import { addMissingBrowserApis, loadPage } from "./test/page";
+import { addMissingBrowserApis, element, loadPage, until as waitUntil } from "./test/page";
 
 loadPage();
 addMissingBrowserApis();
 const fetched = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("No network in browser-only mode"));
 await import("./main");
 
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = () => element("status").textContent;
-
-async function until(condition: () => boolean | undefined, what: string) {
-	for (let waited = 0; !condition(); waited += 50) {
-		if (waited > 20000) {
-			throw new Error(`Timed out waiting for ${what}. Status: ${status()}`);
-		}
-		await new Promise(resolve => setTimeout(resolve, 50));
-	}
-}
+const until = (condition: () => boolean | undefined, what: string) => waitUntil(condition, what, status);
 
 describe("first start", () => {
 	it("offers to try Blattbauer first next to connecting GitHub, with an access token where the server has no GitHub App", async () => {

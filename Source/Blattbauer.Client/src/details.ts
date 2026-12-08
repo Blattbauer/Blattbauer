@@ -2,7 +2,7 @@ import { icon } from "./editor/dom";
 import { footerField, pageBlocks } from "./footer-field";
 import { t } from "./i18n";
 
-export type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "language" | "font" | "footer";
+type DetailKey = "folder" | "grade" | "difficulty" | "topics" | "description" | "language" | "font" | "footer";
 
 const form = document.getElementById("details") as HTMLFormElement;
 const chips = document.getElementById("topics")!;
