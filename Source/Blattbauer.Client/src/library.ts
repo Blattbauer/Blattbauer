@@ -68,10 +68,10 @@ let actions: LibraryActions = { open: () => undefined, create: () => undefined, 
 /** Each removes a preview of a row shown before. */
 let previews: Promise<() => void>[] = [];
 /** Previews only the worksheets scrolled into view, since each needs an editor of its own. */
-const previewObserver = typeof IntersectionObserver === "undefined" ? undefined : new IntersectionObserver(observed => {
+const previewObserver = new IntersectionObserver(observed => {
 	for (const { target, isIntersecting } of observed) {
 		if (isIntersecting) {
-			previewObserver!.unobserve(target);
+			previewObserver.unobserve(target);
 			showPreview(target as HTMLElement);
 		}
 	}
@@ -274,13 +274,15 @@ function folderButton(path: string, label: string, depth: number): HTMLButtonEle
 	const name = document.createElement("span");
 	name.textContent = label;
 	button.append(name, count);
-	button.addEventListener("click", () => {
-		excluded.clear();
-		folder = path;
-		inTrash = false;
-		render();
-	});
+	button.addEventListener("click", () => openFolder(path));
 	return button;
+}
+
+function openFolder(path: string) {
+	excluded.clear();
+	folder = path;
+	inTrash = false;
+	render();
 }
 
 function newFolderButton(): HTMLButtonElement {
@@ -294,10 +296,7 @@ function newFolderButton(): HTMLButtonElement {
 	button.addEventListener("click", async () => {
 		const created = await actions.createFolder(folder);
 		if (created) {
-			excluded.clear();
-			folder = created;
-			inTrash = false;
-			render();
+			openFolder(created);
 		}
 	});
 	return button;
@@ -323,43 +322,23 @@ async function showTrash() {
 	if (request !== trashRequests || !inTrash) {
 		return;
 	}
-	previewObserver?.disconnect();
+	removePreviews();
+	list.dataset.empty = t("The trash is empty.");
+	list.replaceChildren(...deleted.length === 0 ? [] : [columns(["main", t("Title")], ["changed", t("Deleted")]), ...deleted.map(trashRow)]);
+}
+
+function removePreviews() {
+	previewObserver.disconnect();
 	for (const removal of previews) {
 		void removal.then(remove => remove());
 	}
 	previews = [];
-	list.dataset.empty = t("The trash is empty.");
-	list.replaceChildren(...deleted.length === 0 ? [] : [trashColumns(), ...deleted.map(trashRow)]);
-}
-
-function trashColumns(): HTMLLIElement {
-	const item = document.createElement("li");
-	item.className = "library-columns";
-	item.setAttribute("aria-hidden", "true");
-	item.append(cell("main", t("Title")), cell("changed", t("Deleted")));
-	return item;
 }
 
 function trashRow(entry: DeletedEntry): HTMLLIElement {
-	const main = cell("main");
-	const color = document.createElement("span");
-	color.className = "entry-color";
-	if (entry.color) {
-		color.dataset.color = entry.color;
-	}
-	const text = document.createElement("span");
-	text.className = "entry-text";
-	const title = document.createElement("strong");
-	title.textContent = entry.title;
-	text.append(title, cell("description", entry.folder ? entry.folder.split("/").join(" / ") : t("Without folder")));
-	main.append(color, text);
-	const deleted = cell("changed", entry.changed ? shortDate(entry.changed) : "");
-	if (entry.changed) {
-		deleted.title = entry.changed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-	}
 	const row = document.createElement("div");
 	row.className = "entry";
-	row.append(main, deleted);
+	row.append(mainCell(entry, cell("description", entry.folder ? entry.folder.split("/").join(" / ") : t("Without folder"))), changedCell(entry));
 	const restore = document.createElement("button");
 	restore.className = "entry-restore";
 	restore.title = t("Restore {title} to its folder", { title: entry.title });
@@ -368,17 +347,9 @@ function trashRow(entry: DeletedEntry): HTMLLIElement {
 		restore.disabled = true;
 		actions.restore(entry);
 	});
-	const preview = document.createElement("div");
-	preview.className = "entry-preview";
-	preview.dataset.file = entry.file;
-	preview.dataset.version = entry.version;
 	const item = document.createElement("li");
-	item.append(row, restore, preview);
-	if (previewObserver) {
-		previewObserver.observe(preview);
-	} else {
-		showPreview(preview);
-	}
+	item.append(row, restore);
+	addPreview(item, entry.file, entry.version);
 	return item;
 }
 
@@ -402,13 +373,9 @@ function showEntries() {
 	list.classList.toggle("without-difficulty", !matches.some(entry => entry.difficulty));
 	list.classList.toggle("without-topics", !matches.some(entry => entry.topics.length > 0));
 	const groups = [...new Set(matches.map(entry => entry.folder))].sort((a, b) => a.localeCompare(b));
-	previewObserver?.disconnect();
-	for (const removal of previews) {
-		void removal.then(remove => remove());
-	}
-	previews = [];
+	removePreviews();
 	list.replaceChildren(...matches.length === 0 ? [] : [
-		columns(),
+		columns(["main", t("Title")], ["grade", t("Grade")], ["difficulty", t("Difficulty")], ["topics", t("Topics")], ["changed", t("Changed")]),
 		...groups.flatMap(group => [
 			...groups.length > 1 ? [groupHeading(group, matches.filter(entry => entry.folder === group).length)] : [],
 			...matches.filter(entry => entry.folder === group).map(row),
@@ -416,16 +383,11 @@ function showEntries() {
 	], newRow);
 }
 
-function columns(): HTMLLIElement {
+function columns(...headings: [string, string][]): HTMLLIElement {
 	const item = document.createElement("li");
 	item.className = "library-columns";
 	item.setAttribute("aria-hidden", "true");
-	for (const [name, text] of [["main", t("Title")], ["grade", t("Grade")], ["difficulty", t("Difficulty")], ["topics", t("Topics")], ["changed", t("Changed")]]) {
-		const cell = document.createElement("span");
-		cell.className = `entry-${name}`;
-		cell.textContent = text;
-		item.append(cell);
-	}
+	item.append(...headings.map(([name, text]) => cell(name, text)));
 	return item;
 }
 
@@ -446,30 +408,9 @@ function row(entry: Entry): HTMLLIElement {
 	const button = document.createElement("button");
 	button.className = "entry";
 	button.classList.toggle("active", entry.file === current);
-	const main = cell("main");
-	const color = document.createElement("span");
-	color.className = "entry-color";
-	if (entry.color) {
-		color.dataset.color = entry.color;
-	}
-	const text = document.createElement("span");
-	text.className = "entry-text";
-	const title = document.createElement("strong");
-	title.textContent = entry.title;
-	text.append(title);
-	if (entry.file === current) {
-		const open = document.createElement("span");
-		open.className = "entry-open";
-		open.textContent = t("Open");
-		title.after(open);
-	}
-	if (entry.description || entry.topics.length > 0) {
-		const description = document.createElement("span");
-		description.className = "entry-description";
-		description.textContent = entry.description || entry.topics.join(", ");
-		text.append(description);
-	}
-	main.append(color, text);
+	const main = mainCell(entry,
+		...entry.file === current ? [cell("open", t("Open"))] : [],
+		...entry.description || entry.topics.length > 0 ? [cell("description", entry.description || entry.topics.join(", "))] : []);
 	const grade = cell("grade", entry.grade && t("Grade {grade}", { grade: entry.grade }));
 	const difficulty = cell("difficulty");
 	if (entry.difficulty) {
@@ -483,11 +424,7 @@ function row(entry: Entry): HTMLLIElement {
 	for (const topic of entry.topics) {
 		topics.append(cell("topic", topic));
 	}
-	const changed = cell("changed", entry.changed ? shortDate(entry.changed) : "");
-	if (entry.changed) {
-		changed.title = entry.changed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-	}
-	button.append(main, grade, difficulty, topics, changed);
+	button.append(main, grade, difficulty, topics, changedCell(entry));
 	button.addEventListener("click", () => {
 		hideLibrary();
 		actions.open(entry.file);
@@ -508,17 +445,42 @@ function row(entry: Entry): HTMLLIElement {
 	item.append(button, more);
 	if (folder) {
 		enableReorder(item, entry);
-		const preview = document.createElement("div");
-		preview.className = "entry-preview";
-		preview.dataset.file = entry.file;
-		item.append(preview);
-		if (previewObserver) {
-			previewObserver.observe(preview);
-		} else {
-			showPreview(preview);
-		}
+		addPreview(item, entry.file);
 	}
 	return item;
+}
+
+function mainCell(entry: Entry, ...details: HTMLElement[]): HTMLSpanElement {
+	const color = cell("color");
+	if (entry.color) {
+		color.dataset.color = entry.color;
+	}
+	const title = document.createElement("strong");
+	title.textContent = entry.title;
+	const text = cell("text");
+	text.append(title, ...details);
+	const main = cell("main");
+	main.append(color, text);
+	return main;
+}
+
+function changedCell(entry: Entry): HTMLSpanElement {
+	const changed = cell("changed", entry.changed ? shortDate(entry.changed) : "");
+	if (entry.changed) {
+		changed.title = entry.changed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	}
+	return changed;
+}
+
+function addPreview(item: HTMLLIElement, file: string, version?: string) {
+	const preview = document.createElement("div");
+	preview.className = "entry-preview";
+	preview.dataset.file = file;
+	if (version !== undefined) {
+		preview.dataset.version = version;
+	}
+	item.append(preview);
+	previewObserver.observe(preview);
 }
 
 function showPreview(box: HTMLElement) {
