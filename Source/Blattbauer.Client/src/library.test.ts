@@ -27,7 +27,7 @@ const sortBy = (value: string) => {
 	fire(sort, "change");
 };
 const removePreview = vi.fn();
-const actions = { open: vi.fn(), create: vi.fn(), createFolder: vi.fn(async (_parent: string): Promise<string | undefined> => undefined), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), savePackage: vi.fn(), print: vi.fn(), preview: vi.fn(async (_file: string, _box: HTMLElement) => removePreview) };
+const actions = { open: vi.fn(), create: vi.fn(), createFolder: vi.fn(async (_parent: string): Promise<string | undefined> => undefined), rename: vi.fn(), move: vi.fn(), copy: vi.fn(), delete: vi.fn(), deleted: vi.fn(async () => [] as (Entry & { version: string })[]), restore: vi.fn(), savePackage: vi.fn(), print: vi.fn(), preview: vi.fn(async (_file: string, _box: HTMLElement) => removePreview) };
 const newButton = () => document.getElementById("library-new") as HTMLButtonElement;
 
 beforeEach(() => {
@@ -139,7 +139,7 @@ describe("library", () => {
 	});
 
 	it("counts the worksheets of each folder", () => {
-		const counts = [...document.querySelectorAll("#library-folders button:not(.library-new-folder)")].map(button => [button.firstChild!.textContent, button.lastChild!.textContent]);
+		const counts = [...document.querySelectorAll("#library-folders button:not(.library-new-folder, #library-trash)")].map(button => [button.firstChild!.textContent, button.lastChild!.textContent]);
 
 		expect(counts).toEqual([["All worksheets", "4"], ["Mathematics", "2"], ["Grade 6", "1"], ["Grade 7", "1"], ["Physics", "1"]]);
 	});
@@ -436,6 +436,67 @@ describe("package of a folder", () => {
 
 		expect(actions.savePackage).not.toHaveBeenCalled();
 		expect(document.querySelector("#library-list .drop-before, #library-list .drop-after")).toBeNull();
+	});
+});
+
+describe("trash", () => {
+	const deleted = [{ ...entryOf("Physics/levers.md", { title: "Levers", description: "Simple machines." }, new Date(2026, 10, 4)), version: "abc" }, { ...entryOf("loose.md", {}, new Date(2026, 10, 2)), version: "def" }];
+	const settled = () => new Promise(resolve => setTimeout(resolve));
+	const trashActions = { ...actions, deleted: vi.fn(async () => deleted), restore: vi.fn() };
+
+	beforeEach(async () => {
+		showLibrary(entries, undefined, trashActions);
+		document.getElementById("library-trash")!.click();
+		await settled();
+	});
+
+	it("lists the deleted worksheets with their folder and when they were deleted, below the folders", () => {
+		const folders = document.getElementById("library-folders")!;
+
+		expect(folders.lastElementChild!.id).toBe("library-trash");
+		expect(folders.lastElementChild!.classList.contains("active")).toBe(true);
+		expect(document.getElementById("library")!.dataset.view).toBe("trash");
+		expect(titles()).toEqual(["Levers", "loose"]);
+		expect([...document.querySelectorAll("#library-list .entry-description")].map(folder => folder.textContent)).toEqual(["Physics", "Without folder"]);
+		expect(document.querySelector<HTMLElement>("#library-list .entry-changed[title]")!.title).toContain("2026");
+		expect(document.getElementById("library-new")).toBeNull();
+	});
+
+	it("only shows a deleted worksheet and restores it, but never opens it", () => {
+		const row = document.querySelector("#library-list li:has(.entry)")!;
+		(row.querySelector(".entry") as HTMLElement).click();
+
+		expect(trashActions.open).not.toHaveBeenCalled();
+		expect(row.querySelector(".entry-more")).toBeNull();
+		expect(trashActions.preview).toHaveBeenCalledWith("Physics/levers.md", expect.any(HTMLElement), "abc");
+
+		row.querySelector<HTMLButtonElement>(".entry-restore")!.click();
+
+		expect(trashActions.restore).toHaveBeenCalledWith(deleted[0]);
+		expect(row.querySelector<HTMLButtonElement>(".entry-restore")!.disabled).toBe(true);
+	});
+
+	it("reads the deleted worksheets again when the library changes, such as after restoring one", async () => {
+		trashActions.deleted.mockResolvedValueOnce([deleted[1]]);
+		updateLibrary(entries, undefined);
+		await settled();
+
+		expect(titles()).toEqual(["loose"]);
+	});
+
+	it("tells when the trash is empty and goes back to the worksheets from a folder", async () => {
+		trashActions.deleted.mockResolvedValueOnce([]);
+		updateLibrary(entries, undefined);
+		await settled();
+
+		expect(titles()).toEqual([]);
+		expect(document.getElementById("library-list")!.dataset.empty).toBe("The trash is empty.");
+
+		folder("All worksheets");
+
+		expect(document.getElementById("library")!.dataset.view).toBe("all");
+		expect(document.getElementById("library-trash")!.classList.contains("active")).toBe(false);
+		expect(titles()).toEqual(["loose", "Adding fractions", "Percentages quiz", "Forces"]);
 	});
 });
 
