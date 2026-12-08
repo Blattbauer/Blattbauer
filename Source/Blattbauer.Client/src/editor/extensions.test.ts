@@ -1043,27 +1043,31 @@ describe("self-check", () => {
 	});
 
 	it("collects only the gaps of the chosen tasks, as the sheet numbers them", () => {
-		load("Before [[0]].\n\n:::task\n[[1]]\n:::\n\n:::task\n[[2]]\n:::\n\n:::task{restart}\n[[3]]\n:::\n\n:::selfcheck{seed=4 tasks=1}\n:::\n");
+		load("Before [[0]].\n\n:::task\nAdd up\n\n[[1]]\n:::\n\n:::task\n[[2]] [[4]]\n:::\n\n:::task{restart}\nRestarted\n\n[[3]]\n:::\n\n:::selfcheck{seed=4 tasks=1}\n:::\n");
 		const check = editor!.view.dom.querySelector<HTMLElement>(".self-check")!;
 		const answers = () => texts(check.querySelectorAll(".self-check-answer")).sort();
-		const tasks = check.querySelector<HTMLInputElement>(".self-check-tools input")!;
+		const chips = () => [...check.querySelectorAll<HTMLButtonElement>(".self-check-chips button")];
+		const scope = (text: string) => [...check.querySelectorAll<HTMLButtonElement>(".self-check-scope button")].find(button => button.textContent === text)!;
 
 		expect(answers(), "a restarted task counts as task 1 again, and gaps outside of tasks are left out").toEqual(["1", "3"]);
-		expect(tasks.value).toBe("1");
+		expect(chips().map(chip => [chip.textContent, chip.title, chip.getAttribute("aria-pressed")])).toEqual([["12", "Add up\nRestarted", "true"], ["22", "Task 2", "false"]]);
+		expect(chips()[0].disabled, "the last chosen task stays, as no tasks would be the whole sheet").toBe(true);
 
-		tasks.value = " 2 - 2 ";
-		tasks.dispatchEvent(new Event("change"));
-		expect(answers()).toEqual(["2"]);
-		expect(markdown()).toContain(":::selfcheck{seed=4 tasks=2-2}");
+		chips()[1].click();
+		expect(answers()).toEqual(["1", "2", "3", "4"]);
+		expect(markdown()).toContain(":::selfcheck{seed=4 tasks=1-2}");
 
-		tasks.value = "two";
-		tasks.dispatchEvent(new Event("change"));
-		expect(tasks.value, "an entry that is no task numbers is undone").toBe("2-2");
+		chips()[0].click();
+		expect(answers()).toEqual(["2", "4"]);
+		expect(markdown()).toContain(":::selfcheck{seed=4 tasks=2}");
 
-		tasks.value = "";
-		tasks.dispatchEvent(new Event("change"));
-		expect(answers()).toEqual(["0", "1", "2", "3"]);
+		scope("Whole sheet").click();
+		expect(answers()).toEqual(["0", "1", "2", "3", "4"]);
 		expect(markdown()).toContain(":::selfcheck{seed=4}");
+		expect(check.querySelector<HTMLElement>(".self-check-chips")!.hidden).toBe(true);
+
+		scope("Selected tasks").click();
+		expect(markdown(), "choosing tasks starts with all of them").toContain(":::selfcheck{seed=4 tasks=1-2}");
 	});
 
 	it("switches its mode and edits its pairs and extra answers with its tools", () => {

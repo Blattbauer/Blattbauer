@@ -3622,16 +3622,84 @@ body.dragging {
 	color: var(--solution);
 }
 
-.self-check-tools input {
-	flex: 1 1 100%;
+.self-check-options {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.3rem;
 	min-width: 0;
-	border: 1px solid var(--line);
+}
+
+.self-check-segments {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: 6px;
+	background: var(--hover);
+}
+
+.self-check-tools button {
+	padding: 0.15rem 0.5rem;
+	border: none;
 	border-radius: 4px;
+	background: none;
 	font: inherit;
+	color: var(--muted);
+}
+
+.self-check-tools button:hover:not(:disabled) {
+	color: var(--ink);
+}
+
+.self-check-tools button[aria-pressed="true"] {
+	background: white;
+	color: var(--accent);
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.self-check-tools button:disabled {
+	cursor: default;
+}
+
+.self-check-scope {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.self-check-scope[hidden],
+.self-check-chips[hidden] {
+	display: none;
+}
+
+.self-check-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	max-width: 22rem;
+}
+
+.self-check-chips button {
+	border: 1px solid var(--line);
+	border-radius: 999px;
+}
+
+.self-check-chips button[aria-pressed="true"] {
+	border-color: var(--accent);
+}
+
+.self-check-chip-count {
+	margin-left: 0.3rem;
+	color: var(--muted);
+	font-size: 0.75em;
+	font-weight: normal;
 }
 
 .self-check-tools textarea {
-	flex: 1 1 14rem;
+	flex: 1 1 12rem;
 	min-width: 0;
 	border: 1px solid var(--line);
 	border-radius: 4px;
@@ -3645,6 +3713,14 @@ body.dragging {
 	align-items: center;
 	max-width: 100%;
 	box-sizing: border-box;
+}
+
+/* The wrong answers sit beside the options rather than below them, so the tools cover less of the sheet. */
+.self-check-tools {
+	width: 100%;
+	align-items: stretch;
+	gap: 0.5rem 1.5rem;
+	padding: 0.35rem;
 }
 
 .qr-tools label {
