@@ -9,7 +9,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, taskRangesPattern, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
 import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
@@ -878,6 +878,45 @@ export function poolAnswers(doc: PmNode, extras: string[], tasks = ""): string[]
 	return [...new Set([...answers, ...extras].filter(Boolean))];
 }
 
+/** The tasks by the number the sheet gives them, which a restart gives to several, with their first lines and different answers. */
+function sheetTasks(doc: PmNode): Map<number, { names: string[]; answers: Set<string> }> {
+	const tasks = new Map<number, { names: string[]; answers: Set<string> }>();
+	let number = 0;
+	doc.descendants(node => {
+		if (node.type.name !== "task") {
+			return true;
+		}
+		number = node.attrs.restart ? 1 : number + 1;
+		const task = tasks.get(number) ?? { names: [], answers: new Set<string>() };
+		let name = "";
+		node.descendants(child => {
+			if (child.type.name === "gap" && child.attrs.answer) {
+				task.answers.add(child.attrs.answer);
+			}
+			name ||= child.isTextblock ? child.textContent.trim() : "";
+		});
+		task.names.push(name || t("Task {number}", { number }));
+		tasks.set(number, task);
+		return false;
+	});
+	return tasks;
+}
+
+function taskRanges(numbers: number[]): string {
+	return [...numbers].sort((a, b) => a - b)
+		.reduce<number[][]>((ranges, number) => {
+			const last = ranges.at(-1);
+			if (last && number === last[1] + 1) {
+				last[1] = number;
+			} else {
+				ranges.push([number, number]);
+			}
+			return ranges;
+		}, [])
+		.map(([from, to]) => from === to ? `${from}` : `${from}-${to}`)
+		.join(",");
+}
+
 /**
  * Lets students check their answers alone: a shuffled answer = letter table with boxes for the solution word, whose letters
  * show only on the solution, or a shuffled pool of the answers of all gaps. Its heading is in the language of the sheet.
@@ -908,37 +947,72 @@ export const SelfCheck = Node.create({
 			const tools = dom.appendChild(document.createElement("div"));
 			tools.className = "self-check-tools";
 			tools.contentEditable = "false";
-			const modeButtons = (["word", "pool"] as const).map(mode => {
-				const button = tools.appendChild(document.createElement("button"));
+			const options = tools.appendChild(document.createElement("div"));
+			options.className = "self-check-options";
+			const toolButton = (parent: HTMLElement, text: string, click: () => void) => {
+				const button = parent.appendChild(document.createElement("button"));
 				button.type = "button";
-				button.dataset.mode = mode;
-				button.textContent = t({ word: "Solution word", pool: "Answer pool" }[mode]);
+				button.textContent = text;
 				button.addEventListener("mousedown", event => event.preventDefault());
-				button.addEventListener("click", () => setAttrs(editor, getPos, { mode }));
+				button.addEventListener("click", click);
+				return button;
+			};
+			const segments = () => {
+				const group = options.appendChild(document.createElement("div"));
+				group.className = "self-check-segments";
+				group.setAttribute("role", "group");
+				return group;
+			};
+			const modeGroup = segments();
+			const modeButtons = (["word", "pool"] as const).map(mode => {
+				const button = toolButton(modeGroup, t({ word: "Solution word", pool: "Answer pool" }[mode]), () => setAttrs(editor, getPos, { mode }));
+				button.dataset.mode = mode;
 				return button;
 			});
+			const scope = options.appendChild(document.createElement("div"));
+			scope.className = "self-check-scope";
+			scope.append(t("Answers from"));
+			const scopeGroup = scope.appendChild(segments());
+			const wholeSheet = toolButton(scopeGroup, t("Whole sheet"), () => setAttrs(editor, getPos, { tasks: "" }));
+			const someTasks = toolButton(scopeGroup, t("Selected tasks"), () => {
+				if (!node.attrs.tasks) {
+					setAttrs(editor, getPos, { tasks: taskRanges([...sheetTasks(editor.state.doc).keys()]) });
+				}
+			});
+			const chips = options.appendChild(document.createElement("div"));
+			chips.className = "self-check-chips";
 			const input = tools.appendChild(document.createElement("textarea"));
 			input.rows = 3;
 			input.addEventListener("change", () => {
 				const lines = input.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 				setAttrs(editor, getPos, node.attrs.mode === "word" ? { pairs: lines.map(splitPair).filter(Boolean) } : { extras: lines });
 			});
-			const taskInput = tools.appendChild(document.createElement("input"));
-			taskInput.className = "self-check-tasks";
-			taskInput.placeholder = t("Tasks, such as 1-3, 5 (empty: whole sheet)");
-			taskInput.setAttribute("aria-label", taskInput.placeholder);
-			taskInput.addEventListener("change", () => {
-				const tasks = taskInput.value.replace(/\s/g, "");
-				if (!tasks || taskRangesPattern.test(tasks)) {
-					setAttrs(editor, getPos, { tasks });
-				}
-				taskInput.value = node.attrs.tasks;
-			});
 			const cell = (className: string, render: (element: HTMLElement) => void) => {
 				const element = document.createElement("span");
 				element.className = className;
 				render(element);
 				return element;
+			};
+			/** The last chosen task stays, as no tasks would be stored as the whole sheet. */
+			const showChips = (tasks: string) => {
+				const numbers = sheetTasks(editor.state.doc);
+				const chosen = [...numbers.keys()].filter(number => tasks && inTaskRanges(tasks, number));
+				chips.replaceChildren();
+				for (const [number, task] of numbers) {
+					const isChosen = chosen.includes(number);
+					const chip = toolButton(chips, String(number), () => setAttrs(editor, getPos, {
+						tasks: taskRanges(isChosen ? chosen.filter(other => other !== number) : [...chosen, number]),
+					}));
+					chip.append(cell("self-check-chip-count", count => count.textContent = String(task.answers.size)));
+					chip.title = task.names.join("\n");
+					chip.setAttribute("aria-label", t("Task {number}", { number }));
+					chip.setAttribute("aria-pressed", String(isChosen));
+					chip.disabled = isChosen && chosen.length === 1;
+				}
+				chips.hidden = !tasks;
+				wholeSheet.setAttribute("aria-pressed", String(!tasks));
+				someTasks.setAttribute("aria-pressed", String(!!tasks));
+				someTasks.disabled = numbers.size === 0;
 			};
 			const show = () => {
 				const { mode, seed, pairs, extras, tasks } = node.attrs as { mode: string; seed: number; pairs: { answer: string; letter: string }[]; extras: string[]; tasks: string };
@@ -954,10 +1028,8 @@ export const SelfCheck = Node.create({
 					: shuffled(poolAnswers(editor.state.doc, extras, tasks), seed).map(answer => cell("self-check-answer", element => renderAnswer(element, answer))));
 				word.replaceChildren(...isWord ? pairs.map(pair => cell("self-check-box", box => box.textContent = pair.letter)) : []);
 				word.hidden = !isWord;
-				taskInput.hidden = isWord;
-				if (document.activeElement !== taskInput) {
-					taskInput.value = tasks;
-				}
+				scope.hidden = isWord;
+				showChips(isWord ? "" : tasks);
 				input.placeholder = t(isWord ? "One answer = letter per line, in the order of the solution word" : "Extra wrong answers, one per line");
 				input.setAttribute("aria-label", input.placeholder);
 				if (document.activeElement !== input) {
