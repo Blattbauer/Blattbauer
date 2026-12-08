@@ -621,7 +621,9 @@ describe("about and settings menu", () => {
 		expect(element("connection").querySelector("[aria-label=GitHub]")).not.toBeNull();
 		expect(element<HTMLAnchorElement>("connection-url").href).toBe(url);
 		expect(element("connection-url").textContent).toBe(`test/${repository}`);
-		expect(element("connection-author").textContent).toBe("Teacher · teacher@example.com");
+		expect(element("connection-author").textContent).toBe("Teacher");
+		expect(element("connection-account").textContent).toBe("Connected with an access token");
+		expect(element<HTMLInputElement>("stay-connected").checked, "connections from before “stay signed in” stay signed in").toBe(true);
 		menu.hidePopover();
 	});
 

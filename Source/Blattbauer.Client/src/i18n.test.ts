@@ -46,7 +46,7 @@ describe("translations", () => {
 		expect(document.querySelector("[data-command=undo]")!.getAttribute("title")).toBe("Rückgängig (Strg+Z)");
 		expect(document.getElementById("title")!.getAttribute("placeholder")).toBe("Titel");
 		expect(document.getElementById("history")!.dataset.empty).toBe("Noch keine gespeicherten Versionen");
-		expect(document.getElementById("edit-connection")!.textContent).toBe("Bearbeiten");
+		expect(document.getElementById("edit-connection")!.textContent).toBe("Ändern");
 		expect(document.querySelector("[name=interface-language][value=en]")!.parentElement!.textContent).toBe("English");
 	});
 

@@ -14,6 +14,14 @@ export interface Settings {
 	/** Renews the token of a GitHub sign-in before it ends; access tokens have none. */
 	refreshToken?: string;
 	expiresAt?: number;
+	/** False keeps the tokens only until the browser is closed, for shared computers. */
+	stay?: boolean;
+	/** The GitHub account of a sign-in, so signing in again as someone else does not take over this browser's copy. */
+	login?: string;
+	/** Marks a GitHub sign-in also once its tokens are forgotten, so signing in again goes through GitHub rather than an access token. */
+	via?: "app";
+	/** Marks the sign-in whose tokens this tab's session may hold, without "stay signed in"; a new sign-in or a sign-out changes it. */
+	session?: string;
 }
 
 export interface Version {
@@ -31,6 +39,8 @@ const namedTrailer = "Blattbauer-Version";
 const namedFile = (message: string) => new RegExp(`^(?:${namedTrailer}|Heftrand-Version): (.+)$`, "m").exec(message)?.[1];
 
 const dir = "/repo";
+/** The files that come along to a new storage location, until it has them. */
+const carriedName = "blattbauer-carry";
 const isWorksheet = (file: string) => {
 	const name = file.split("/").at(-1)!;
 	return name.endsWith(".md") && name.toLowerCase() !== "readme.md" && name !== packageFile;
@@ -85,8 +95,9 @@ export class Repository {
 	 * Settings without an address keep the worksheets only in this browser; connecting an empty repository later keeps them and their history.
 	 * A repository with commits of its own cannot take that history, so the files from this browser are added to it as a new version instead,
 	 * all but the worksheets in `leftBehind` while they are unchanged.
+	 * `carry` adds the files of another repository the same way, when its worksheets could not be uploaded there, as after the app lost access to it.
 	 */
-	static async open(settings: Settings, leftBehind: { file: string; markdown: string }[] = []): Promise<Repository> {
+	static async open(settings: Settings, leftBehind: { file: string; markdown: string }[] = [], carry = false): Promise<Repository> {
 		const fs = new LightningFS("blattbauer");
 		const repository = new Repository(fs, settings);
 		const url = await repository.config("blattbauer.url");
@@ -98,11 +109,18 @@ export class Repository {
 			await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
 			return repository;
 		}
-		const tried = url === browserOnly ? await repository.readFiles(leftBehind) : new Map<string, Uint8Array>();
-		const wipe = async () => {
-			fs.init("blattbauer", { wipe: true });
-			await repository.pfs.mkdir(dir).catch(() => undefined);
-		};
+		let tried = url === browserOnly || (carry && url) ? await repository.readFiles(leftBehind) : new Map<string, Uint8Array>();
+		// Kept apart until the new storage location has them, so a page closed while the clone runs loses nothing: the next opening brings them along.
+		const carried = new Repository(new LightningFS(carriedName), settings);
+		if (tried.size > 0) {
+			await Repository.wipe(carried.fs, carriedName);
+			for (const [file, content] of tried) {
+				await carried.write(file, content);
+			}
+		} else {
+			tried = await carried.readFiles([]).catch(() => new Map<string, Uint8Array>());
+		}
+		const wipe = () => Repository.wipe(fs, "blattbauer");
 		await wipe();
 		if (!settings.url) {
 			await git.init({ fs, dir, defaultBranch: "main" });
@@ -120,6 +138,7 @@ export class Repository {
 					await git.setConfig({ fs, dir, path: "blattbauer.url", value: browserOnly });
 					await repository.addFiles(tried);
 					await repository.commit("Keep the worksheets from this browser");
+					await Repository.wipe(carried.fs, carriedName);
 				}
 				throw error;
 			}
@@ -129,12 +148,20 @@ export class Repository {
 		if (!await repository.resolve("HEAD")) {
 			await git.writeRef({ fs, dir, ref: "HEAD", value: "refs/heads/main", symbolic: true, force: true });
 		}
-		await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
 		if (tried.size > 0) {
 			await repository.addFiles(tried);
 			await repository.commit("Add the worksheets from this browser");
 		}
+		// Only now the clone counts as complete, so an opening interrupted before brings the carried worksheets along again.
+		await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
+		await Repository.wipe(carried.fs, carriedName);
 		return repository;
+	}
+
+	/** Empties a file system and waits until it is done, which the file system finishes before its next operation. */
+	private static async wipe(fs: LightningFS, name: string) {
+		fs.init(name, { wipe: true });
+		await fs.promises.mkdir(dir).catch(() => undefined);
 	}
 
 	/** Reads all files but the hidden ones and the worksheets in `leftBehind` while they are unchanged. */
@@ -488,6 +515,40 @@ export class Repository {
 
 	async hasCommits(): Promise<boolean> {
 		return await this.resolve("HEAD") !== undefined;
+	}
+
+	/** Whether GitHub has every change made in this browser, so the copy here can be deleted or replaced without losing anything. */
+	async isUploaded(): Promise<boolean> {
+		const changed = (await git.statusMatrix({ fs: this.fs, dir })).some(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
+		const ref = await git.currentBranch({ fs: this.fs, dir }) ?? "main";
+		const local = await this.resolve(ref);
+		return !changed && (!local || local === await this.resolve(`refs/remotes/origin/${ref}`));
+	}
+
+	/**
+	 * Deletes the copy of the worksheets in this browser, as when the teacher signs out on a shared computer.
+	 * Wipes through the open file system, if any, which would otherwise save its cached files back after the wipe.
+	 */
+	static async forget(open?: Repository): Promise<void> {
+		await Repository.wipe(open?.fs ?? new LightningFS("blattbauer"), "blattbauer");
+		await Repository.wipe(new LightningFS(carriedName), carriedName);
+	}
+
+	/**
+	 * Whether the copy in this browser has nothing GitHub lacks; reads it without opening or changing it.
+	 * A copy only in this browser, as of the trial or as put back after a failed clone, is on GitHub only while it has nothing.
+	 */
+	static async isCopyUploaded(): Promise<boolean> {
+		const repository = new Repository(new LightningFS("blattbauer"), { url: "", token: "", name: "", email: "" });
+		const copied = await repository.config("blattbauer.url");
+		const carried = await new LightningFS(carriedName).promises.readdir(dir).catch(() => []);
+		if (carried.length > 0) {
+			return false;
+		}
+		if (!copied) {
+			return true;
+		}
+		return copied === browserOnly ? !await repository.hasCommits() && (await repository.listWorksheets()).length === 0 : await repository.isUploaded();
 	}
 
 	private resolve(ref: string): Promise<string | undefined> {

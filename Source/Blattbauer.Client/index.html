@@ -579,35 +579,70 @@
 			</span>
 		</fieldset>
 		<h3>Storage location</h3>
-		<p id="installed" hidden>Blattbauer is installed. Close this tab and choose your storage location in the Blattbauer tab you came from.</p>
+		<p id="settings-notice" class="settings-notice" role="status" hidden><span id="notice-text"></span> <a id="notice-logout" href="https://github.com/logout" target="_blank" rel="noopener" hidden>Sign out on github.com</a></p>
 		<div id="first-start" class="start-choice">
-			<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub. You can also try it first without one.</p>
-			<button id="try-first" class="primary">Try it first</button>
-			<p class="hint">Your worksheets stay only in this browser. You can connect GitHub later.</p>
-			<button id="connect-github"><svg class="icon"><use href="#i-github"/></svg>Connect with GitHub</button>
-		</div>
-		<div id="browser-only" class="start-choice">
-			<p>Your worksheets are only in this browser. Connect GitHub to keep them safe and use them on other devices.</p>
-			<button id="connect-later"><svg class="icon"><use href="#i-github"/></svg>Connect with GitHub</button>
-			<p class="hint">Blattbauer moves your worksheets into the storage location, also into one that already has worksheets.</p>
-		</div>
-		<div id="connection" class="connection">
-			<svg class="icon github" aria-label="GitHub" role="img"><use href="#i-github"/></svg>
-			<div>
-				<a id="connection-url" target="_blank" rel="noopener"></a>
-				<span id="connection-author"></span>
-			</div>
-			<button id="edit-connection"><svg class="icon"><use href="#i-edit"/></svg>Edit</button>
-		</div>
-		<div id="sign-in" class="start-choice" hidden>
 			<p>Blattbauer keeps your worksheets in a storage location of your own on GitHub, called a repository there, and a copy of it in this browser.</p>
-			<p class="hint">No storage location yet? <a href="https://github.com/new?name=worksheets&amp;visibility=private" target="_blank" rel="noopener">Create a private one on GitHub</a></p>
-			<button id="sign-in-github" type="button" class="primary"><svg class="icon"><use href="#i-github"/></svg>Sign in with GitHub</button>
-			<p class="hint">GitHub asks you to authorize Blattbauer and to install it on your storage location. Blattbauer can then save into it, and into nothing else.</p>
+		</div>
+		<div id="browser-only" class="connection" hidden>
+			<div class="connection-main">
+				<div class="connection-about">
+					<strong>Only in this browser</strong>
+					<span class="connection-detail">Your worksheets are not backed up and are only on this device.</span>
+				</div>
+			</div>
+			<p class="connection-foot">Blattbauer moves your worksheets into the storage location, also into one that already has worksheets.</p>
+		</div>
+		<div id="locked" class="connection" hidden>
+			<div class="connection-main">
+				<svg class="icon github" aria-hidden="true"><use href="#i-github"/></svg>
+				<div class="connection-about">
+					<strong id="locked-url"></strong>
+					<span id="locked-author" class="connection-detail"></span>
+				</div>
+			</div>
+			<p class="connection-foot">Sign in again to continue working. Changes that are not on GitHub yet stay in this browser.</p>
+		</div>
+		<div id="sign-in-choice" class="start-choice" hidden>
+			<button id="sign-in-github" type="button" class="primary"><svg class="icon"><use href="#i-github"/></svg><span id="sign-in-label">Sign in with GitHub</span></button>
+			<label class="check"><input type="checkbox" id="stay-signed-in"><span>Stay signed in on this computer<span class="hint">Only on your own device. Otherwise Blattbauer signs you out when you close the browser.</span></span></label>
+			<p class="hint">GitHub asks which account you sign in with and whether Blattbauer may save on your behalf. No account yet? You can create one there.</p>
 			<p id="sign-in-error" class="settings-error" role="alert"></p>
+		</div>
+		<div id="try-choice" class="start-choice">
+			<button id="try-first" type="button">Try it first</button>
+			<p class="hint">Your worksheets stay only in this browser. You can connect GitHub later.</p>
+		</div>
+		<p id="sign-in-unavailable" class="hint" hidden>Signing in with GitHub needs the internet. Blattbauer tries again once you are online.</p>
+		<div id="start-links" class="start-links">
+			<button type="button" id="use-token" class="link-button">Connect with an access token</button>
+			<button type="button" id="delete-browser-copy" class="link-button">Delete the worksheets in this browser</button>
+			<button type="button" id="not-you" class="link-button">Not you? Delete this browser's data</button>
+		</div>
+		<div id="connection" class="connection" hidden>
+			<div class="connection-main">
+				<svg class="icon github" aria-label="GitHub" role="img"><use href="#i-github"/></svg>
+				<div class="connection-about">
+					<a id="connection-url" target="_blank" rel="noopener"></a>
+					<span id="connection-author" class="connection-detail"></span>
+					<span id="connection-account" class="connection-detail"></span>
+				</div>
+				<div class="connection-actions">
+					<button id="edit-connection" type="button"><svg class="icon"><use href="#i-edit"/></svg>Change</button>
+					<button id="sign-out" type="button">Sign out</button>
+				</div>
+			</div>
+			<label class="connection-foot check"><input type="checkbox" id="stay-connected"><span>Stay signed in <span id="stay-hint" class="hint"></span></span></label>
+		</div>
+		<div id="access-lost" hidden>
+			<p id="access-lost-text" class="settings-warning"></p>
+			<p class="hint">Your worksheets are safe in this browser.</p>
+			<div class="start-choice">
+				<a id="access-again" class="button primary" target="_blank" rel="noopener">Give Blattbauer access again</a>
+				<button id="choose-other" type="button">Choose another storage location</button>
+				<p class="hint">The worksheets from this browser come along.</p>
+			</div>
 			<div class="dialog-buttons">
-				<button type="button" id="use-token" class="link-button">Use an access token instead</button>
-				<button type="button" id="sign-in-cancel">Cancel</button>
+				<button type="button" id="access-lost-cancel">Cancel</button>
 			</div>
 		</div>
 		<form id="connection-form">
@@ -633,20 +668,48 @@
 			</fieldset>
 			<p id="settings-error" class="settings-error" role="alert"></p>
 			<div class="dialog-buttons">
+				<button type="button" id="use-sign-in" class="link-button">Sign in with GitHub instead</button>
 				<button type="button" id="connection-cancel">Cancel</button>
 				<button type="button" id="connection-back">Back</button>
 				<button id="connection-submit" class="primary">Connect</button>
 			</div>
 		</form>
 		<form id="repository-form" hidden>
-			<p id="repository-intro">Choose your storage location.</p>
-			<div id="repository-list" class="repository-list"></div>
-			<p class="hint"><a id="install-link" href="https://github.com/apps" target="_blank" rel="noopener">Storage location missing? Install Blattbauer on it</a></p>
-			<p>Blattbauer writes your name and email into every version it saves.</p>
-			<label>Your name<input name="name" required></label>
-			<label>Your email<input name="email" type="email" required></label>
+			<p class="hint signed-in"><span id="signed-in-as"></span><button type="button" id="other-account" class="link-button">Other account</button></p>
+			<div id="repository-choice">
+				<p id="repository-intro">Which storage location should hold your worksheets?</p>
+				<div id="repository-list" class="repository-list"></div>
+				<p class="hint">Storage location missing? <a id="install-link" href="https://github.com/apps" target="_blank" rel="noopener">Give Blattbauer access to it</a><span class="separator" aria-hidden="true"></span><a href="https://github.com/new?name=worksheets&amp;visibility=private" target="_blank" rel="noopener">Create a new one</a></p>
+				<p id="switch-note" class="hint" hidden></p>
+				<details id="author" class="author">
+					<summary id="author-summary"></summary>
+					<label>Your name<input name="name" required></label>
+					<label>Your email<input name="email" type="email" required></label>
+					<p class="hint">GitHub's address keeps your real email private, also in public storage locations.</p>
+				</details>
+			</div>
+			<div id="repository-setup" hidden>
+				<p>For Blattbauer to save, GitHub needs two things:</p>
+				<ol class="setup-steps">
+					<li>
+						<strong>Create a storage location</strong>
+						<span class="hint">Private, with the name “worksheets” filled in already.</span>
+						<a class="button primary" href="https://github.com/new?name=worksheets&amp;visibility=private" target="_blank" rel="noopener">Create a storage location on GitHub</a>
+					</li>
+					<li>
+						<strong>Give Blattbauer access to it</strong>
+						<span class="hint">On GitHub this is called “Install”. Choose “Only select repositories” and your storage location there.</span>
+						<a id="setup-access" class="button" href="https://github.com/apps" target="_blank" rel="noopener">Give access on GitHub</a>
+					</li>
+				</ol>
+				<p class="hint">GitHub opens in a new tab. When you are done, come back to this tab.</p>
+				<p class="hint">Does your storage location belong to an organization? Then its owner may have to agree first.</p>
+			</div>
 			<p id="repository-error" class="settings-error" role="alert"></p>
 			<div class="dialog-buttons">
+				<button type="button" id="repository-use-token" class="link-button" hidden>Connect with an access token</button>
+				<button type="button" id="refresh-list" class="link-button">Refresh list</button>
+				<button type="button" id="repository-try">Try it first</button>
 				<button type="button" id="repository-cancel">Cancel</button>
 				<button id="repository-submit" class="primary">Connect</button>
 			</div>
@@ -655,6 +718,10 @@
 		<p class="about">Free software under the MIT license.</p>
 		<p class="about about-links"><a href="https://github.com/vbreuss/Blattbauer" target="_blank" rel="noopener">Source code on GitHub</a><button id="show-licenses" type="button" class="link-button">Licenses of the libraries used</button></p>
 	</div>
+	<dialog id="other-tab" class="other-tab" aria-labelledby="other-tab-text">
+		<p id="other-tab-text">Blattbauer was signed out or connected to another storage location in another tab. Reload the page to continue.</p>
+		<div class="dialog-buttons"><button id="other-tab-reload" class="primary">Reload</button></div>
+	</dialog>
 	<dialog id="licenses" class="licenses" aria-labelledby="licenses-title">
 		<header class="licenses-header">
 			<h2 id="licenses-title">Licenses of the libraries used</h2>
