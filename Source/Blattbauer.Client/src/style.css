@@ -1210,7 +1210,8 @@ main:has(> .start:not([hidden])) > .sheet {
 	font-size: 0.85rem;
 }
 
-.link-button[hidden] {
+.link-button[hidden],
+button[hidden] {
 	display: none;
 }
 
@@ -5770,11 +5771,7 @@ dialog {
 }
 
 .connection {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.75rem;
-	padding: 0.6rem 0.75rem;
+	margin-bottom: 0.75rem;
 	border: 1px solid var(--line);
 	border-radius: 6px;
 }
@@ -5783,9 +5780,16 @@ dialog {
 	display: none;
 }
 
-.connection div {
+.connection-main {
 	display: flex;
-	flex: 1 1 11rem;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.6rem 0.75rem;
+}
+
+.connection-about {
+	display: flex;
+	flex: 1;
 	flex-direction: column;
 	min-width: 0;
 	gap: 0.1rem;
@@ -5797,9 +5801,30 @@ dialog {
 	color: var(--accent);
 }
 
-#connection-author {
+.connection-detail {
 	color: var(--muted);
 	font-size: 0.85rem;
+}
+
+.connection-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+}
+
+.connection-actions button {
+	justify-content: center;
+}
+
+.connection-foot {
+	margin: 0;
+	padding: 0.45rem 0.75rem;
+	border-top: 1px solid var(--line);
+	font-size: 0.9rem;
+}
+
+.settings .connection-foot.check {
+	margin: 0;
 }
 
 #connection-form p:first-child,
@@ -5815,6 +5840,150 @@ dialog {
 
 .settings .hint a {
 	color: var(--accent);
+}
+
+.settings label.check {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 0.5rem;
+	margin: 0.6rem 0 0.2rem;
+}
+
+.settings label.check > span {
+	display: flex;
+	flex-direction: column;
+}
+
+.settings label.check .hint {
+	margin: 0.15rem 0 0;
+}
+
+.settings label.check input {
+	margin: 0.2rem 0 0;
+	padding: 0;
+	border: 0;
+	accent-color: var(--accent);
+}
+
+.start-choice[hidden],
+#access-lost[hidden],
+#repository-choice[hidden],
+#repository-setup[hidden] {
+	display: none;
+}
+
+.start-choice {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	margin-bottom: 0.75rem;
+}
+
+.start-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.75rem;
+	margin: -0.25rem 0 0.25rem -0.4rem;
+}
+
+.start-links[hidden] {
+	display: none;
+}
+
+.settings-notice {
+	padding: 0.5rem 0.7rem;
+	border-radius: 6px;
+	background: var(--accent-tint);
+	font-size: 0.9rem;
+}
+
+.settings-notice[hidden] {
+	display: none;
+}
+
+.settings-notice a {
+	color: var(--accent);
+}
+
+.settings-warning {
+	padding: 0.5rem 0.7rem;
+	border: 1px solid var(--signal);
+	border-radius: 6px;
+	background: #fff6d6;
+	font-size: 0.9rem;
+}
+
+/* Links to GitHub's pages that look like buttons, as they open a new tab, which a link shows on hovering. */
+.settings a.button {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.35rem 0.65rem;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: white;
+	color: inherit;
+	font-size: 0.9rem;
+	text-decoration: none;
+}
+
+.settings a.button:hover {
+	background: var(--hover);
+}
+
+.settings a.button.primary {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: white;
+}
+
+#access-lost .start-choice {
+	gap: 0.4rem;
+}
+
+.signed-in {
+	margin-top: 0;
+}
+
+.separator::before {
+	content: " · ";
+}
+
+.signed-in .link-button::before {
+	content: "· ";
+	color: var(--muted);
+}
+
+.setup-steps {
+	margin: 0 0 0.75rem;
+	padding-left: 1.25rem;
+}
+
+.setup-steps li {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.25rem;
+	margin-bottom: 0.75rem;
+}
+
+.setup-steps .hint {
+	margin: 0;
+}
+
+.author {
+	margin-bottom: 0.75rem;
+}
+
+.author summary {
+	margin-bottom: 0.5rem;
+	color: var(--muted);
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.repository-list small {
+	margin-left: auto;
+	color: var(--muted);
 }
 
 .repository-list {
@@ -5884,16 +6053,19 @@ dialog {
 	gap: 0.5rem;
 }
 
-.ask-dialog {
+.ask-dialog,
+.other-tab {
 	width: min(24rem, 90vw);
 	padding: 1rem;
 }
 
-.ask-dialog::backdrop {
+.ask-dialog::backdrop,
+.other-tab::backdrop {
 	background: rgb(0 0 0 / 0.2);
 }
 
 .ask-dialog p,
+.other-tab p,
 .ask-dialog label {
 	display: flex;
 	flex-direction: column;

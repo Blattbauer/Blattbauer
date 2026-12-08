@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
+import LightningFS from "@isomorphic-git/lightning-fs";
 import git from "isomorphic-git";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { GitServer, token } from "../test/git-server";
@@ -108,6 +109,104 @@ describe("connecting", () => {
 
 		expect(server.show(name, "tried.md")).toBe("# Tried\n");
 		expect(server.show(name, "other.md")).toBe("# Other\n");
+	});
+
+	it("tells whether GitHub has every change, so the copy in this browser may be deleted or replaced", async () => {
+		const { settings } = newRepository();
+		const repository = await Repository.open(settings);
+		expect(await repository.isUploaded(), "nothing written yet").toBe(true);
+
+		await repository.write("draft.md", "# Draft\n");
+		expect(await repository.isUploaded(), "a change not committed").toBe(false);
+		await repository.commit("Update draft.md");
+		expect(await repository.isUploaded(), "a commit not pushed").toBe(false);
+		await repository.sync();
+
+		expect(await repository.isUploaded()).toBe(true);
+	});
+
+	it("deletes the copy in this browser on signing out", async () => {
+		const { settings } = newRepository();
+		const repository = await Repository.open(settings);
+		await repository.write("draft.md", "# Draft\n");
+		await repository.commit("Update draft.md");
+
+		await Repository.forget(repository);
+
+		const left = new LightningFS("blattbauer").promises;
+		expect(await left.readdir("/repo"), "neither worksheets nor the Git data are left").toEqual([]);
+	});
+
+	it("tells whether a closed copy has changes GitHub lacks, without opening it", async () => {
+		const { settings } = newRepository();
+		const repository = await Repository.open(settings);
+		expect(await Repository.isCopyUploaded()).toBe(true);
+
+		await repository.write("draft.md", "# Draft\n");
+		await repository.commit("Update draft.md");
+
+		expect(await Repository.isCopyUploaded()).toBe(false);
+	});
+
+	it("brings worksheets along that a switch closed while cloning kept apart, at the next opening", async () => {
+		const carried = new LightningFS("blattbauer-carry", { wipe: true }).promises;
+		await carried.mkdir("/repo");
+		await carried.writeFile("/repo/unsaved.md", "# Unsaved\n", "utf8");
+		const { name, settings } = newRepository();
+		server.commit(name, "other.md", "# Other\n");
+
+		const connected = await Repository.open(settings);
+		await connected.sync();
+
+		expect(server.show(name, "unsaved.md")).toBe("# Unsaved\n");
+		expect(await new LightningFS("blattbauer-carry").promises.readdir("/repo"), "kept apart only until the storage location has them").toEqual([]);
+	});
+
+	it("never takes a copy only in this browser for uploaded, as after a clone that failed and put the worksheets back", async () => {
+		const browser = { url: "", token: "", name: "Blattbauer", email: "" };
+		await Repository.forget();
+		expect(await Repository.isCopyUploaded(), "nothing in this browser").toBe(true);
+		const local = await Repository.open(browser);
+		await local.write("tried.md", "# Tried\n");
+		await local.commit("Update tried.md");
+		const { name, settings } = newRepository();
+		server.commit(name, "other.md", "# Other\n");
+		const clone = vi.spyOn(git, "clone").mockRejectedValueOnce(new Error("Offline"));
+
+		await expect(Repository.open(settings)).rejects.toThrow("Offline");
+		clone.mockRestore();
+
+		expect(await Repository.isCopyUploaded()).toBe(false);
+	});
+
+	it("brings the worksheets of a storage location it lost access to into another one", async () => {
+		const lost = newRepository();
+		const before = await Repository.open(lost.settings);
+		await before.write("stuck.md", "# Stuck\n");
+		await before.commit("Update stuck.md");
+		const { name, settings } = newRepository();
+		server.commit(name, "other.md", "# Other\n");
+
+		const connected = await Repository.open(settings, [], true);
+		await connected.sync();
+
+		expect(server.show(name, "stuck.md")).toBe("# Stuck\n");
+		expect(server.show(name, "other.md")).toBe("# Other\n");
+	});
+
+	it("does not bring the worksheets of the storage location before when switching normally, as they are on GitHub there", async () => {
+		const first = newRepository();
+		const before = await Repository.open(first.settings);
+		await before.write("first.md", "# First\n");
+		await before.commit("Update first.md");
+		await before.sync();
+		const { name, settings } = newRepository();
+		server.commit(name, "other.md", "# Other\n");
+
+		const connected = await Repository.open(settings);
+
+		expect(await connected.listWorksheets()).toEqual(["other.md"]);
+		expect(server.show(name, "first.md")).toBeUndefined();
 	});
 
 	it("tells whether a repository has no commits yet", async () => {

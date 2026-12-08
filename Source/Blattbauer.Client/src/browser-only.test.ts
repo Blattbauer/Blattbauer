@@ -21,18 +21,24 @@ async function until(condition: () => boolean | undefined, what: string) {
 }
 
 describe("first start", () => {
-	it("offers to try Blattbauer first next to connecting GitHub", () => {
+	it("offers to try Blattbauer first next to connecting GitHub, with an access token where the server has no GitHub App", async () => {
 		expect("popoverOpen" in element("settings").dataset).toBe(true);
 		expect(element("first-start").hidden).toBe(false);
 		expect(element("connection-form").hidden).toBe(true);
 		expect(element("try-first").textContent).toBe("Try it first");
+		// Asking the server for the GitHub App fails without network.
+		await new Promise(resolve => setTimeout(resolve, 100));
+
+		expect(element("sign-in-choice").hidden).toBe(true);
+		expect(element("use-token").hidden).toBe(false);
+		expect(element("use-token").classList.contains("link-button"), "the only way to connect is a button").toBe(false);
 	});
 
 	it("guides through connecting GitHub step by step, with a token page prepared for the storage location", () => {
 		const form = element<HTMLFormElement>("connection-form");
 		const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 		const next = () => form.requestSubmit(element<HTMLButtonElement>("connection-submit"));
-		element("connect-github").click();
+		element("use-token").click();
 
 		expect(form.hidden).toBe(false);
 		expect(element("first-start").hidden).toBe(true);
@@ -67,7 +73,7 @@ describe("first start", () => {
 		element("connection-cancel").click();
 
 		expect(element("first-start").hidden).toBe(false);
-		expect(document.activeElement).toBe(element("connect-github"));
+		expect(document.activeElement).toBe(element("use-token"));
 	});
 
 	it("creates and lists a worksheet only in this browser, without any network", async () => {
@@ -100,8 +106,22 @@ describe("first start", () => {
 		element("sync").click();
 
 		expect("popoverOpen" in element("settings").dataset).toBe(true);
+		expect(element("browser-only").hidden).toBe(false);
+		expect(element("try-choice").hidden).toBe(true);
+		expect(element("delete-browser-copy").hidden).toBe(false);
+		element("use-token").click();
 		expect(element("connection-form").hidden).toBe(false);
 		element("connection-cancel").click();
 		expect(element("browser-only").hidden).toBe(false);
+	});
+
+	it("deletes the worksheets in this browser after asking, for shared computers", async () => {
+		element("delete-browser-copy").click();
+		await until(() => document.querySelector("dialog.ask-dialog[open]") !== null, "the question");
+		expect(document.querySelector("dialog.ask-dialog p")!.textContent).toBe("Delete the worksheets in this browser? They are saved nowhere else and are gone afterwards.");
+		document.querySelector<HTMLButtonElement>("dialog.ask-dialog button.primary")!.click();
+		await until(() => localStorage.getItem("blattbauer.settings") === null, "forgetting the trial");
+
+		expect(localStorage.getItem("blattbauer.forget"), "the copy is deleted when the page starts again, before anything opens it").toBe("1");
 	});
 });

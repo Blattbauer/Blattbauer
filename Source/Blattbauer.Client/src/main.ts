@@ -28,7 +28,8 @@ import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
 import { type DeletedEntry, type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { inPackageOrder, type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
 import { Repository, type Settings } from "./git/repository";
-import { type GitHubApp, account, comeBack, finishSignIn, forgetSignIn, installUrl, loadApp, refresh, rememberReturn, repositories, signedIn, signInUrl } from "./github";
+import { type Account, type GitHubApp, type Purpose, type Tokens, SignInRefused, accepts, account, comeBack, finishSignIn, forgetSignIn, installUrl, keepSignIn, loadApp, refresh, rememberReturn, repositories, revoke, signedIn, signInUrl } from "./github";
+import { askOtherTabs, forgetSessionTokens, forgetSettings, isLocked, onOtherTab, readSettings, storeSettings, storeTokens, tellOtherTabs, tokensOf, viaApp } from "./connection";
 import { type Comparison, compareVersions } from "./history";
 import { type Language, language, setLanguage, sheetLanguage, shortDate, t, translatePage } from "./i18n";
 import { showLicenses } from "./licenses";
@@ -49,7 +50,6 @@ const status = element("status");
 const settingsPanel = element("settings");
 const settingsForm = element<HTMLFormElement>("connection-form");
 const repositoryForm = element<HTMLFormElement>("repository-form");
-const settingsKey = "blattbauer.settings";
 declare const __VERSION__: string;
 
 let repository: Repository | undefined;
@@ -57,8 +57,10 @@ let repository: Repository | undefined;
 let connection: Settings | undefined;
 /** Undefined until the server says it has the Blattbauer GitHub App, and where it has none. */
 let gitHubApp: GitHubApp | undefined;
-/** Whether the teacher chose an access token over signing in with GitHub. */
-let usingToken = false;
+/** Whether the server could not be asked for the app, as offline, so signing in waits for the internet. */
+let appUnreachable = false;
+/** Why syncing stopped in a way the teacher has to act on: the sign-in ended, or GitHub refuses access to the storage location although it accepts the sign-in. */
+let syncProblem: "expired" | "lost" | undefined;
 /** Whether the teacher chose to try Blattbauer first, so the worksheets are only in this browser until GitHub is connected. */
 let browserOnly = false;
 let currentFile: string | undefined;
@@ -101,8 +103,8 @@ function setStatus(text: string, tone: Tone) {
 	status.textContent = text;
 	document.body.dataset.sync = tone;
 	element("history-button").title = text;
-	element("status-hint").textContent = tone === "none" ? t("Connect a storage location") : tone === "error" ? browserOnly ? t("Not saved") : t("Not saved on GitHub") : browserOnly ? t("Only in this browser") : "";
-	element("sync").lastChild!.nodeValue = browserOnly ? t("Connect GitHub") : tone === "error" ? t("Try again") : t("Update now");
+	element("status-hint").textContent = tone === "none" ? t("Connect a storage location") : tone === "error" || syncProblem ? browserOnly ? t("Not saved") : t("Not saved on GitHub") : browserOnly ? t("Only in this browser") : "";
+	element("sync").lastChild!.nodeValue = browserOnly ? t("Connect GitHub") : syncProblem === "expired" ? t("Sign in") : syncProblem === "lost" ? t("What now?") : tone === "error" ? t("Try again") : t("Update now");
 	element("sync").title = browserOnly ? t("Opens the form to connect GitHub, which keeps your worksheets safe and brings them to your other devices") : syncTitle;
 }
 
@@ -119,7 +121,8 @@ function queue<T>(work: () => Promise<T>): Promise<T> {
 }
 
 function changed() {
-	if (loading || !repository) {
+	// While a storage location opens, a change would be saved into the one it replaces.
+	if (loading || !repository || "opening" in document.body.dataset) {
 		return;
 	}
 	setStatus(t("Unsaved changes"), "unsaved");
@@ -198,6 +201,7 @@ async function sync(): Promise<boolean> {
 			await renewToken(connection!);
 			await repository!.sync();
 		});
+		syncProblem = undefined;
 		setStatus(t("Saved on GitHub"), "synced");
 		await showFiles();
 		if (currentFile && saveTimer === undefined) {
@@ -211,19 +215,79 @@ async function sync(): Promise<boolean> {
 		await showHistory();
 		return true;
 	} catch (error) {
-		setStatus(t("Updating with GitHub failed: {error}", { error: describe(error) }), "error");
+		if (!syncProblem && connection && viaApp(connection) && /HTTP Error: 40[34]/.test((error as Error).message)) {
+			const accepted = await accepts(connection.token);
+			syncProblem = accepted === true ? "lost" : accepted === false ? "expired" : undefined;
+		}
+		if (syncProblem === "expired") {
+			setStatus(t("Saved in this browser. Sign in to save on GitHub."), "local");
+		} else if (syncProblem === "lost") {
+			setStatus(t("Blattbauer may no longer save into {repository}.", { repository: repositoryName(connection!.url) }), "error");
+		} else {
+			setStatus(t("Updating with GitHub failed: {error}", { error: describe(error) }), "error");
+		}
 		return false;
 	}
 }
 
-/** A GitHub sign-in lasts eight hours, so its token is renewed shortly before it ends. Access tokens are never renewed. */
+/**
+ * A GitHub sign-in lasts eight hours, so its token is renewed shortly before it ends. Access tokens are never renewed.
+ * GitHub ends the old refresh token with each renewal, so only one tab renews at a time and tells the others the new tokens.
+ */
 async function renewToken(settings: Settings) {
-	if (!settings.refreshToken || Date.now() < settings.expiresAt! - 5 * 60 * 1000) {
+	const due = () => !!settings.refreshToken && Date.now() >= (settings.expiresAt ?? Infinity) - 5 * 60 * 1000;
+	if (!due()) {
 		return;
 	}
-	Object.assign(settings, await refresh(settings.refreshToken));
-	localStorage.setItem(settingsKey, JSON.stringify(settings));
+	const renew = async () => {
+		// Another tab may have renewed it while this one waited, and its message may not have arrived yet.
+		const stored = readSettings();
+		if (stored?.url === settings.url && stored.token && (stored.expiresAt ?? 0) > (settings.expiresAt ?? 0)) {
+			Object.assign(settings, tokensOf(stored));
+		}
+		if (due() && settings.stay === false) {
+			const tokens = await askOtherTabs(settings.url);
+			if (tokens && (tokens.expiresAt ?? 0) > (settings.expiresAt ?? 0)) {
+				Object.assign(settings, tokens);
+			}
+		}
+		if (!due()) {
+			return;
+		}
+		let renewed: Tokens;
+		try {
+			renewed = await refresh(settings.refreshToken!);
+		} catch (error) {
+			// Only GitHub's refusal ends the sign-in; without network or with a failing server it may still be valid.
+			if (error instanceof SignInRefused) {
+				syncProblem = "expired";
+			}
+			throw error;
+		}
+		Object.assign(settings, renewed);
+		// Signed out meanwhile, here or in another tab, so the new tokens must not bring the sign-in back.
+		const current = readSettings();
+		if (!connection || connection.url !== settings.url || current?.url !== settings.url || !current.token) {
+			return;
+		}
+		// The connection may have been replaced by one with the same storage location, as after changing the name, which needs the new tokens too.
+		Object.assign(connection, renewed);
+		storeTokens(settings.url, renewed);
+		tellOtherTabs({ type: "tokens", url: settings.url, tokens: renewed });
+	};
+	// Without the browser's locks, this tab at least renews only once at a time.
+	if (renewing?.settings !== settings) {
+		const promise: Promise<void> = (navigator.locks ? navigator.locks.request("blattbauer.token", renew) : renew()).finally(() => {
+			if (renewing?.promise === promise) {
+				renewing = undefined;
+			}
+		});
+		renewing = { settings, promise };
+	}
+	await renewing.promise;
 }
+
+let renewing: { settings: Settings; promise: Promise<void> } | undefined;
 
 function load(markdown: string) {
 	const worksheet = parseWorksheet(markdown);
@@ -664,7 +728,7 @@ async function unusedFileName(folder: string, name: string): Promise<string> {
 
 async function newWorksheet(folder: string) {
 	if (!repository) {
-		openSettings(!!readSettings());
+		openSettings();
 		return;
 	}
 	const name = await promptDialog(folder ? t("Name of the new worksheet in {folder}", { folder }) : t("Name of the new worksheet"), t("Create"));
@@ -689,7 +753,7 @@ async function newWorksheet(folder: string) {
 /** Git keeps no empty folders, so a new folder starts with an empty package file. */
 async function newFolder(parent: string): Promise<string | undefined> {
 	if (!repository) {
-		openSettings(!!readSettings());
+		openSettings();
 		return undefined;
 	}
 	const name = normalizeFolder(await promptDialog(parent ? t("Name of the new folder in {folder}", { folder: parent }) : t("Name of the new folder"), t("Create")) ?? "");
@@ -851,17 +915,29 @@ async function restoreFromTrash({ file, version }: DeletedEntry) {
 	await restoreWorksheet({ file, markdown: await repository!.readVersion(version, file), wasOpen: false });
 }
 
-async function connect(settings: Settings) {
+/** `carry` brings the worksheets of the storage location before along, as they could not be uploaded there. */
+async function connect(settings: Settings, carry = !!localStorage.getItem(carryKey)) {
 	// Read before the sync below shows the files and with them the address.
 	const shown = fileInAddress(location.pathname);
 	document.body.dataset.opening = "";
 	browserOnly = !settings.url;
 	connection = settings;
+	// Typing while the storage location opens would go into the copy it replaces, so the editor waits until it is open.
+	editor.setEditable(false, false);
+	syncProblem = undefined;
+	carryToNext = false;
 	setStatus(t("Opening the storage location…"), "busy");
 	try {
-		// The getting started worksheet stays behind unchanged, as a storage location with worksheets of its own does not need it.
-		repository = await Repository.open(settings, (["de", "en"] as const).map(gettingStarted));
+		await busy;
+		clearTimeout(saveTimer);
+		saveTimer = undefined;
+		repository = undefined;
 		currentFile = undefined;
+		// The getting started worksheet stays behind unchanged, as a storage location with worksheets of its own does not need it.
+		repository = await Repository.open(settings, (["de", "en"] as const).map(gettingStarted), carry);
+		// The carried worksheets are in the new storage location now; after a failure the note stays, so the next opening brings them along.
+		localStorage.removeItem(carryKey);
+		element("settings-notice").hidden = true;
 		if (!await repository.hasCommits() && (await repository.listWorksheets()).length === 0) {
 			const { file, markdown } = gettingStarted(language);
 			await queue(() => repository!.write(file, markdown));
@@ -888,6 +964,8 @@ async function connect(settings: Settings) {
 		setStatus(t("Could not open the storage location: {error}", { error: describe(error) }), "error");
 	} finally {
 		delete document.body.dataset.opening;
+		// Editable only now that the worksheet of this storage location shows; a later failure such as a refused sync leaves the copy usable.
+		editor.setEditable(!!repository, false);
 	}
 }
 
@@ -2039,7 +2117,17 @@ window.addEventListener("popstate", async () => {
 		showInAddress(currentFile);
 	}
 });
-element("sync").addEventListener("click", () => browserOnly ? openSettings(true) : void commitAndSync());
+element("sync").addEventListener("click", () => {
+	if (browserOnly || (syncProblem === "expired" && (!gitHubApp || !navigator.onLine))) {
+		openSettings();
+	} else if (syncProblem === "expired") {
+		void startSignIn("again", connection?.stay !== false);
+	} else if (syncProblem === "lost") {
+		openSettings("lost");
+	} else {
+		void commitAndSync();
+	}
+});
 element("start-new").addEventListener("click", () => void newWorksheet(""));
 element("undo-button").addEventListener("click", () => void undoDelete());element("file-button").addEventListener("click", async () => {
 	if (isLibraryOpen()) {
@@ -2075,31 +2163,96 @@ for (const radio of settingsPanel.querySelectorAll<HTMLInputElement>("[name=inte
 element("version").textContent = __VERSION__;
 
 /**
- * Shows the stored connection, the note that the worksheets are only in this browser, or the choice how to start.
- * To connect, it shows the storage locations to choose from once signed in with GitHub, else the button to sign in, or the form for an access token where the server has no GitHub App.
+ * The parts of the storage location section: the first visit, the trial, a copy closed until the teacher signs in again, the connection,
+ * the storage locations to choose from after signing in with GitHub, the form for an access token, what to do when GitHub refuses access,
+ * and only a note, in the tab GitHub's install page came back to.
  */
-function editConnection(editing: boolean) {
+type Panel = "start" | "browser-only" | "locked" | "connected" | "choose" | "token" | "lost" | "done";
+let shownPanel: Panel = "start";
+
+function defaultPanel(): Panel {
+	if (installedTab) {
+		return "done";
+	}
 	const settings = readSettings();
-	const connected = !!settings?.url;
-	const choosing = editing && !!signedIn();
-	const signingIn = editing && !choosing && !!gitHubApp && !usingToken;
-	element("connection").hidden = editing || !connected;
-	element("browser-only").hidden = editing || !settings || connected;
-	element("first-start").hidden = editing || !!settings;
-	element("sign-in").hidden = !signingIn;
+	if (signedIn()) {
+		return "choose";
+	}
+	if (!settings) {
+		return "start";
+	}
+	if (!settings.url) {
+		return "browser-only";
+	}
+	return isLocked(settings) && !connection ? "locked" : "connected";
+}
+
+function showPanel(panel: Panel) {
+	shownPanel = panel;
+	const settings = connection?.url ? connection : readSettings();
+	const starting = panel === "start" || panel === "browser-only" || panel === "locked";
+	const lockedToken = panel === "locked" && !!settings && !viaApp(settings);
+	const signIn = starting && !!gitHubApp && !lockedToken;
+	element("first-start").hidden = panel !== "start";
+	element("browser-only").hidden = panel !== "browser-only";
+	element("locked").hidden = panel !== "locked";
+	element("sign-in-choice").hidden = !signIn;
+	element("sign-in-unavailable").hidden = !starting || !!gitHubApp || !appUnreachable;
+	element("sign-in-unavailable").textContent = unavailableText();
+	element("try-choice").hidden = panel !== "start";
+	element("start-links").hidden = !starting;
+	element("use-token").hidden = panel === "locked" && !lockedToken;
+	element("use-token").classList.toggle("link-button", signIn);
+	element("use-token").textContent = lockedToken ? t("Enter your access token again") : t("Connect with an access token");
+	element("delete-browser-copy").hidden = panel !== "browser-only";
+	element("not-you").hidden = panel !== "locked";
+	element("connection").hidden = panel !== "connected";
+	element("access-lost").hidden = panel !== "lost";
+	settingsForm.hidden = panel !== "token";
+	repositoryForm.hidden = panel !== "choose";
 	element("sign-in-error").textContent = "";
-	repositoryForm.hidden = !choosing;
-	settingsForm.hidden = !editing || signingIn || choosing;
-	if (connected) {
+	element("sign-in-label").textContent = panel === "locked" ? t("Sign in with GitHub again") : t("Sign in with GitHub");
+	element<HTMLInputElement>("stay-signed-in").checked = settings?.stay ?? false;
+	if (panel === "locked" && settings) {
+		element("locked-url").textContent = repositoryName(settings.url);
+		element("locked-author").textContent = t("{name} was signed in here.", { name: settings.name });
+	}
+	if (panel === "connected" && settings) {
 		const link = element<HTMLAnchorElement>("connection-url");
 		link.href = settings.url;
-		link.textContent = settings.url.replace("https://github.com/", "");
-		element("connection-author").textContent = `${settings.name} · ${settings.email}`;
-		for (const key of ["url", "token", "name", "email"] as const) {
-			(settingsForm.elements.namedItem(key) as HTMLInputElement).value = settings[key];
-		}
+		link.textContent = repositoryName(settings.url);
+		element("connection-author").textContent = settings.name;
+		element("connection-account").textContent = viaApp(settings) && settings.login
+			? t("Signed in as {login}", { login: settings.login })
+			: viaApp(settings) ? t("Signed in with GitHub") : t("Connected with an access token");
+		element<HTMLInputElement>("stay-connected").checked = settings.stay !== false;
+		showStayHint();
 	}
-	showConnectionStep(connected ? undefined : 0);
+	if (panel === "lost" && settings) {
+		element("access-lost-text").textContent = t("Blattbauer may no longer save into {repository}. Maybe its access was removed on GitHub, or the storage location was renamed or deleted.", { repository: repositoryName(settings.url) });
+		element<HTMLAnchorElement>("access-again").href = gitHubApp ? `https://github.com/apps/${gitHubApp.slug}/installations/new` : settings.url;
+		element("choose-other").hidden = !gitHubApp;
+	}
+	if (panel === "token") {
+		const connected = !!settings?.url;
+		for (const key of ["url", "token", "name", "email"] as const) {
+			// The token of a GitHub sign-in is no access token to change here.
+			(settingsForm.elements.namedItem(key) as HTMLInputElement).value = connected && !(key === "token" && viaApp(settings)) ? settings[key] : "";
+		}
+		element("use-sign-in").hidden = !gitHubApp;
+		showConnectionStep(connected ? undefined : 0);
+	}
+}
+
+const repositoryName = (url: string) => url.replace("https://github.com/", "");
+
+/** Why signing in with GitHub is not offered right now, where the server could not be asked for the app. */
+const unavailableText = () => navigator.onLine
+	? t("Signing in with GitHub is not available right now. Blattbauer tries again when you open the settings.")
+	: t("Signing in with GitHub needs the internet. Blattbauer tries again once you are online.");
+
+function showStayHint() {
+	element("stay-hint").textContent = element<HTMLInputElement>("stay-connected").checked ? t("until you sign out") : t("until you close the browser");
 }
 
 const connectionSteps = [...settingsForm.querySelectorAll<HTMLFieldSetElement>(".connection-step")];
@@ -2122,13 +2275,21 @@ function showConnectionStep(step: number | undefined) {
 	updateTokenSteps();
 }
 
-function focusConnectionStep() {
-	if (!element("sign-in").hidden) {
+/** Puts the focus where the teacher goes on: the sign-in, the access token, the chosen storage location, or the language of an existing connection. */
+function focusPanel() {
+	if (shownPanel === "token") {
+		const empty = settingsForm.querySelector<HTMLInputElement>(".connection-step:not([hidden]) input:placeholder-shown, .connection-step:not([hidden]) input[name=token]");
+		(connectionStep === undefined && empty?.value === "" ? empty : settingsForm.querySelector<HTMLInputElement>(".connection-step:not([hidden]) input"))!.focus();
+	} else if (shownPanel === "choose") {
+		(repositoryForm.querySelector<HTMLInputElement>("input:checked") ?? repositoryForm.querySelector<HTMLElement>("input, a.button"))?.focus();
+	} else if (!element("sign-in-choice").hidden) {
 		element("sign-in-github").focus();
-	} else if (!repositoryForm.hidden) {
-		repositoryForm.querySelector("input")?.focus();
+	} else if (!element("start-links").hidden && !element("use-token").hidden) {
+		element("use-token").focus();
+	} else if (shownPanel === "lost") {
+		element("access-again").focus();
 	} else {
-		settingsForm.querySelector<HTMLInputElement>(".connection-step:not([hidden]) input")!.focus();
+		settingsPanel.querySelector<HTMLInputElement>("[name=interface-language]:checked")!.focus();
 	}
 }
 
@@ -2151,105 +2312,445 @@ function updateTokenSteps() {
 		: t("Under “Repository access”, choose “Only select repositories” and select your storage location.");
 }
 
-function openSettings(editing = false) {
-	editConnection(editing);
+function openSettings(panel: Panel = defaultPanel()) {
+	// Where signing in is offered, the server may be reachable again.
+	if (appUnreachable && ["start", "browser-only", "locked"].includes(panel)) {
+		void askForApp();
+	}
+	showPanel(panel);
 	settingsPanel.showPopover();
-	if (!editing) {
-		settingsPanel.querySelector<HTMLInputElement>("[name=interface-language]:checked")!.focus();
-	} else {
-		focusConnectionStep();
+	focusPanel();
+	if (panel === "choose" && signedIn() && element("repository-list").childElementCount > 0) {
+		void listRepositories(true);
 	}
 }
 
-element("open-settings").addEventListener("click", () => openSettings());
-for (const id of ["edit-connection", "connect-github", "connect-later"]) {
-	element(id).addEventListener("click", () => {
-		editConnection(true);
-		focusConnectionStep();
-	});
+/** Shows a note above the storage location, such as after signing out, which can point to signing out on github.com too. */
+function showNotice(text: string, logout = false) {
+	element("notice-text").textContent = text;
+	element("notice-logout").hidden = !logout;
+	element("settings-notice").hidden = false;
 }
+
+element("open-settings").addEventListener("click", () => openSettings());
 (settingsForm.elements.namedItem("url") as HTMLInputElement).addEventListener("input", updateTokenSteps);
 element("connection-back").addEventListener("click", () => {
 	showConnectionStep(connectionStep! - 1);
-	focusConnectionStep();
+	focusPanel();
 });
-for (const id of ["connection-cancel", "sign-in-cancel", "repository-cancel"]) {
+for (const id of ["connection-cancel", "repository-cancel", "access-lost-cancel"]) {
 	element(id).addEventListener("click", () => {
-		const settings = readSettings();
-		usingToken = false;
 		forgetSignIn();
-		editConnection(false);
-		element(settings?.url ? "edit-connection" : settings ? "connect-later" : "connect-github").focus();
+		carryToNext = false;
+		showPanel(defaultPanel());
+		if (shownPanel === "connected") {
+			element("edit-connection").focus();
+		} else {
+			focusPanel();
+		}
 	});
 }
 element("use-token").addEventListener("click", () => {
-	usingToken = true;
-	editConnection(true);
-	focusConnectionStep();
+	showPanel("token");
+	focusPanel();
 });
-element("sign-in-github").addEventListener("click", async () => {
+
+/**
+ * Goes to GitHub to sign in. Saves first, as the page is left.
+ * "Stay signed in" travels along, so the tokens are kept lastingly only when the teacher asked for it.
+ */
+async function startSignIn(purpose: Purpose, stay: boolean) {
 	if (saveTimer !== undefined) {
 		await save();
 	}
 	rememberReturn();
-	location.assign(await signInUrl(gitHubApp!));
+	leavingPage = true;
+	location.assign(await signInUrl(gitHubApp!, stay, purpose));
+}
+
+/** Set while the page goes to GitHub or starts again, so closing the settings on the way does not forget the sign-in the teacher is choosing with. */
+let leavingPage = false;
+
+// A sign-in left waiting would open the list again on every visit, with tokens that may have been renewed meanwhile.
+settingsPanel.addEventListener("toggle", event => {
+	// A dialog asking something closes the settings too, without the teacher leaving the sign-in.
+	if ((event as ToggleEvent).newState === "closed" && !leavingPage && signedIn() && !document.querySelector("dialog[open]")) {
+		forgetSignIn();
+		carryToNext = false;
+	}
 });
+
+element("sign-in-github").addEventListener("click", () =>
+	void startSignIn(shownPanel === "locked" ? "again" : "connect", element<HTMLInputElement>("stay-signed-in").checked));
+element("use-sign-in").addEventListener("click", () => {
+	const settings = readSettings();
+	// An access token from before "stay signed in" stayed signed in, so the sign-in replacing it does too.
+	void startSignIn(settings?.url ? "choose" : "connect", settings?.url ? settings.stay !== false : false);
+});
+element("other-account").addEventListener("click", () => {
+	const signIn = signedIn()!;
+	void startSignIn(signIn.purpose === "connect" ? "connect" : "choose", signIn.stay);
+});
+
+/** Changing the connection uses the current sign-in, renewed if needed, so the teacher does not have to go to GitHub again. */
+element("edit-connection").addEventListener("click", async () => {
+	if (!connection || !viaApp(connection)) {
+		showPanel("token");
+		focusPanel();
+		return;
+	}
+	if (!gitHubApp) {
+		if (appUnreachable) {
+			showNotice(unavailableText());
+		} else {
+			showPanel("token");
+			focusPanel();
+		}
+		return;
+	}
+	if (syncProblem === "expired") {
+		showPanel("locked");
+		element("sign-in-error").textContent = t("Your sign-in has ended. Sign in with GitHub again.");
+		focusPanel();
+		return;
+	}
+	try {
+		await renewToken(connection);
+	} catch (failure) {
+		if (failure instanceof SignInRefused) {
+			showPanel("locked");
+			element("sign-in-error").textContent = t("Your sign-in has ended. Sign in with GitHub again.");
+			focusPanel();
+		} else {
+			showNotice(navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location."));
+		}
+		return;
+	}
+	keepSignIn({ ...tokensOf(connection), stay: connection.stay !== false, purpose: "choose", kept: true });
+	// The worksheets cannot be uploaded to a storage location GitHub refuses, so they come along to another one.
+	carryToNext = syncProblem === "lost";
+	showPanel("choose");
+	await listRepositories();
+});
+
+element("stay-connected").addEventListener("change", () => {
+	const stay = element<HTMLInputElement>("stay-connected").checked;
+	const settings = { ...readSettings()!, ...connection && tokensOf(connection), stay };
+	if (connection) {
+		connection.stay = stay;
+	}
+	storeSettings(settings);
+	showStayHint();
+});
+
+/** The account the storage locations were listed for, whose login a new connection keeps. */
+let signedInAccount: Account | undefined;
+/** Whether the worksheets of this browser come along to the storage location chosen next, as they cannot be uploaded to the one before. */
+let carryToNext = false;
+
 /**
- * Lists the storage locations the app is installed on, with the name and email of the GitHub account unless a connection already has its own.
+ * Lists the storage locations the app may save into, or the two steps to get one, with the name and email of the GitHub account unless a connection already has its own.
  * Listing again, after installing the app, keeps the choice and what the teacher typed.
  */
 async function listRepositories(again = false) {
-	const { token } = signedIn()!;
+	const signIn = signedIn()!;
+	const token = signIn.kept && connection ? connection.token : signIn.token;
+	const settings = readSettings();
+	const current = settings?.url || undefined;
 	const list = element("repository-list");
 	const error = element("repository-error");
 	const chosen = list.querySelector<HTMLInputElement>("input:checked")?.value;
+	const name = repositoryForm.elements.namedItem("name") as HTMLInputElement;
+	const email = repositoryForm.elements.namedItem("email") as HTMLInputElement;
 	if (!again) {
 		list.replaceChildren();
+		element("repository-choice").hidden = true;
+		element("repository-setup").hidden = true;
+		element("repository-submit").hidden = true;
 		error.textContent = t("Looking for your storage locations…");
 	}
 	try {
 		const [user, urls] = await Promise.all([account(token), repositories(token)]);
-		const stored = readSettings();
+		signedInAccount = user;
+		element("signed-in-as").textContent = t("Signed in as {login}", { login: user.login });
 		if (!again) {
-			(repositoryForm.elements.namedItem("name") as HTMLInputElement).value = stored?.url ? stored.name : user.name;
-			(repositoryForm.elements.namedItem("email") as HTMLInputElement).value = stored?.url ? stored.email : user.email;
+			name.value = current ? settings!.name : user.name;
+			email.value = current ? settings!.email : user.email;
+			element<HTMLDetailsElement>("author").open = !!current;
 		}
+		showAuthor();
 		list.replaceChildren(...urls.map(url => {
 			const label = document.createElement("label");
 			const radio = Object.assign(document.createElement("input"), { type: "radio", name: "url", value: url, required: true });
-			radio.checked = url === (chosen ?? stored?.url) || urls.length === 1;
-			label.append(radio, url.replace("https://github.com/", ""));
+			radio.checked = url === (chosen ?? current) || urls.length === 1;
+			label.append(radio, repositoryName(url));
+			if (url === current) {
+				const mark = label.appendChild(document.createElement("small"));
+				mark.textContent = t("current");
+			}
 			return label;
 		}));
-		element("repository-intro").textContent = urls.length
-			? t("Choose your storage location.")
-			: t("Blattbauer is not installed on any storage location yet. Install it on GitHub, then come back to this tab.");
-		const install = element<HTMLAnchorElement>("install-link");
-		install.href = installUrl(gitHubApp!, user);
-		install.textContent = urls.length ? t("Storage location missing? Install Blattbauer on it") : t("Install Blattbauer on your storage location");
-		element<HTMLButtonElement>("repository-submit").disabled = !urls.length;
+		element("repository-choice").hidden = !urls.length;
+		element("repository-setup").hidden = !!urls.length;
+		for (const id of ["install-link", "setup-access"]) {
+			element<HTMLAnchorElement>(id).href = installUrl(gitHubApp!, user);
+		}
+		const submit = element<HTMLButtonElement>("repository-submit");
+		submit.hidden = !urls.length;
+		submit.textContent = current ? t("Save") : t("Connect");
+		element("repository-use-token").hidden = !current;
+		element("repository-try").hidden = !!urls.length || !!settings;
 		error.textContent = "";
+		showSwitchNote();
 		if (!again) {
-			focusConnectionStep();
+			focusPanel();
 		}
 	} catch (failure) {
 		error.textContent = describe(failure);
 	}
 }
 
-// GitHub's install page opens in a tab of its own, as GitHub does not always come back after installing, so the list is read again on returning to this one.
+function showAuthor() {
+	element("author-summary").textContent = t("Name and email in every version: {name}", { name: (repositoryForm.elements.namedItem("name") as HTMLInputElement).value });
+}
+
+/** Switching to another storage location replaces the copy in this browser, so the teacher learns that the changes are uploaded first, or come along. */
+function showSwitchNote() {
+	const current = connection?.url || readSettings()?.url;
+	const chosen = element("repository-list").querySelector<HTMLInputElement>("input:checked")?.value;
+	const note = element("switch-note");
+	note.hidden = !current || !chosen || chosen === current;
+	note.textContent = carryToNext
+		? t("The worksheets from this browser come along.")
+		: repository
+			? t("Blattbauer first uploads your changes to {repository}.", { repository: repositoryName(current ?? "") })
+			: t("Changes in this browser that are not on GitHub yet come along.");
+}
+
+element("repository-list").addEventListener("change", showSwitchNote);
+(repositoryForm.elements.namedItem("name") as HTMLInputElement).addEventListener("input", showAuthor);
+// A field in the closed details would keep the form from being sent without the teacher seeing why.
+repositoryForm.addEventListener("invalid", () => element<HTMLDetailsElement>("author").open = true, true);
+element("refresh-list").addEventListener("click", () => void listRepositories(true));
+element("repository-use-token").addEventListener("click", () => {
+	forgetSignIn();
+	showPanel("token");
+	focusPanel();
+});
+element("repository-try").addEventListener("click", () => {
+	forgetSignIn();
+	tryFirst();
+});
+
+// GitHub's pages to create a storage location and to give access open in a tab of their own, so the list is read again on returning to this one,
+// and a storage location GitHub refused is tried again.
 document.addEventListener("visibilitychange", () => {
-	if (document.visibilityState === "visible" && !repositoryForm.hidden && signedIn()) {
+	if (document.visibilityState !== "visible") {
+		return;
+	}
+	if (shownPanel === "choose" && !repositoryForm.hidden && signedIn()) {
 		void listRepositories(true);
+	}
+	if (syncProblem === "lost") {
+		void commitAndSync();
 	}
 });
 
-element("try-first").addEventListener("click", () => {
+/**
+ * After signing in with GitHub: straight back to the worksheets when the sign-in was renewed and the storage location can still be reached,
+ * straight into the only storage location on a first connection, or else the list.
+ * A different account than the one this browser's copy belongs to may only continue once that copy is deleted.
+ */
+async function afterSignIn() {
+	const signIn = signedIn()!;
+	const settings = readSettings();
+	let user: Account;
+	let urls: string[];
+	try {
+		[user, urls] = await Promise.all([account(signIn.token), repositories(signIn.token)]);
+	} catch {
+		openSettings("choose");
+		await listRepositories();
+		return;
+	}
+	// A sign-in from before the login was kept counts as the same account where it can still reach the storage location.
+	const someoneElse = !!settings?.url && viaApp(settings) && (settings.login ? settings.login !== user.login : !urls.includes(settings.url));
+	if (someoneElse) {
+		const uploaded = await Repository.isCopyUploaded();
+		const message = t("This browser holds the worksheets of {name} from {repository}. Blattbauer deletes them, so you can continue with your own account.", { name: settings!.name, repository: repositoryName(settings!.url) })
+			+ (uploaded ? "" : ` ${t("Changes that are not on GitHub yet are lost.")}`);
+		if (!await confirmDialog(message, t("Delete and continue"))) {
+			forgetSignIn();
+			openSettings();
+			return;
+		}
+		if (settings!.token) {
+			await revoke(settings!.token);
+		}
+		await forgetBrowserCopy();
+		// Starting again clears the other teacher's worksheets from the screen; the sign-in goes on there.
+		keepSignIn({ ...signIn, purpose: "connect" });
+		await restart();
+		return;
+	}
+	if (signIn.purpose === "again" && settings?.url && urls.includes(settings.url)) {
+		const renewed: Settings = { ...settings, ...tokensOf(signIn), stay: signIn.stay, login: user.login, via: "app" };
+		forgetSignIn();
+		storeSettings(renewed);
+		tellOtherTabs({ type: "tokens", url: renewed.url, tokens: tokensOf(renewed) });
+		if (connection && repository) {
+			Object.assign(connection, renewed);
+			syncProblem = undefined;
+			void commitAndSync();
+		} else {
+			void connect(renewed);
+		}
+		return;
+	}
+	if (signIn.purpose === "again" && settings?.url) {
+		carryToNext = true;
+		showNotice(t("Blattbauer may no longer save into {repository}. Choose a storage location; the worksheets from this browser come along.", { repository: repositoryName(settings.url) }));
+	}
+	if (signIn.purpose === "connect" && !settings?.url && urls.length === 1) {
+		openSettings("choose");
+		element("repository-choice").hidden = true;
+		element("repository-setup").hidden = true;
+		element("repository-submit").hidden = true;
+		element("signed-in-as").textContent = t("Signed in as {login}", { login: user.login });
+		signedInAccount = user;
+		const only: Settings = { url: urls[0], name: user.name, email: user.email, ...tokensOf(signIn), stay: signIn.stay, login: user.login, via: "app" };
+		if (await connectWith(only, repositoryForm, element("repository-error"))) {
+			forgetSignIn();
+			return;
+		}
+		const failure = element("repository-error").textContent;
+		await listRepositories();
+		element("repository-error").textContent = failure;
+		return;
+	}
+	openSettings("choose");
+	await listRepositories();
+}
+
+element("choose-other").addEventListener("click", async () => {
+	try {
+		await renewToken(connection!);
+	} catch (failure) {
+		showNotice(navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location."));
+		return;
+	}
+	carryToNext = true;
+	keepSignIn({ ...tokensOf(connection!), stay: connection!.stay !== false, purpose: "choose", kept: true });
+	showPanel("choose");
+	await listRepositories();
+});
+
+/** Leaves the page in a fresh state, which a deleted copy or a sign-out needs, with a note to show there, once queued writes are done. */
+async function restart(notice?: string, logout = false) {
+	clearTimeout(saveTimer);
+	saveTimer = undefined;
+	leavingPage = true;
+	await busy;
+	if (notice) {
+		sessionStorage.setItem(noticeKey, JSON.stringify({ text: notice, logout }));
+	}
+	location.replace("/");
+}
+
+const noticeKey = "blattbauer.notice";
+
+/**
+ * Forgets the connection and marks this browser's copy to be deleted when the page starts again, before anything opens it,
+ * as the open file system would wait for its own readers, or save its cached files back after the deletion. Callers start the page again.
+ * Tells the other tabs, which must stop writing into the copy.
+ */
+async function forgetBrowserCopy() {
+	clearTimeout(saveTimer);
+	saveTimer = undefined;
+	clearTimeout(commitTimer);
+	await busy;
+	localStorage.setItem(forgetKey, "1");
+	repository = undefined;
+	connection = undefined;
+	forgetSettings();
+	tellOtherTabs({ type: "changed" });
+}
+
+const forgetKey = "blattbauer.forget";
+const carryKey = "blattbauer.carry";
+
+/**
+ * Signing out uploads first, ends the token at GitHub and deletes the copy in this browser, for shared computers.
+ * Where the changes cannot be uploaded, it only forgets the sign-in and keeps the copy closed until the teacher signs in again, so nothing is lost.
+ */
+element("sign-out").addEventListener("click", async () => {
+	const settings = connection ?? readSettings()!;
+	const app = viaApp(settings);
+	const canUpload = !!repository && navigator.onLine && !syncProblem;
+	if (saveTimer !== undefined) {
+		await save();
+	}
+	// Where nothing waits for GitHub, the copy can be deleted even without uploading.
+	const uploadedAlready = !canUpload && (repository ? await queue(() => repository!.isUploaded()) : await Repository.isCopyUploaded());
+	const message = !canUpload && !uploadedAlready
+		? t("Blattbauer cannot upload your changes right now. It therefore only forgets your sign-in and keeps the worksheets in this browser until you sign in again.")
+		: app
+			? t("Blattbauer first uploads your changes. Your worksheets stay on GitHub; Blattbauer deletes the copy in this browser and ends its access here.")
+			: t("Blattbauer first uploads your changes. Your worksheets stay on GitHub; Blattbauer deletes the copy in this browser. The access token stays valid on GitHub; delete it there if you no longer need it.");
+	if (!await confirmDialog(message, t("Sign out"))) {
+		return;
+	}
+	editor.setEditable(false, false);
+	let uploaded = uploadedAlready;
+	if (canUpload) {
+		await commitAndSync();
+		uploaded = await queue(() => repository!.isUploaded());
+	}
+	// Under the lock of the renewal, so a renewal in another tab can neither bring the sign-in back nor leave its newer token unrevoked.
+	const forgetSignInHere = async () => {
+		const tokens = new Set([settings.token, readSettings()?.token].filter(Boolean));
+		// Inside the lock, so a renewal waiting in another tab finds no sign-in left to renew.
+		storeSettings({ ...settings, token: "", refreshToken: undefined, expiresAt: undefined, via: app ? "app" : undefined });
+		if (app) {
+			await Promise.all([...tokens].map(token => revoke(token!)));
+		}
+	};
+	await (navigator.locks ? navigator.locks.request("blattbauer.token", forgetSignInHere) : forgetSignInHere());
+	if (uploaded) {
+		await forgetBrowserCopy();
+		await restart(t("Signed out. The copy in this browser is deleted. If others use this computer, sign out on github.com too."), app);
+		return;
+	}
+	tellOtherTabs({ type: "changed" });
+	await restart(t("Signed out. Your changes that are not on GitHub yet stay in this browser until you sign in again."));
+});
+
+element("delete-browser-copy").addEventListener("click", async () => {
+	if (await confirmDialog(t("Delete the worksheets in this browser? They are saved nowhere else and are gone afterwards."), t("Delete"))) {
+		await forgetBrowserCopy();
+		await restart();
+	}
+});
+
+element("not-you").addEventListener("click", async () => {
+	const settings = readSettings()!;
+	const uploaded = await Repository.isCopyUploaded();
+	const message = t("Delete this browser's data? It holds the copy of {repository}.", { repository: repositoryName(settings.url) })
+		+ (uploaded ? "" : ` ${t("Changes that are not on GitHub yet are lost.")}`);
+	if (await confirmDialog(message, t("Delete"))) {
+		await forgetBrowserCopy();
+		await restart();
+	}
+});
+
+function tryFirst() {
 	const settings: Settings = { url: "", token: "", name: "Blattbauer", email: "" };
-	localStorage.setItem(settingsKey, JSON.stringify(settings));
+	storeSettings(settings);
 	settingsPanel.hidePopover();
 	void connect(settings);
-});
+}
+
+element("try-first").addEventListener("click", tryFirst);
 element("show-licenses").addEventListener("click", () => void showLicenses());
 element("licenses-close").addEventListener("click", () => element<HTMLDialogElement>("licenses").close());
 /** Showing the modal closed the menu, so closing it goes back there. */
@@ -2273,36 +2774,92 @@ versionDialog.addEventListener("close", () => {
 element("history-button").addEventListener("click", event => {
 	if (!repository) {
 		event.preventDefault();
-		openSettings(!!readSettings());
+		openSettings();
 	}
 });
 settingsForm.addEventListener("submit", async event => {
 	event.preventDefault();
 	if (connectionStep !== undefined && connectionStep < connectionSteps.length - 1) {
 		showConnectionStep(connectionStep + 1);
-		focusConnectionStep();
+		focusPanel();
 		return;
 	}
 	const entered = Object.fromEntries(new FormData(settingsForm)) as unknown as Settings;
 	const stored = readSettings();
 	// Changing the name of a GitHub sign-in keeps its refresh token, which a new token makes useless.
-	await connectWith({ ...stored?.token === entered.token ? stored : {}, ...entered }, settingsForm, element("settings-error"));
+	const kept = stored?.token === entered.token ? stored : { stay: stored?.stay };
+	await connectWith({ ...kept, ...entered }, settingsForm, element("settings-error"));
 });
 repositoryForm.addEventListener("submit", async event => {
 	event.preventDefault();
 	const { url, name, email } = Object.fromEntries(new FormData(repositoryForm)) as Record<string, string>;
-	if (await connectWith({ ...signedIn()!, url, name, email }, repositoryForm, element("repository-error"))) {
+	const signIn = signedIn()!;
+	// Changing the connection uses its own tokens, which may have been renewed since the list was shown.
+	const tokens = signIn.kept && connection ? tokensOf(connection) : tokensOf(signIn);
+	const settings: Settings = { url, name, email, ...tokens, stay: signIn.stay, login: signedInAccount?.login, via: "app" };
+	const before = connection && viaApp(connection) ? connection.token : undefined;
+	if (await connectWith(settings, repositoryForm, element("repository-error"), signIn.kept)) {
 		forgetSignIn();
+		// Signing in with another account replaced the sign-in before, which then ends at GitHub too.
+		if (before && before !== settings.token) {
+			void revoke(before);
+		}
 	}
 });
 
-/** Checks the settings with GitHub before keeping them, so wrong ones fail before anything is stored. Returns whether they were kept. */
-async function connectWith(settings: Settings, form: HTMLFormElement, error: HTMLElement): Promise<boolean> {
+/**
+ * Checks the settings with GitHub before keeping them, so wrong ones fail before anything is stored. Returns whether they were kept.
+ * Switching to another storage location replaces the copy in this browser, so its changes are uploaded first, or come along where they cannot be.
+ */
+async function connectWith(settings: Settings, form: HTMLFormElement, error: HTMLElement, kept = false): Promise<boolean> {
 	error.textContent = t("Checking the connection…");
 	form.inert = true;
+	const stored = readSettings();
+	const previous = connection?.url || stored?.url || undefined;
+	// Someone else signing in with access to the same storage location takes it over only once the copy left here is deleted.
+	const someoneElse = !repository && !!stored?.login && !!settings.login && stored.login !== settings.login;
+	const switching = !!previous && (previous !== settings.url || someoneElse);
+	let carry = switching && carryToNext;
 	try {
 		await Repository.check(settings);
+		if (switching && !carry && repository) {
+			error.textContent = t("Uploading your changes…");
+			// Typing after the upload would go into the copy that is replaced next.
+			editor.setEditable(false, false);
+			await commitAndSync();
+			if (syncProblem === "lost") {
+				// GitHub refuses the storage location before, so the worksheets come along instead.
+				carry = true;
+			} else if (!await queue(() => repository!.isUploaded())) {
+				editor.setEditable(true, false);
+				error.textContent = t("Your changes are not on GitHub yet. Change the storage location once Blattbauer could upload them.");
+				return false;
+			}
+		} else if (switching && !carry && !await Repository.isCopyUploaded()) {
+			// A closed copy cannot be uploaded without its sign-in. Its worksheets come along only where they are the teacher's own,
+			// proven by the same GitHub account or by the new access token also reaching the storage location before; else they may only be deleted.
+			// Only GitHub's refusal proves the copy someone else's; without network the check fails above instead.
+			const own = stored?.login && settings.login
+				? stored.login === settings.login
+				: await Repository.check({ ...stored!, token: settings.token }).then(() => true, (failure: Error) => /HTTP Error: 40[134]/.test(failure.message) ? false : Promise.reject(failure));
+			if (own) {
+				carry = true;
+			} else {
+				const message = `${t("This browser holds the worksheets of {name} from {repository}. Blattbauer deletes them, so you can continue with your own account.", { name: stored!.name, repository: repositoryName(previous) })} ${t("Changes that are not on GitHub yet are lost.")}`;
+				if (!await confirmDialog(message, t("Delete and continue"))) {
+					error.textContent = "";
+					return false;
+				}
+				// Deleted when the page starts again, before anything opens it; the new connection opens then.
+				localStorage.setItem(forgetKey, "1");
+				storeSettings(settings);
+				tellOtherTabs({ type: "changed" });
+				await restart();
+				return true;
+			}
+		}
 	} catch (failure) {
+		editor.setEditable(!!repository, false);
 		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location.");
 		return false;
 	} finally {
@@ -2312,12 +2869,55 @@ async function connectWith(settings: Settings, form: HTMLFormElement, error: HTM
 	if (saveTimer !== undefined) {
 		await save();
 	}
-	localStorage.setItem(settingsKey, JSON.stringify(settings));
+	// The upload above may have renewed the tokens of the connection, which GitHub then ended for the copy taken when the list was shown.
+	if (kept && connection) {
+		Object.assign(settings, tokensOf(connection));
+	}
+	const sameSignIn = !!stored?.session && stored.url === settings.url && (kept || settings.refreshToken === stored.refreshToken);
+	if (sameSignIn) {
+		// The other tabs keep the tokens of this sign-in in their sessions under its mark.
+		settings.session = stored!.session;
+	} else if (!switching && stored?.token && settings.token !== stored.token) {
+		// A new sign-in for the same storage location ends the one before, which the other tabs must not keep using.
+		tellOtherTabs({ type: "changed" });
+	}
+	if (carry) {
+		// Noted, so the worksheets still come along when the page closes before the new storage location opens.
+		localStorage.setItem(carryKey, "1");
+	}
+	storeSettings(settings);
 	settingsPanel.hidePopover();
-	void connect(settings);
+	if (switching || browserOnly) {
+		// The copy is replaced next: the other tabs stop writing, and every file system saves what it still holds in memory, within half a second, before the replacement.
+		editor.setEditable(false, false);
+		clearTimeout(commitTimer);
+		tellOtherTabs({ type: "changed" });
+		await busy;
+		await new Promise(resolve => setTimeout(resolve, 600));
+	}
+	void connect(settings, carry);
 	return true;
 }
 window.addEventListener("online", () => void commitAndSync());
+
+/** Asks the server for the GitHub App, again once the browser is online where it could not be reached. */
+async function askForApp() {
+	try {
+		gitHubApp = await loadApp();
+		appUnreachable = false;
+	} catch {
+		appUnreachable = true;
+	}
+	if (["start", "browser-only", "locked"].includes(shownPanel)) {
+		showPanel(shownPanel);
+	}
+}
+
+window.addEventListener("online", () => {
+	if (appUnreachable) {
+		void askForApp();
+	}
+});
 const saveForm = element<HTMLFormElement>("save-version");
 const saveName = saveForm.elements.namedItem("name") as HTMLInputElement;
 /** Tracked here, because pressing Ctrl+S again in the open form saves it. */
@@ -2378,37 +2978,125 @@ window.addEventListener("beforeunload", event => {
 	}
 });
 
-function readSettings(): Settings | undefined {
-	const stored = localStorage.getItem(settingsKey);
-	return stored ? JSON.parse(stored) as Settings : undefined;
+/**
+ * Another tab replaced or deleted this browser's copy, or ended its sign-in, so this one stops writing into it, forgets its tokens and asks to reload.
+ * Without forgetting them, this tab would hand the ended sign-in back to the tab that signed out.
+ */
+function showReplacedInOtherTab() {
+	clearTimeout(saveTimer);
+	saveTimer = undefined;
+	clearTimeout(commitTimer);
+	repository = undefined;
+	connection = undefined;
+	forgetSessionTokens();
+	forgetSignIn();
+	const dialog = element<HTMLDialogElement>("other-tab");
+	if (!dialog.open) {
+		dialog.showModal();
+	}
 }
+
+onOtherTab(message => {
+	if (message.type === "ask" && connection?.url === message.url && connection.token && stillSignedIn(message.url)) {
+		tellOtherTabs({ type: "tokens", url: connection.url, tokens: tokensOf(connection) });
+	} else if (message.type === "tokens" && connection?.url === message.url && (message.tokens.expiresAt ?? 0) > (connection.expiresAt ?? 0) && stillSignedIn(message.url)) {
+		// Only newer ones, as a tab answering another's question may still have tokens GitHub ended with a renewal.
+		Object.assign(connection, message.tokens);
+		storeTokens(message.url, message.tokens);
+		if (syncProblem === "expired") {
+			// Signed in again in another tab.
+			syncProblem = undefined;
+			void commitAndSync();
+		}
+	} else if (message.type === "changed") {
+		showReplacedInOtherTab();
+	}
+});
+element("other-tab-reload").addEventListener("click", () => location.reload());
+
+/** Whether the stored connection still has a sign-in for `url`, which a sign-out in a tab whose message this one missed ended. */
+function stillSignedIn(url: string) {
+	const stored = readSettings();
+	return stored?.url === url && !!stored.token;
+}
+
+// A tab coming back from the browser's page cache missed what other tabs did meanwhile.
+window.addEventListener("pageshow", event => {
+	if (event.persisted && connection?.url && !stillSignedIn(connection.url)) {
+		showReplacedInOtherTab();
+	}
+});
+element("other-tab").addEventListener("cancel", event => event.preventDefault());
 
 // Before connecting, which opens the worksheet in the address the teacher left for GitHub.
 const gitHubAnswer = comeBack();
-const settings = readSettings();
-if (settings) {
-	void connect(settings);
-} else {
+const notice = JSON.parse(sessionStorage.getItem(noticeKey) ?? "null") as { text: string; logout: boolean } | null;
+sessionStorage.removeItem(noticeKey);
+/** The tab GitHub's install page opened in comes back here; the tab the teacher came from goes on, so this one never connects. */
+const installedTab = !!gitHubAnswer?.has("installation_id") && !gitHubAnswer.has("state");
+if (!installedTab && !readSettings()) {
 	setStatus(t("Connect a storage location to start"), "none");
 	openSettings();
 }
-void loadApp().then(async app => {
-	gitHubApp = app;
+void start();
+
+async function start() {
+	if (localStorage.getItem(forgetKey)) {
+		const forget = async () => {
+			// Another tab starting at the same time may have deleted the copy already, and opened a new one since.
+			if (!localStorage.getItem(forgetKey)) {
+				return;
+			}
+			// The other tabs stopped writing when told; their file systems save their last changes up to half a second later.
+			await new Promise(resolve => setTimeout(resolve, 600));
+			await Repository.forget();
+			localStorage.removeItem(forgetKey);
+		};
+		await (navigator.locks ? navigator.locks.request("blattbauer.forget", forget) : forget());
+	}
+	if (installedTab) {
+		setStatus(t("Done on GitHub"), "none");
+		showNotice(t("Done on GitHub. You can close this tab and continue in the Blattbauer tab you came from."));
+		openSettings("done");
+		return;
+	}
+	let settings = readSettings();
+	if (settings && isLocked(settings)) {
+		// Without "stay signed in", another open tab still has the tokens of this browser session.
+		const tokens = await askOtherTabs(settings.url);
+		if (tokens?.token) {
+			settings = { ...settings, ...tokens };
+			storeSettings(settings);
+		}
+	}
+	if (settings && !isLocked(settings)) {
+		const opening = connect(settings);
+		// Signing in may replace or delete this copy, which must not happen while it is still being opened.
+		if (gitHubAnswer?.has("state") || signedIn()) {
+			await opening;
+		}
+	} else if (settings) {
+		setStatus(t("Not signed in"), "none");
+		// Typing would go nowhere while the copy is closed.
+		editor.setEditable(false, false);
+	}
+	await askForApp();
+	if (notice) {
+		showNotice(notice.text, notice.logout);
+	}
 	if (gitHubAnswer?.has("state")) {
 		try {
 			await finishSignIn(gitHubAnswer);
 		} catch (failure) {
-			openSettings(true);
+			openSettings();
 			element("sign-in-error").textContent = (failure as Error).message;
 			return;
 		}
 	}
 	if (signedIn()) {
-		openSettings(true);
-		await listRepositories();
-	} else if (gitHubAnswer?.has("installation_id")) {
-		// GitHub comes back from installing in the tab the install page opened in, which does not know the sign-in of the tab the teacher came from.
-		element("installed").hidden = false;
+		await afterSignIn();
+	} else if (!settings || isLocked(settings) || notice) {
+		// Shown before the app was known, so the sign-in is added now.
 		openSettings();
 	}
-});
+}
