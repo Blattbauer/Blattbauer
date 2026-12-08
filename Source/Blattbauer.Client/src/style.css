@@ -2713,7 +2713,8 @@ button > .stars {
 	border-radius: 4px;
 }
 
-.grading-tools {
+/* Floats below the block, so the tools never take room from what it prints. */
+:is(.grading-tools, .qr-tools, .self-check-tools, .maths-tools, .stamp-card-tools) {
 	position: absolute;
 	top: 100%;
 	left: 0;
@@ -2731,7 +2732,19 @@ button > .stars {
 
 .grading-scale:hover .grading-tools,
 .grading-scale.ProseMirror-selectednode .grading-tools,
-.grading-tools:focus-within {
+.grading-tools:focus-within,
+.qr:hover .qr-tools,
+.qr.ProseMirror-selectednode .qr-tools,
+.qr-tools:focus-within,
+.self-check:hover .self-check-tools,
+.self-check.ProseMirror-selectednode .self-check-tools,
+.self-check-tools:focus-within,
+.maths:hover .maths-tools,
+.maths.ProseMirror-selectednode .maths-tools,
+.maths-tools:focus-within,
+.stamp-card:hover .stamp-card-tools,
+.stamp-card.ProseMirror-selectednode .stamp-card-tools,
+.stamp-card-tools:focus-within {
 	opacity: 1;
 	pointer-events: auto;
 }
@@ -3626,36 +3639,12 @@ body.dragging {
 	resize: vertical;
 }
 
-/* Floats below the block, so the tools never take room from what it prints. */
 .qr-tools,
 .self-check-tools {
-	position: absolute;
-	top: 100%;
-	left: 0;
-	z-index: 1;
-	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.15rem;
 	max-width: 100%;
 	box-sizing: border-box;
-	padding: 0.15rem;
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	background: white;
-	font-size: 0.8rem;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.qr:hover .qr-tools,
-.qr.ProseMirror-selectednode .qr-tools,
-.qr-tools:focus-within,
-.self-check:hover .self-check-tools,
-.self-check.ProseMirror-selectednode .self-check-tools,
-.self-check-tools:focus-within {
-	opacity: 1;
-	pointer-events: auto;
 }
 
 .qr-tools label {
@@ -3849,32 +3838,13 @@ body.dragging {
 	display: inline;
 }
 
-/* Floats below the drawing like the tools of a QR code. */
 .maths-tools {
-	position: absolute;
-	top: 100%;
-	left: 0;
-	z-index: 1;
-	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.3rem 0.6rem;
 	width: max-content;
 	max-width: 30rem;
 	padding: 0.3rem 0.5rem;
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	background: white;
-	font-size: 0.8rem;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.maths:hover .maths-tools,
-.maths.ProseMirror-selectednode .maths-tools,
-.maths-tools:focus-within {
-	opacity: 1;
-	pointer-events: auto;
 }
 
 .maths-tools input:not([type="checkbox"]) {
@@ -4370,27 +4340,7 @@ body.dragging {
 }
 
 .stamp-card-tools {
-	position: absolute;
-	top: 100%;
-	left: 0;
-	z-index: 1;
-	display: flex;
 	align-items: center;
-	gap: 0.15rem;
-	padding: 0.15rem;
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	background: white;
-	font-size: 0.8rem;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.stamp-card:hover .stamp-card-tools,
-.stamp-card.ProseMirror-selectednode .stamp-card-tools,
-.stamp-card-tools:focus-within {
-	opacity: 1;
-	pointer-events: auto;
 }
 
 .stamp-card-tools[hidden] {
