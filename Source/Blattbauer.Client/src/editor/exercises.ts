@@ -6,6 +6,7 @@ import {
 	operationLabels, type ExerciseKind, type ExerciseOption, type OptionValue,
 } from "../format/exercise-kinds";
 import { t } from "../i18n";
+import { icon, setAttrs } from "./dom";
 import { type ExerciseSettings, gapMark, generateExercises, groupSeed, isPattern, newSeed } from "./exercise-generator";
 
 /** Fractions are set as formulas; signs and words such as times, the decimal point or "of" are drawn by the style sheet in the language of the sheet. */
@@ -82,14 +83,6 @@ const optionNames = [...new Set(exerciseKindList.flatMap(kind => kind.options.ma
 /** Settings of another kind start again from the defaults of the chosen one. */
 const cleared = Object.fromEntries(optionNames.map(name => [name, null]));
 
-function icon(name: string) {
-	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("class", "icon");
-	svg.setAttribute("aria-hidden", "true");
-	svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "use")).setAttribute("href", `#i-${name}`);
-	return svg;
-}
-
 const clamp = (value: string, min: number, max: number, fallback: number) => Number.isInteger(Number(value)) && value !== "" ? Math.max(min, Math.min(max, Number(value))) : fallback;
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => String(from + index));
@@ -136,12 +129,6 @@ function segments(values: readonly string[], choose: (value: string) => void) {
 
 function exercisesView(initial: PmNode, getPos: () => number | undefined, editor: Editor) {
 	let node = initial;
-	const setAttrs = (attrs: Record<string, unknown>) => {
-		const pos = getPos();
-		if (pos !== undefined) {
-			editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs }));
-		}
-	};
 	const dom = document.createElement("div");
 	dom.className = "exercises";
 	const tools = dom.appendChild(document.createElement("div"));
@@ -188,7 +175,7 @@ function exercisesView(initial: PmNode, getPos: () => number | undefined, editor
 	const dice = reroll.appendChild(icon("dice"));
 	reroll.addEventListener("mousedown", event => event.preventDefault());
 	reroll.addEventListener("click", () => {
-		setAttrs({ seed: newSeed() });
+		setAttrs(editor, getPos, { seed: newSeed() });
 		if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
 			dice.animate?.([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 400, easing: "ease-out" });
 		}
@@ -205,7 +192,7 @@ function exercisesView(initial: PmNode, getPos: () => number | undefined, editor
 	const choose = (entry: ExerciseKind) => {
 		openPicker(false);
 		if (entry !== exerciseKindOf(String(node.attrs.kind))) {
-			setAttrs({ ...cleared, kind: entry.name === "basic" ? "add" : entry.name });
+			setAttrs(editor, getPos, { ...cleared, kind: entry.name === "basic" ? "add" : entry.name });
 		}
 	};
 	const found = () => {
@@ -259,7 +246,7 @@ function exercisesView(initial: PmNode, getPos: () => number | undefined, editor
 	});
 
 	const optionControl = (option: ExerciseOption): Control => {
-		const set = (value: OptionValue) => setAttrs({ [option.name]: value });
+		const set = (value: OptionValue) => setAttrs(editor, getPos, { [option.name]: value });
 		if (option.choices) {
 			const control = segments(option.choices.map(choice => choice.value), value => {
 				if (!option.multiple) {
@@ -334,7 +321,7 @@ function exercisesView(initial: PmNode, getPos: () => number | undefined, editor
 			} else {
 				chosen.add(value);
 			}
-			setAttrs({ kind: basicKind(chosen) });
+			setAttrs(editor, getPos, { kind: basicKind(chosen) });
 		});
 		for (const button of control.buttons) {
 			renderMath(button, basicSigns[button.dataset.value!]);
@@ -345,8 +332,8 @@ function exercisesView(initial: PmNode, getPos: () => number | undefined, editor
 	};
 
 	const count = Object.assign(document.createElement("input"), { type: "number", min: "1", max: String(maxExercises) });
-	count.addEventListener("change", () => setAttrs({ count: clamp(count.value, 1, maxExercises, node.attrs.count) }));
-	const columns = segments(range(1, maxExerciseColumns), value => setAttrs({ columns: Number(value) }));
+	count.addEventListener("change", () => setAttrs(editor, getPos, { count: clamp(count.value, 1, maxExercises, node.attrs.count) }));
+	const columns = segments(range(1, maxExerciseColumns), value => setAttrs(editor, getPos, { columns: Number(value) }));
 	layoutRow.append(field("Count", count), field("Columns", columns.group));
 
 	const grid = dom.appendChild(document.createElement("div"));
