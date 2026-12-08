@@ -2,7 +2,7 @@
  * Formats of primary school maths, each written as a leaf directive of its name, such as `::numberwall{base="4 7 2" hide="3 4 5"}`.
  * `hide` lists the cells that students fill in, which only the solution shows; a fraction or a clock takes it as a flag for its shading or hands.
  */
-export const mathsKeys = {
+const mathsKeys = {
 	hundred: ["hide"],
 	placevalue: ["places", "decimals", "rows", "numbers", "hide"],
 	numberwall: ["base", "hide"],
@@ -36,17 +36,17 @@ const integer = (value: string | undefined, min: number, max: number) => {
 const decimal = (value: number) => String(Math.round(value * 1000) / 1000);
 
 /** Number walls of more than six bricks at the bottom do not fit the width of a sheet. */
-export const maxWallBase = 6;
+const maxWallBase = 6;
 
-export const maxChainSteps = 8;
+const maxChainSteps = 8;
 
-export const maxPlaces = 7;
+const maxPlaces = 7;
 
-export const maxDecimals = 3;
+const maxDecimals = 3;
 
-export const maxPlaceValueRows = 10;
+const maxPlaceValueRows = 10;
 
-export const maxFractionParts = 24;
+const maxFractionParts = 24;
 
 /** The values of the cells in reading order of the format, as numbers with a decimal point, or undefined if the data does not describe a valid one. */
 export function mathsCells(kind: MathsKind, data: MathsData): string[] | undefined {

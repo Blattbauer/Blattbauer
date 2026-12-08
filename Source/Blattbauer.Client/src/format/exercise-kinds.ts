@@ -38,10 +38,10 @@ export interface ExerciseKind {
 export const basicOperations = ["add", "subtract", "multiply", "divide"] as const;
 export const basicSigns: Record<string, string> = { add: "+", subtract: "−", multiply: "×", divide: "÷" };
 export const operationLabels: Record<string, string> = { add: "Addition", subtract: "Subtraction", multiply: "Multiplication", divide: "Division" };
-export const defaultTables = "1,2,3,4,5,6,7,8,9,10";
+const defaultTables = "1,2,3,4,5,6,7,8,9,10";
 export const maxExercises = 60;
 export const maxExerciseColumns = 6;
-export const maxTable = 20;
+const maxTable = 20;
 const maxRange = 1000000;
 
 const isWhole = (value: string, min: number, max: number) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max;

@@ -18,7 +18,6 @@ interface MdNode {
 	type: string;
 	value?: string;
 	name?: string;
-	depth?: number;
 	checked?: boolean | null;
 	ordered?: boolean | null;
 	start?: number | null;
@@ -52,7 +51,7 @@ export const minGapWidth = 1;
 export const maxGapWidth = 18;
 
 /** Narrower images are too small to see on paper. */
-export const minImageWidth = 10;
+const minImageWidth = 10;
 
 /** Image heights in cm, up to what fits on a printed page. */
 export const minImageHeight = 1;
@@ -439,7 +438,7 @@ export const minStampColumns = 2;
 export const maxStampColumns = 4;
 
 /** Subtasks side by side, more of them would leave no room for their answers. */
-export const maxSubtaskColumns = 4;
+const maxSubtaskColumns = 4;
 
 export const timelineColors =["blue", "green", "red", "orange", "purple", "gray"] as const;
 

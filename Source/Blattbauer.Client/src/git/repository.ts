@@ -165,16 +165,9 @@ export class Repository {
 	}
 
 	/** Reads all files but the hidden ones and the worksheets in `leftBehind` while they are unchanged. */
-	private async readFiles(leftBehind: { file: string; markdown: string }[], folder = "", files = new Map<string, Uint8Array>()): Promise<Map<string, Uint8Array>> {
-		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
-			const file = folder ? `${folder}/${name}` : name;
-			if (name.startsWith(".")) {
-				continue;
-			}
-			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
-				await this.readFiles(leftBehind, file, files);
-				continue;
-			}
+	private async readFiles(leftBehind: { file: string; markdown: string }[]): Promise<Map<string, Uint8Array>> {
+		const files = new Map<string, Uint8Array>();
+		for await (const file of this.walk()) {
 			const content = await this.pfs.readFile(`${dir}/${file}`) as Uint8Array;
 			if (!leftBehind.some(worksheet => worksheet.file === file && worksheet.markdown === new TextDecoder().decode(content))) {
 				files.set(file, content);
@@ -217,16 +210,10 @@ export class Repository {
 	}
 
 	/** Lists the worksheets in all folders as paths like `Mathematics/fractions.md`, skipping hidden folders such as `.git`. */
-	async listWorksheets(folder = ""): Promise<string[]> {
+	async listWorksheets(): Promise<string[]> {
 		const files: string[] = [];
-		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
-			const file = folder ? `${folder}/${name}` : name;
-			if (name.startsWith(".")) {
-				continue;
-			}
-			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
-				files.push(...await this.listWorksheets(file));
-			} else if (isWorksheet(name)) {
+		for await (const file of this.walk()) {
+			if (isWorksheet(file)) {
 				files.push(file);
 			}
 		}
@@ -234,20 +221,29 @@ export class Repository {
 	}
 
 	/** Lists the folders with a package file, which keeps a folder without worksheets in the repository. */
-	async listPackageFolders(folder = ""): Promise<string[]> {
+	async listPackageFolders(): Promise<string[]> {
 		const folders: string[] = [];
+		for await (const file of this.walk()) {
+			if (file.endsWith(`/${packageFile}`)) {
+				folders.push(file.slice(0, -packageFile.length - 1));
+			}
+		}
+		return folders.sort((a, b) => a.localeCompare(b));
+	}
+
+	/** Yields the paths of all files but the hidden ones and those in hidden folders such as `.git`. */
+	private async *walk(folder = ""): AsyncGenerator<string> {
 		for (const name of await this.pfs.readdir(folder ? `${dir}/${folder}` : dir)) {
 			const file = folder ? `${folder}/${name}` : name;
 			if (name.startsWith(".")) {
 				continue;
 			}
 			if ((await this.pfs.stat(`${dir}/${file}`)).isDirectory()) {
-				folders.push(...await this.listPackageFolders(file));
-			} else if (folder && name === packageFile) {
-				folders.push(folder);
+				yield* this.walk(file);
+			} else {
+				yield file;
 			}
 		}
-		return folders.sort((a, b) => a.localeCompare(b));
 	}
 
 	async read(file: string): Promise<string> {
@@ -377,12 +373,7 @@ export class Repository {
 	 * Keeps the result, so later calls only look at the commits since.
 	 */
 	async lastChanges(): Promise<Map<string, Date>> {
-		const commits = await git.log({ fs: this.fs, dir }).catch(error => {
-			if (error instanceof Errors.NotFoundError) {
-				return [];
-			}
-			throw error;
-		});
+		const commits = await this.commits();
 		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
 		const dates = new Map<string, Date>();
 		for (const { oid, commit } of commits) {
@@ -401,6 +392,16 @@ export class Repository {
 	}
 
 	private known = { head: "", dates: new Map<string, Date>() };
+
+	/** The commits newest first, none before the first commit. */
+	private async commits() {
+		return await git.log({ fs: this.fs, dir }).catch(error => {
+			if (error instanceof Errors.NotFoundError) {
+				return [];
+			}
+			throw error;
+		});
+	}
 
 	private async compareTrees(tree: string, parent: string | undefined, prefix: string, date: Date, dates: Map<string, Date>) {
 		const before = new Map(parent ? (await git.readTree({ fs: this.fs, dir, oid: parent })).tree.map(entry => [entry.path, entry]) : []);
@@ -424,12 +425,7 @@ export class Repository {
 	 * Merges only repeat the changes of the commits they merge, so they are left out.
 	 */
 	async deletedWorksheets(): Promise<{ file: string; version: string; date: Date }[]> {
-		const commits = await git.log({ fs: this.fs, dir }).catch(error => {
-			if (error instanceof Errors.NotFoundError) {
-				return [];
-			}
-			throw error;
-		});
+		const commits = await this.commits();
 		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
 		const existing = new Set(await this.listWorksheets());
 		const deleted = new Map<string, { file: string; version: string; date: Date }>();
