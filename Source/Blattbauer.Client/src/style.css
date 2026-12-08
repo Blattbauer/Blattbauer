@@ -1387,8 +1387,16 @@ main:has(> .start:not([hidden])) > .sheet {
 	color: var(--muted);
 }
 
+.library-folders #library-trash {
+	justify-content: flex-start;
+	gap: 0.4rem;
+	margin-top: auto;
+}
+
 .library[data-view="package"] #library-search,
-.library[data-view="package"] .library-filters {
+.library[data-view="package"] .library-filters,
+.library[data-view="trash"] #library-search,
+.library[data-view="trash"] .library-filters {
 	display: none;
 }
 
@@ -1565,9 +1573,25 @@ main:has(> .start:not([hidden])) > .sheet {
 	box-shadow: inset 0 -2px var(--accent);
 }
 
-.library[data-view="package"] .library-list .entry {
+.library[data-view="package"] .library-list .entry,
+.library[data-view="trash"] .library-list .entry {
 	min-height: calc(102px + 1.2rem);
 	padding-left: calc(72px + 1.5rem);
+}
+
+.library[data-view="trash"] .library-list {
+	--columns: minmax(0, 1fr) var(--changed-column) 8rem;
+}
+
+.library[data-view="trash"] .library-list .entry {
+	cursor: default;
+}
+
+.library-list .entry-restore {
+	position: absolute;
+	top: 50%;
+	right: 0.5rem;
+	transform: translateY(-50%);
 }
 
 .entry-preview {

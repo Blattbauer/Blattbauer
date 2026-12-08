@@ -391,6 +391,63 @@ export class Repository {
 		}
 	}
 
+	/**
+	 * Lists the worksheets deleted and not brought back, the latest deletion first, each with the commit that still has it.
+	 * Renaming or moving a worksheet also removes it, but adds another in the same commit, so such commits do not count.
+	 * Merges only repeat the changes of the commits they merge, so they are left out.
+	 */
+	async deletedWorksheets(): Promise<{ file: string; version: string; date: Date }[]> {
+		const commits = await git.log({ fs: this.fs, dir }).catch(error => {
+			if (error instanceof Errors.NotFoundError) {
+				return [];
+			}
+			throw error;
+		});
+		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
+		const existing = new Set(await this.listWorksheets());
+		const deleted = new Map<string, { file: string; version: string; date: Date }>();
+		const counts = (file: string) => isWorksheet(file) && !file.split("/").some(name => name.startsWith("."));
+		for (const { commit } of commits) {
+			const [parent] = commit.parent;
+			if (commit.parent.length !== 1 || !trees.has(parent)) {
+				continue;
+			}
+			const removed: string[] = [];
+			const added: string[] = [];
+			await this.compareFiles(commit.tree, trees.get(parent), "", removed, added);
+			if (added.some(counts)) {
+				continue;
+			}
+			for (const file of removed.filter(counts)) {
+				if (!existing.has(file) && !deleted.has(file)) {
+					deleted.set(file, { file, version: parent, date: new Date(commit.author.timestamp * 1000) });
+				}
+			}
+		}
+		return [...deleted.values()];
+	}
+
+	private async compareFiles(tree: string | undefined, parent: string | undefined, prefix: string, removed: string[], added: string[]) {
+		const entries = async (oid: string | undefined) => new Map(oid ? (await git.readTree({ fs: this.fs, dir, oid })).tree.map(entry => [entry.path, entry]) : []);
+		const after = await entries(tree);
+		const before = await entries(parent);
+		for (const path of new Set([...after.keys(), ...before.keys()])) {
+			const now = after.get(path);
+			const old = before.get(path);
+			if (now?.oid === old?.oid) {
+				continue;
+			}
+			if (now?.type === "tree" || old?.type === "tree") {
+				await this.compareFiles(now?.type === "tree" ? now.oid : undefined, old?.type === "tree" ? old.oid : undefined, `${prefix}${path}/`, removed, added);
+			}
+			if (now?.type === "blob" && old?.type !== "blob") {
+				added.push(prefix + path);
+			} else if (old?.type === "blob" && now?.type !== "blob") {
+				removed.push(prefix + path);
+			}
+		}
+	}
+
 	/** A version without the file, such as one read while the worksheet is deleted and brought back, reads as empty, so showing the history never fails the sync. */
 	async readVersion(oid: string, file: string): Promise<string> {
 		try {

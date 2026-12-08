@@ -16,6 +16,11 @@ export interface Entry {
 	changed?: Date;
 }
 
+/** A deleted worksheet, whose `changed` is when it was deleted, with the commit that still has it. */
+export interface DeletedEntry extends Entry {
+	version: string;
+}
+
 type Facet = "grade" | "difficulty" | "topic";
 
 const difficulties: Record<string, string> = { 1: t("Easy"), 2: t("Medium"), 3: t("Hard") };
@@ -51,11 +56,15 @@ let entries: Entry[] = [];
 let packages = new Map<string, Package>();
 let current: string | undefined;
 let folder = "";
+/** Whether the trash is shown instead of the worksheets. */
+let inTrash = false;
+/** Counts the requests for the deleted worksheets, so a slow one does not replace the list of a later one. */
+let trashRequests = 0;
 /** The worksheet whose menu is open. */
 let menuEntry: Entry | undefined;
 /** The worksheet dragged to a new place in its package. */
 let dragged: string | undefined;
-let actions: LibraryActions = { open: () => undefined, create: () => undefined, createFolder: async () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, savePackage: () => undefined, print: () => undefined, preview: async () => () => undefined };
+let actions: LibraryActions = { open: () => undefined, create: () => undefined, createFolder: async () => undefined, rename: () => undefined, move: () => undefined, copy: () => undefined, delete: () => undefined, deleted: async () => [], restore: () => undefined, savePackage: () => undefined, print: () => undefined, preview: async () => () => undefined };
 /** Each removes a preview of a row shown before. */
 let previews: Promise<() => void>[] = [];
 /** Previews only the worksheets scrolled into view, since each needs an editor of its own. */
@@ -78,11 +87,14 @@ export interface LibraryActions {
 	move(file: string, folder: string): void;
 	copy(file: string): void;
 	delete(file: string): void;
+	/** Resolves to the deleted worksheets, the latest deletion first. */
+	deleted(): Promise<DeletedEntry[]>;
+	restore(entry: DeletedEntry): void;
 	savePackage(folder: string, pack: Package): void;
 	/** Prints the worksheets of a package in their order as worksheets, solutions or both. */
 	print(folder: string, files: string[], version: string): void;
-	/** Shows the first page of a worksheet in the box and resolves to how to remove it again. */
-	preview(file: string, box: HTMLElement): Promise<() => void>;
+	/** Shows the first page of a worksheet, or of the given version of it, in the box and resolves to how to remove it again. */
+	preview(file: string, box: HTMLElement, version?: string): Promise<() => void>;
 }
 
 export function entryOf(file: string, meta: Record<string, unknown>, changed?: Date): Entry {
@@ -130,7 +142,12 @@ export function updateLibrary(all: Entry[], currentFile: string | undefined, all
 /** A selected folder shows its own worksheets as a package, while the search and the filters belong to all worksheets. */
 function render() {
 	showFolders();
-	library.dataset.view = folder ? "package" : "all";
+	library.dataset.view = inTrash ? "trash" : folder ? "package" : "all";
+	if (inTrash) {
+		packageBox.hidden = true;
+		void showTrash();
+		return;
+	}
 	showFilters();
 	showPackage();
 	showEntries();
@@ -244,14 +261,14 @@ function showFolders() {
 	if (folder && !paths.includes(folder)) {
 		folder = "";
 	}
-	folders.replaceChildren(folderButton("", t("All worksheets"), 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)), newFolderButton());
+	folders.replaceChildren(folderButton("", t("All worksheets"), 0), ...paths.map(path => folderButton(path, path.slice(path.lastIndexOf("/") + 1), path.split("/").length)), newFolderButton(), trashButton());
 	newButton.title = folder ? t("Create a worksheet in {folder}", { folder }) : t("Create a worksheet");
 }
 
 function folderButton(path: string, label: string, depth: number): HTMLButtonElement {
 	const button = document.createElement("button");
 	button.style.paddingLeft = `${0.65 + depth * 0.9}rem`;
-	button.classList.toggle("active", path === folder);
+	button.classList.toggle("active", !inTrash && path === folder);
 	const count = document.createElement("small");
 	count.textContent = String(entries.filter(entry => inFolder(entry, path)).length);
 	const name = document.createElement("span");
@@ -260,6 +277,7 @@ function folderButton(path: string, label: string, depth: number): HTMLButtonEle
 	button.addEventListener("click", () => {
 		excluded.clear();
 		folder = path;
+		inTrash = false;
 		render();
 	});
 	return button;
@@ -278,13 +296,96 @@ function newFolderButton(): HTMLButtonElement {
 		if (created) {
 			excluded.clear();
 			folder = created;
+			inTrash = false;
 			render();
 		}
 	});
 	return button;
 }
 
+function trashButton(): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.id = "library-trash";
+	button.classList.toggle("active", inTrash);
+	button.innerHTML = `<svg class="icon"><use href="#i-trash"/></svg>`;
+	button.append(Object.assign(document.createElement("span"), { textContent: t("Trash") }));
+	button.addEventListener("click", () => {
+		inTrash = true;
+		render();
+	});
+	return button;
+}
+
+/** Deleted worksheets can only be looked at and restored, never opened in the editor. */
+async function showTrash() {
+	const request = ++trashRequests;
+	const deleted = await actions.deleted();
+	if (request !== trashRequests || !inTrash) {
+		return;
+	}
+	previewObserver?.disconnect();
+	for (const removal of previews) {
+		void removal.then(remove => remove());
+	}
+	previews = [];
+	list.dataset.empty = t("The trash is empty.");
+	list.replaceChildren(...deleted.length === 0 ? [] : [trashColumns(), ...deleted.map(trashRow)]);
+}
+
+function trashColumns(): HTMLLIElement {
+	const item = document.createElement("li");
+	item.className = "library-columns";
+	item.setAttribute("aria-hidden", "true");
+	item.append(cell("main", t("Title")), cell("changed", t("Deleted")));
+	return item;
+}
+
+function trashRow(entry: DeletedEntry): HTMLLIElement {
+	const main = cell("main");
+	const color = document.createElement("span");
+	color.className = "entry-color";
+	if (entry.color) {
+		color.dataset.color = entry.color;
+	}
+	const text = document.createElement("span");
+	text.className = "entry-text";
+	const title = document.createElement("strong");
+	title.textContent = entry.title;
+	text.append(title, cell("description", entry.folder ? entry.folder.split("/").join(" / ") : t("Without folder")));
+	main.append(color, text);
+	const deleted = cell("changed", entry.changed ? shortDate(entry.changed) : "");
+	if (entry.changed) {
+		deleted.title = entry.changed.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	}
+	const row = document.createElement("div");
+	row.className = "entry";
+	row.append(main, deleted);
+	const restore = document.createElement("button");
+	restore.className = "entry-restore";
+	restore.title = t("Restore {title} to its folder", { title: entry.title });
+	restore.textContent = t("Restore");
+	restore.addEventListener("click", () => {
+		restore.disabled = true;
+		actions.restore(entry);
+	});
+	const preview = document.createElement("div");
+	preview.className = "entry-preview";
+	preview.dataset.file = entry.file;
+	preview.dataset.version = entry.version;
+	const item = document.createElement("li");
+	item.append(row, restore, preview);
+	if (previewObserver) {
+		previewObserver.observe(preview);
+	} else {
+		showPreview(preview);
+	}
+	return item;
+}
+
 function showEntries() {
+	if (inTrash) {
+		return;
+	}
 	const query = search.value.trim().toLowerCase();
 	const byTitle = (a: Entry, b: Entry) => a.title.localeCompare(b.title);
 	// A worksheet without a commit is new, so it counts as the latest.
@@ -421,7 +522,7 @@ function row(entry: Entry): HTMLLIElement {
 }
 
 function showPreview(box: HTMLElement) {
-	previews.push(actions.preview(box.dataset.file!, box).catch(() => () => undefined));
+	previews.push(actions.preview(box.dataset.file!, box, box.dataset.version).catch(() => () => undefined));
 }
 
 /** Dropping on the upper half of a worksheet puts the dragged one before it, on the lower half after it. */

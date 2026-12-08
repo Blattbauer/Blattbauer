@@ -213,6 +213,44 @@ describe("folders", () => {
 	});
 });
 
+describe("trash", () => {
+	it("lists the deleted worksheets with the version before the deletion, latest first, without renamed, moved or restored ones", async () => {
+		const { settings } = newRepository();
+		const repository = await Repository.open(settings);
+		for (const file of ["old.md", "Physics/forces.md", "renamed.md", "moved.md", "restored.md", ".github/notes.md"]) {
+			await repository.write(file, `# ${file}\n`);
+		}
+		await repository.commit("Add worksheets");
+		await repository.remove("old.md");
+		await repository.commit("Delete old.md");
+		await repository.write("Physics/forces.md", "# Changed forces\n");
+		await repository.commit("Update Physics/forces.md");
+		await repository.remove("Physics/forces.md");
+		await repository.commit("Delete Physics/forces.md");
+		await repository.move("renamed.md", "new-name.md");
+		await repository.move("moved.md", "Physics/moved.md");
+		await repository.commit("Update worksheets");
+		await repository.remove("restored.md");
+		await repository.commit("Delete restored.md");
+		await repository.write("restored.md", "# restored.md\n");
+		await repository.commit("Restore restored.md");
+		await repository.remove(".github/notes.md");
+		await repository.commit("Delete .github/notes.md");
+
+		const deleted = await repository.deletedWorksheets();
+
+		expect(deleted.map(({ file }) => file)).toEqual(["Physics/forces.md", "old.md"]);
+		expect(await repository.readVersion(deleted[0].version, "Physics/forces.md")).toBe("# Changed forces\n");
+		expect(deleted[0].date).toBeInstanceOf(Date);
+	});
+
+	it("lists nothing in a repository without commits", async () => {
+		const { settings } = newRepository();
+
+		expect(await (await Repository.open(settings)).deletedWorksheets()).toEqual([]);
+	});
+});
+
 describe("images", () => {
 	const bytes = (text: string) => new TextEncoder().encode(text);
 

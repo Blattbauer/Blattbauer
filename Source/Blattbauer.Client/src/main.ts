@@ -25,7 +25,7 @@ import { boxBlocks, parseWorksheet, readMeta, serializeWorksheet } from "./forma
 import { embedFont, sheetFont, sheetFonts } from "./fonts";
 import { gettingStarted } from "./getting-started";
 import { printCopy, showFooter, showHeaders, showHintCards } from "./print";
-import { type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
+import { type DeletedEntry, type Entry, entryOf, hideLibrary, isLibraryOpen, showLibrary, updateLibrary } from "./library";
 import { inPackageOrder, type Package, packageFile, parsePackage, serializePackage, sheetFooter } from "./package";
 import { Repository, type Settings } from "./git/repository";
 import { type GitHubApp, account, comeBack, finishSignIn, forgetSignIn, installUrl, loadApp, refresh, rememberReturn, repositories, signedIn, signInUrl } from "./github";
@@ -763,7 +763,7 @@ async function renameWorksheet(file: string) {
 async function deleteWorksheet(file: string) {
 	const markdown = await queue(() => repository!.read(file));
 	const { title } = entryOf(file, readMeta(markdown));
-	if (!await confirmDialog(t("Delete {title}? You can undo this right afterwards.", { title }), t("Delete"))) {
+	if (!await confirmDialog(t("Delete {title}? You can restore it from the trash in the library.", { title }), t("Delete"))) {
 		return;
 	}
 	const wasOpen = file === currentFile;
@@ -817,13 +817,17 @@ function hideUndo() {
 	undoToast.hidden = true;
 }
 
-/** Writes the deleted worksheet back to its path as a new version, so it returns with its content and its folder. */
 async function undoDelete() {
 	const worksheet = deleted;
 	hideUndo();
 	if (!worksheet || !repository) {
 		return;
 	}
+	await restoreWorksheet(worksheet);
+}
+
+/** Writes the deleted worksheet back to its path as a new version, so it returns with its content and its folder. */
+async function restoreWorksheet(worksheet: Deleted) {
 	const file = await unusedFileName(folderOf(worksheet.file), fileName(worksheet.file));
 	await queue(() => repository!.write(file, worksheet.markdown));
 	await queue(() => repository!.commit(`Restore ${file}`));
@@ -833,6 +837,18 @@ async function undoDelete() {
 		await showFiles();
 	}
 	await commitAndSync();
+}
+
+async function deletedWorksheets(): Promise<DeletedEntry[]> {
+	return await Promise.all((await repository!.deletedWorksheets()).map(async ({ file, version, date }) =>
+		({ ...entryOf(file, readMeta(await repository!.readVersion(version, file)), date), version })));
+}
+
+async function restoreFromTrash({ file, version }: DeletedEntry) {
+	if (deleted?.file === file) {
+		hideUndo();
+	}
+	await restoreWorksheet({ file, markdown: await repository!.readVersion(version, file), wasOpen: false });
 }
 
 async function connect(settings: Settings) {
@@ -1994,9 +2010,10 @@ function readOnlySheet(worksheet: ReturnType<typeof parseWorksheet>, file: strin
 	return { sheet, editor };
 }
 
-/** Shows the worksheet as it looks on screen, scaled down by the library, and returns how to remove it again. */
-async function previewWorksheet(file: string, box: HTMLElement): Promise<() => void> {
-	const { sheet, editor } = readOnlySheet(parseWorksheet(await queue(() => repository!.read(file))), file, "worksheet");
+/** Shows the worksheet, or a version of it, as it looks on screen, scaled down by the library, and returns how to remove it again. */
+async function previewWorksheet(file: string, box: HTMLElement, version?: string): Promise<() => void> {
+	const markdown = await queue(() => version ? repository!.readVersion(version, file) : repository!.read(file));
+	const { sheet, editor } = readOnlySheet(parseWorksheet(markdown), file, "worksheet");
 	box.replaceChildren(sheet);
 	return () => editor.destroy();
 }
@@ -2037,6 +2054,8 @@ element("undo-button").addEventListener("click", () => void undoDelete());elemen
 			move: (file, folder) => void moveWorksheet(file, folder),
 			copy: file => void copyWorksheet(file),
 			delete: file => void deleteWorksheet(file),
+			deleted: deletedWorksheets,
+			restore: entry => void restoreFromTrash(entry),
 			savePackage: (folder, pack) => void savePackage(folder, pack),
 			print: (folder, files, version) => void printPackage(folder, files, version),
 			preview: previewWorksheet,

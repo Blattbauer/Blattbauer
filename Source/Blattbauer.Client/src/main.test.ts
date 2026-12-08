@@ -482,7 +482,7 @@ describe("deleting", () => {
 	it("keeps the worksheet when the deletion is not confirmed", async () => {
 		const question = await remove("Levers", false);
 
-		expect(question).toBe("Delete Levers? You can undo this right afterwards.");
+		expect(question).toBe("Delete Levers? You can restore it from the trash in the library.");
 		expect(server.show(repository, "Physics/levers.md")).toBeDefined();
 		expect(titles()).toContain("Levers");
 	});
@@ -556,6 +556,23 @@ describe("deleting", () => {
 		expect(element("library").hidden).toBe(false);
 		expect(titles()).not.toContain("Levers");
 		expect(element("file-name").textContent).toBe("Revised copy");
+	});
+
+	it("lists a deleted worksheet in the trash, where it can only be restored to its folder", async () => {
+		const trashTitles = () => [...document.querySelectorAll("#library-list strong")].map(title => title.textContent);
+		element("library-trash").click();
+		await until(() => trashTitles().includes("Levers"), "the trash");
+
+		const row = [...document.querySelectorAll("#library-list li")].find(item => item.querySelector("strong")?.textContent === "Levers")!;
+		expect(row.querySelector(".entry-description")!.textContent).toBe("Physics");
+		row.querySelector<HTMLButtonElement>(".entry-restore")!.click();
+		await until(() => server.show(repository, "Physics/levers.md") !== undefined, "the restored worksheet");
+		await until(() => !trashTitles().includes("Levers"), "the trash without it");
+
+		expect(server.show(repository, "Physics/levers.md")).toContain("title: Levers\n");
+		expect(element("file-name").textContent).toBe("Revised copy");
+		document.querySelector<HTMLButtonElement>("#library-folders button")!.click();
+		expect(trashTitles()).toContain("Levers");
 	});
 
 	it("opens another worksheet when the open one is deleted, without saving it again", async () => {
