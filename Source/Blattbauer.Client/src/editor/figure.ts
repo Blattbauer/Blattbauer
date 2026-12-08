@@ -8,6 +8,7 @@ import { katexOptions } from "./math-field";
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
  * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `label-offset=0.5,-1` with its label moved that far from the middle of the segment, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
+ * `size 75%` to print the drawing at that size, with its labels and lines as they are,
  * `numberline x=0..10`, whose points are marked across it and take a text below like `value="2.5"`,
  * and `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1` and `xtick 0.5 "½"`. `solution` at the end of a line shows the element only in the solution.
  * Axes take the centimetres per unit, like `xunit=0.1`, a name, like `yname="Weg in m"`, and `xnumbers=solution` to show their numbers only
@@ -26,6 +27,8 @@ export interface Figure {
 	shapes: Shape[];
 	/** Squared paper with 5 mm squares or millimetre paper behind the figure. */
 	grid?: "squares" | "mm";
+	/** How much larger the drawing prints than its centimetres, from `size 75%`; labels and lines keep their size. */
+	size: number;
 	/** Centimetres per unit of the coordinates, from the first axes. */
 	scale: { x: number; y: number };
 	errors: { line: number; message: string }[];
@@ -104,7 +107,7 @@ export function parseFigure(source: string): Figure {
 		key !== undefined ? { key, value: value ?? bare } : quoted !== undefined ? { quoted } : pair !== undefined ? { pair } : { word }));
 	const first = lines.find(tokens => tokens[0]?.word === "axes" || tokens[0]?.word === "numberline");
 	const unit = (name: string) => Number(first?.find(token => token.key === name)?.value ?? 1) || 1;
-	const figure: Figure = { points: new Map(), shapes: [], scale: { x: unit("xunit"), y: unit("yunit") }, errors: [] };
+	const figure: Figure = { points: new Map(), shapes: [], scale: { x: unit("xunit"), y: unit("yunit") }, size: 1, errors: [] };
 	source.split("\n").forEach((text, index) => {
 		const tokens = lines[index];
 		if (tokens.length === 0 || tokens[0].word?.startsWith("//")) {
@@ -239,6 +242,14 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			}
 			figure.grid = rest[0] === "mm" ? "mm" : "squares";
 			return;
+		case "size": {
+			const percent = Number(/^(\d+)%$/.exec(rest[0] ?? "")?.[1]);
+			if (rest.length !== 1 || !(percent > 0)) {
+				throw new Error(t("Write the size like size 75%"));
+			}
+			figure.size = percent / 100;
+			return;
+		}
 		case "axes":
 		case "numberline": {
 			const numberLine = command === "numberline";
@@ -687,7 +698,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	 * measures no text, so the size is estimated from the font sizes of the style sheet and an average glyph width.
 	 */
 	const text = (content: string, className: string, places: (w: number, h: number) => { x: number; y: number }[], last = false, movable = false) => {
-		const font = className === "figure-point" ? 0.36 : className === "figure-number" ? 0.3 : 0.42;
+		const font = (className === "figure-point" ? 0.36 : className === "figure-number" ? 0.3 : 0.42) / figure.size;
 		const rich = className !== "figure-point" && richPattern.test(content);
 		const { w, h } = rich ? richSize(content, font) : { w: content.length * font * 0.3, h: font / 2 };
 		const selected = (current !== undefined && current === options.selected ? " figure-selected" : "") + (solutionOnly ? " figure-solution" : "");
@@ -811,7 +822,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				const start = shape.kind === "line" ? { x: from.x - direction.x * reach, y: from.y - direction.y * reach } : from;
 				line(start, end);
 				if (options.handles && "degrees" in shape.toward) {
-					ends.push(...handle(" figure-end", `data-line="${shape.line}"`, end));
+					ends.push(...handle(" figure-end", `data-line="${shape.line}"`, end, figure.size));
 				}
 				push(shape.from, degrees);
 				if (shape.kind === "line") {
@@ -1108,7 +1119,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				.sort((a, b) => preference(a, sum) - preference(b, sum))];
 		/** Above a number line the name clears the mark, below it also the numbers. */
 		const reach = !marked ? 0 : nameBelow ? 0.55 : 0.2;
-		const gap = options.handles ? handleRadius + labelGap : labelGap;
+		const gap = options.handles ? handleRadius / figure.size + labelGap : labelGap;
 		text(name, "figure-point", (w, h) => directions.map(degrees => clearOf(point, degrees, w + gap, h + gap + reach)));
 	}
 
@@ -1121,7 +1132,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		extend({ x: box.x - box.w, y: box.y - box.h });
 		extend({ x: box.x + box.w, y: box.y + box.h });
 		labels.push(label.className !== "figure-point" && richPattern.test(label.content)
-			? `<g transform="translate(${n(box.x)} ${n(-box.y)}) scale(${n(1 / htmlScale)})" ${label.attributes}><foreignObject x="${n(-box.w * htmlScale)}" y="${n(-box.h * htmlScale)}" width="${n(2 * box.w * htmlScale)}" height="${n(2 * box.h * htmlScale)}"><div class="figure-rich"><span>${richHtml(label.content)}</span></div></foreignObject></g>`
+			? `<g transform="translate(${n(box.x)} ${n(-box.y)}) scale(${n(1 / (htmlScale * figure.size))})" ${label.attributes}><foreignObject x="${n(-box.w * htmlScale * figure.size)}" y="${n(-box.h * htmlScale * figure.size)}" width="${n(2 * box.w * htmlScale * figure.size)}" height="${n(2 * box.h * htmlScale * figure.size)}"><div class="figure-rich"><span>${richHtml(label.content)}</span></div></foreignObject></g>`
 			: `<text x="${n(box.x)}" y="${n(-box.y)}" ${label.attributes}>${escape(label.content)}</text>`);
 	}
 
@@ -1154,21 +1165,21 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		grid.push(...layers.flat());
 	}
 	const handles = options.handles
-		? [...ends, ...[...figure.points].flatMap(([name, point]) => handle("", `data-point="${escape(name)}"`, point).slice(0, tipped.has(name) ? 1 : 2))]
+		? [...ends, ...[...figure.points].flatMap(([name, point]) => handle("", `data-point="${escape(name)}"`, point, figure.size).slice(0, tipped.has(name) ? 1 : 2))]
 		: [];
 	/** In the editor every part is also drawn as a wide invisible stroke, so it can be clicked without hitting its thin line exactly. */
 	const hits = options.handles ? `<g class="figure-hits" aria-hidden="true">${parts.join("")}</g>` : "";
 	const width = right - left;
 	const height = top - bottom;
-	return `<svg xmlns="http://www.w3.org/2000/svg" class="figure-drawing" viewBox="${n(left)} ${n(-top)} ${n(width)} ${n(height)}" width="${n(width)}cm" height="${n(height)}cm" role="img">`
+	return `<svg xmlns="http://www.w3.org/2000/svg" class="figure-drawing" viewBox="${n(left)} ${n(-top)} ${n(width)} ${n(height)}" width="${n(width * figure.size)}cm" height="${n(height * figure.size)}cm"${figure.size === 1 ? "" : ` style="--figure-size: ${n(figure.size)}"`} role="img">`
 		+ (grid.length ? `<g class="figure-grid" data-kind="${figure.grid}">${grid.join("")}</g>` : "")
 		+ `<g class="figure-shapes">${parts.join("")}</g>${hits}${labels.join("")}${handles.join("")}</svg>`;
 }
 
 /** A handle to drag, with an invisible larger grip around it that is easier to hit. */
-function handle(classes: string, data: string, at: { x: number; y: number }) {
-	const circle = (more: string, r: number) => `<circle class="figure-handle${more}${classes}" ${data} cx="${n(at.x)}" cy="${n(-at.y)}" r="${r}"/>`;
-	return [circle(" figure-grip", 0.3), circle("", handleRadius)];
+function handle(classes: string, data: string, at: { x: number; y: number }, size: number) {
+	const circle = (more: string, r: string) => `<circle class="figure-handle${more}${classes}" ${data} cx="${n(at.x)}" cy="${n(-at.y)}" r="${r}"/>`;
+	return [circle(" figure-grip", n(0.3 / size)), circle("", n(handleRadius / size))];
 }
 
 const handleRadius = 0.14;

@@ -388,6 +388,25 @@ describe("figures", () => {
 		expect(parseFigure("grid 5mm").errors[0].message).toBe("Write grid or grid mm");
 	});
 
+	it("prints the drawing at its size, with labels, lines and handles as large as at full size", () => {
+		const source = "A = (0, 0)\nB = (4, 0)\nC = (0, 3)\ntriangle A B C sides\nsegment A B \"$\\frac{1}{2}$\"";
+		const full = renderFigure(parseFigure(source), { handles: true });
+		const half = renderFigure(parseFigure(`size 50%\n${source}`), { handles: true });
+		const box = (svg: string) => /viewBox="\S+ \S+ ([\d.]+) ([\d.]+)" width="([\d.]+)cm" height="([\d.]+)cm"/.exec(svg)!.slice(1).map(Number);
+		const [width, height, printedWidth, printedHeight] = box(half);
+
+		expect(parseFigure("size 50%").size).toBe(0.5);
+		expect(printedWidth).toBeCloseTo(width / 2);
+		expect(printedHeight).toBeCloseTo(height / 2);
+		expect(box(full)[2]).toBeLessThan(width);
+		expect(half).toContain('style="--figure-size: 0.5"');
+		expect(full).not.toContain("--figure-size");
+		expect(half).toContain('scale(0.02)');
+		expect(half).toContain('class="figure-handle" data-point="A" cx="0" cy="0" r="0.28"');
+		expect(parseFigure("size big").errors[0].message).toBe("Write the size like size 75%");
+		expect(parseFigure("size 0%").errors[0].message).toBe("Write the size like size 75%");
+	});
+
 	it("draws solids in cavalier projection in cm, with the edges behind them dashed", () => {
 		const figure = parseFigure("A = (1, 1) hidden\ncube A 2\npyramid A 3 4\nprism A 4 3 2.5\ncuboid A 4 2 3 solution\ncylinder A 1 3");
 		const lines = (line: number) => new RegExp(`<g data-line="${line}"[^>]*>(.*?)</g>`).exec(renderFigure(figure))![1];

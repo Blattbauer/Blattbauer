@@ -382,7 +382,11 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			const rest = removeLines(source, gridLines);
 			commit(chosen ? [chosen === "mm" ? "grid mm" : "grid", ...rest ? [rest] : []].join("\n") : rest);
 		});
-		return [parts, grid, inspector(figure)];
+		const size = choice(t("Size"), "figure-size", ["50", "75", "100", "125", "150", "200"].map(percent => [percent, `${percent}%`]), String(Math.round(figure.size * 100)), chosen => {
+			const rest = removeLines(source, source.split("\n").flatMap((line, index) => /^size\b/.test(line.trim()) ? [index] : []));
+			commit(chosen === "100" ? rest : [`size ${chosen}%`, ...rest ? [rest] : []].join("\n"));
+		});
+		return [parts, grid, size, inspector(figure)];
 	};
 
 	const inspector = (figure: FigureModel) => {
