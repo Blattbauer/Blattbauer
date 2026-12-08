@@ -96,6 +96,10 @@ function describe(error: unknown): string {
 	return message;
 }
 
+function describeOrOffline(error: unknown): string {
+	return navigator.onLine ? describe(error) : t("You are offline. Connect to the internet to check the storage location.");
+}
+
 type Tone = "none" | "unsaved" | "busy" | "local" | "synced" | "error";
 
 /** The full text shows in the tooltip and the version history; the toolbar shows words only when the teacher has to act. */
@@ -2370,44 +2374,56 @@ element("other-account").addEventListener("click", () => {
 
 /** Changing the connection uses the current sign-in, renewed if needed, so the teacher does not have to go to GitHub again. */
 element("edit-connection").addEventListener("click", async () => {
-	if (!connection || !viaApp(connection)) {
+	const askForToken = () => {
 		showPanel("token");
 		focusPanel();
+	};
+	const askToSignInAgain = () => {
+		showPanel("locked");
+		element("sign-in-error").textContent = t("Your sign-in has ended. Sign in with GitHub again.");
+		focusPanel();
+	};
+	if (!connection || !viaApp(connection)) {
+		askForToken();
 		return;
 	}
 	if (!gitHubApp) {
 		if (appUnreachable) {
 			showNotice(unavailableText());
 		} else {
-			showPanel("token");
-			focusPanel();
+			askForToken();
 		}
 		return;
 	}
 	if (syncProblem === "expired") {
-		showPanel("locked");
-		element("sign-in-error").textContent = t("Your sign-in has ended. Sign in with GitHub again.");
-		focusPanel();
+		askToSignInAgain();
 		return;
 	}
+	// The worksheets cannot be uploaded to a storage location GitHub refuses, so they come along to another one.
+	await chooseWithCurrentSignIn(() => syncProblem === "lost", askToSignInAgain);
+});
+
+/**
+ * Renews the sign-in of the connection and lists the repositories to choose from.
+ * @param carry Read once renewed: whether the worksheets come along to the chosen repository.
+ * @param refused Handles a sign-in GitHub ended; without it, that shows as a notice like any other failure.
+ */
+async function chooseWithCurrentSignIn(carry: () => boolean, refused?: () => void) {
 	try {
-		await renewToken(connection);
+		await renewToken(connection!);
 	} catch (failure) {
-		if (failure instanceof SignInRefused) {
-			showPanel("locked");
-			element("sign-in-error").textContent = t("Your sign-in has ended. Sign in with GitHub again.");
-			focusPanel();
+		if (refused && failure instanceof SignInRefused) {
+			refused();
 		} else {
-			showNotice(navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location."));
+			showNotice(describeOrOffline(failure));
 		}
 		return;
 	}
-	keepSignIn({ ...tokensOf(connection), stay: connection.stay !== false, purpose: "choose", kept: true });
-	// The worksheets cannot be uploaded to a storage location GitHub refuses, so they come along to another one.
-	carryToNext = syncProblem === "lost";
+	carryToNext = carry();
+	keepSignIn({ ...tokensOf(connection!), stay: connection!.stay !== false, purpose: "choose", kept: true });
 	showPanel("choose");
 	await listRepositories();
-});
+}
 
 element("stay-connected").addEventListener("change", () => {
 	const stay = element<HTMLInputElement>("stay-connected").checked;
@@ -2609,16 +2625,7 @@ async function afterSignIn() {
 }
 
 element("choose-other").addEventListener("click", async () => {
-	try {
-		await renewToken(connection!);
-	} catch (failure) {
-		showNotice(navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location."));
-		return;
-	}
-	carryToNext = true;
-	keepSignIn({ ...tokensOf(connection!), stay: connection!.stay !== false, purpose: "choose", kept: true });
-	showPanel("choose");
-	await listRepositories();
+	await chooseWithCurrentSignIn(() => true);
 });
 
 /** Leaves the page in a fresh state, which a deleted copy or a sign-out needs, with a note to show there, once queued writes are done. */
@@ -2832,7 +2839,7 @@ async function connectWith(settings: Settings, form: HTMLFormElement, error: HTM
 		}
 	} catch (failure) {
 		editor.setEditable(!!repository, false);
-		error.textContent = navigator.onLine ? describe(failure) : t("You are offline. Connect to the internet to check the storage location.");
+		error.textContent = describeOrOffline(failure);
 		return false;
 	} finally {
 		form.inert = false;
