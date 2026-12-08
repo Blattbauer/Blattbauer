@@ -461,6 +461,50 @@ function alignTools(tools: HTMLElement, editor: Editor, getPos: GetPos) {
 	};
 }
 
+function chooseImageButton(parent: HTMLElement, node: () => PmNode) {
+	const choose = parent.appendChild(document.createElement("button"));
+	choose.type = "button";
+	choose.className = "image-choose";
+	choose.textContent = t("Choose image");
+	choose.addEventListener("mousedown", event => event.preventDefault());
+	choose.addEventListener("click", () => pickImageFor(node(), choose.getBoundingClientRect()));
+	return choose;
+}
+
+function loadImage(dom: HTMLElement, img: HTMLImageElement, src: string) {
+	void (src ? imageUrl(src) : Promise.resolve(undefined)).then(url => {
+		dom.classList.toggle("missing", !url);
+		img.src = url ?? "";
+	});
+}
+
+/** A handle that sets the image's height in half cm by dragging; <paramref name="attrs"/> are stored along with the height. */
+function imageResizeHandle(parent: HTMLElement, img: HTMLImageElement, editor: Editor, getPos: GetPos, node: () => PmNode, attrs: Record<string, unknown> = {}, onMove?: () => void) {
+	const resize = parent.appendChild(document.createElement("span"));
+	resize.className = "image-resize";
+	resize.title = t("Drag to resize");
+	resize.addEventListener("pointerdown", down => {
+		down.preventDefault();
+		const top = img.getBoundingClientRect().top;
+		let cm = node().attrs.height;
+		const move = (event: PointerEvent) => {
+			cm = Math.min(maxImageHeight, Math.max(minImageHeight, Math.round((event.clientY - top) / pixelsPerCm * 2) / 2));
+			onMove?.();
+			img.style.height = `${cm}cm`;
+		};
+		const up = () => {
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+			if (cm) {
+				setAttrs(editor, getPos, { height: cm, ...attrs });
+			}
+		};
+		window.addEventListener("pointermove", move);
+		window.addEventListener("pointerup", up);
+	});
+	return resize;
+}
+
 export const Image = Node.create({
 	name: "image",
 	group: "block",
@@ -521,15 +565,10 @@ export const Image = Node.create({
 			const placeholder = frame.appendChild(document.createElement("span"));
 			placeholder.className = "image-missing";
 			const missing = placeholder.appendChild(document.createElement("span"));
-			const choose = placeholder.appendChild(document.createElement("button"));
-			choose.type = "button";
-			choose.className = "image-choose";
-			choose.textContent = t("Choose image");
-			choose.addEventListener("mousedown", event => event.preventDefault());
-			choose.addEventListener("click", () => pickImageFor(node, choose.getBoundingClientRect()));
-			const resize = frame.appendChild(document.createElement("span"));
-			resize.className = "image-resize";
-			resize.title = t("Drag to resize");
+			const choose = chooseImageButton(placeholder, () => node);
+			const resize = imageResizeHandle(frame, img, editor, getPos, () => node, { width: 100 }, () => {
+				frame.style.width = "";
+			});
 			const show = (current: PmNode) => {
 				const { width, height: cm, align } = current.attrs;
 				frame.style.width = cm ? "" : `${width}%`;
@@ -540,31 +579,9 @@ export const Image = Node.create({
 				setData(dom, "align", align);
 				showAlign(align);
 				img.alt = current.attrs.alt;
-				void (current.attrs.src ? imageUrl(current.attrs.src) : Promise.resolve(undefined)).then(url => {
-					dom.classList.toggle("missing", !url);
-					img.src = url ?? "";
-				});
+				loadImage(dom, img, current.attrs.src);
 			};
 			show(node);
-			resize.addEventListener("pointerdown", down => {
-				down.preventDefault();
-				const top = img.getBoundingClientRect().top;
-				let cm = node.attrs.height;
-				const move = (event: PointerEvent) => {
-					cm = Math.min(maxImageHeight, Math.max(minImageHeight, Math.round((event.clientY - top) / pixelsPerCm * 2) / 2));
-					frame.style.width = "";
-					img.style.height = `${cm}cm`;
-				};
-				const up = () => {
-					window.removeEventListener("pointermove", move);
-					window.removeEventListener("pointerup", up);
-					if (cm) {
-						setAttrs(editor, getPos, { height: cm, width: 100 });
-					}
-				};
-				window.addEventListener("pointermove", move);
-				window.addEventListener("pointerup", up);
-			});
 			return {
 				dom,
 				update: updated => {
@@ -606,42 +623,14 @@ export const CellImage = Node.create({
 			const dom = document.createElement("span");
 			dom.className = "cell-image";
 			const img = dom.appendChild(document.createElement("img"));
-			const choose = dom.appendChild(document.createElement("button"));
-			choose.type = "button";
-			choose.className = "image-choose";
-			choose.textContent = t("Choose image");
-			choose.addEventListener("mousedown", event => event.preventDefault());
-			choose.addEventListener("click", () => pickImageFor(node, choose.getBoundingClientRect()));
-			const resize = dom.appendChild(document.createElement("span"));
-			resize.className = "image-resize";
-			resize.title = t("Drag to resize");
+			const choose = chooseImageButton(dom, () => node);
+			const resize = imageResizeHandle(dom, img, editor, getPos, () => node);
 			const show = (current: PmNode) => {
 				img.style.height = current.attrs.height ? `${current.attrs.height}cm` : "";
 				img.alt = current.attrs.alt;
-				void (current.attrs.src ? imageUrl(current.attrs.src) : Promise.resolve(undefined)).then(url => {
-					dom.classList.toggle("missing", !url);
-					img.src = url ?? "";
-				});
+				loadImage(dom, img, current.attrs.src);
 			};
 			show(node);
-			resize.addEventListener("pointerdown", down => {
-				down.preventDefault();
-				const top = img.getBoundingClientRect().top;
-				let cm = node.attrs.height;
-				const move = (event: PointerEvent) => {
-					cm = Math.min(maxImageHeight, Math.max(minImageHeight, Math.round((event.clientY - top) / pixelsPerCm * 2) / 2));
-					img.style.height = `${cm}cm`;
-				};
-				const up = () => {
-					window.removeEventListener("pointermove", move);
-					window.removeEventListener("pointerup", up);
-					if (cm) {
-						setAttrs(editor, getPos, { height: cm });
-					}
-				};
-				window.addEventListener("pointermove", move);
-				window.addEventListener("pointerup", up);
-			});
 			return {
 				dom,
 				update: updated => {
