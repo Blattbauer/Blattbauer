@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -15,8 +14,6 @@ namespace Blattbauer.Web;
 /// </remarks>
 public static partial class GitHubSignIn
 {
-	public const string ClientName = "github-sign-in";
-
 	/// <summary>
 	///     IIS on the hosting checks every <c>Authorization</c> header against its own accounts, so the editor sends its token in this one.
 	/// </summary>
@@ -118,16 +115,10 @@ public static partial class GitHubSignIn
 	/// <summary>
 	///     Passes GitHub's answer on. IIS on the hosting adds a login challenge to every 401, so the browser would show its own password prompt; a rejected token is reported as 403 instead.
 	/// </summary>
-	private static async Task SendAsync(HttpContext context, IHttpClientFactory clientFactory, HttpRequestMessage request)
+	private static Task SendAsync(HttpContext context, IHttpClientFactory clientFactory, HttpRequestMessage request)
 	{
 		request.Headers.TryAddWithoutValidation("User-Agent", "Blattbauer");
-		using var response = await clientFactory.CreateClient(ClientName).SendAsync(request, context.RequestAborted);
-		context.Response.StatusCode = response.StatusCode == HttpStatusCode.Unauthorized
-			? StatusCodes.Status403Forbidden
-			: (int)response.StatusCode;
-		context.Response.ContentType = response.Content.Headers.ContentType?.ToString();
-		context.Response.Headers.CacheControl = "no-store";
-		await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+		return GitProxy.SendAsync(context, clientFactory, request);
 	}
 
 	private sealed class GitHubApp

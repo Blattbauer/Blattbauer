@@ -57,6 +57,14 @@ public static class GitProxy
 			}
 		}
 
+		await SendAsync(context, clientFactory, request);
+	}
+
+	/// <summary>
+	///     Sends the request and passes the answer on as it arrives, with a rejected token reported as 403 instead of 401.
+	/// </summary>
+	internal static async Task SendAsync(HttpContext context, IHttpClientFactory clientFactory, HttpRequestMessage request)
+	{
 		using var response = await clientFactory.CreateClient(ClientName)
 			.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, context.RequestAborted);
 		context.Response.StatusCode = response.StatusCode == HttpStatusCode.Unauthorized
