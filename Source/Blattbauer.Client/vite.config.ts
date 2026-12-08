@@ -1,4 +1,5 @@
 /// <reference types="node" />
+/// <reference types="vitest/config" />
 import { execFileSync } from "node:child_process";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vite";
@@ -11,6 +12,10 @@ export default defineConfig({
 		outDir: "../Blattbauer.Web/wwwroot",
 		emptyOutDir: true,
 		license: { fileName: "licenses.json" },
+	},
+	test: {
+		// Every Git request of the tests starts git http-backend, which takes about a quarter of a second on Windows, so tests that sync take longer than Vitest's default 5 seconds there.
+		testTimeout: 30000,
 	},
 	server: {
 		proxy: {

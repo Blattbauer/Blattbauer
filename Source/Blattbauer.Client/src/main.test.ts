@@ -52,6 +52,10 @@ async function until(condition: () => boolean | undefined, what: string) {
 
 /** Once there is a worksheet, Ctrl+S asks for a name, and pressing it again saves. */
 async function saveAndSync(name = "") {
+	// A sync still running from before would end the wait before this one has pulled anything, so the wait is for a sync that starts from here on.
+	const shown: string[] = [];
+	const observer = new MutationObserver(() => shown.push(status()!));
+	observer.observe(element("status"), { childList: true, characterData: true, subtree: true });
 	const shortcut = press(document.body, "s", { ctrlKey: true });
 	expect(shortcut.defaultPrevented).toBe(true);
 	const form = element("save-version");
@@ -60,7 +64,8 @@ async function saveAndSync(name = "") {
 		type(nameInput, name);
 		press(nameInput, "s", { ctrlKey: true });
 	}
-	await until(() => status() === "Saved on GitHub", "the sync");
+	await until(() => shown.includes("Updating…") && shown.lastIndexOf("Saved on GitHub") > shown.indexOf("Updating…"), "the sync");
+	observer.disconnect();
 }
 
 async function openLibrary() {
@@ -463,7 +468,7 @@ describe("renaming and moving", () => {
 		expect(location.pathname).toBe("/library/Mathematics/Grade%207/forces-seven");
 
 		await openEntry("Revised copy");
-	}, 20000);
+	});
 });
 
 describe("deleting", () => {
@@ -497,7 +502,7 @@ describe("deleting", () => {
 		expect(element("undo-toast").hidden).toBe(true);
 		await until(() => titles().includes("Levers"), "the restored entry");
 		expect(element("file-name").textContent).toBe("Revised copy");
-	}, 20000);
+	});
 
 	it("opens the deleted worksheet again on Undo when it was open", async () => {
 		await remove("Revised copy", true);
@@ -510,7 +515,7 @@ describe("deleting", () => {
 
 		expect(location.pathname).toBe("/library/Physics/revised-copy");
 		await until(() => document.querySelectorAll("#history .history-count ins, #history .history-count del").length > 0, "the counted history");
-	}, 20000);
+	});
 
 	it("keeps the history of the worksheet brought back by Undo when the history of the one opened meanwhile arrives late", async () => {
 		const { Repository } = await import("./git/repository");
@@ -541,7 +546,7 @@ describe("deleting", () => {
 
 		expect(restored.length).not.toBe(late!.versions.length);
 		expect(entries()).toBe(restored.length);
-	}, 20000);
+	});
 
 	it("deletes a worksheet after asking and keeps the library and the open worksheet", async () => {
 		expect(element("file-name").textContent).toBe("Revised copy");
@@ -2660,7 +2665,7 @@ describe("task from another worksheet", () => {
 		await until(() => editor.getJSON().content!.length > 1, "the inserted task");
 
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe("Start\n\n:::task{points=3 label=P}\nName the parts.\n\n![](/images/lever.png)\n:::\n");
-	}, 20000);
+	});
 });
 
 describe("stamp card", () => {
@@ -2681,7 +2686,7 @@ describe("stamp card", () => {
 		expect(tiles(card())).toEqual(["1 Compass work", "2 Coordinates", "3 Area"]);
 		expect(card().querySelector<HTMLElement>(".stamp-card-body")!.dataset.color).toBe("green");
 		expect(card().querySelector(".stars")!.getAttribute("data-difficulty")).toBe("2");
-	}, 20000);
+	});
 
 	it("fills the stamp card of a printed package before printing", async () => {
 		await openLibrary();
