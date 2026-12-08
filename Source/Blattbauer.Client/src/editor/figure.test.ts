@@ -104,6 +104,13 @@ describe("figures", () => {
 		expect(svg).toContain('<g class="figure-hits" aria-hidden="true"><g data-line="2"><line x1="0" y1="0" x2="2" y2="-1"/>');
 	});
 
+	it("moves the names of points clear of their handles only when handles are drawn", () => {
+		const figure = parseFigure("A = (0, 0) label=left");
+		const nameX = (svg: string) => Number(/<text x="([-\d.]+)"[^>]*>A<\/text>/.exec(svg)![1]);
+
+		expect(nameX(renderFigure(figure, { handles: true })), "the handle would otherwise cover the name").toBeCloseTo(nameX(renderFigure(figure)) - 0.14);
+	});
+
 	it("leaves out the visible handle of a point an arrow points at, but keeps its grip", () => {
 		const visible = (source: string) => [...renderFigure(parseFigure(source), { handles: true }).matchAll(/class="figure-handle" data-point="(\w)"/g)].map(match => match[1]);
 		const grips = (source: string) => [...renderFigure(parseFigure(source), { handles: true }).matchAll(/class="figure-handle figure-grip" data-point="(\w)"/g)].map(match => match[1]);
