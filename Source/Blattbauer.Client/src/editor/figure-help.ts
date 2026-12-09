@@ -16,7 +16,7 @@ interface Help {
 /** Options and the values they take; those without values are single words. */
 const optionValues: Record<string, string[] | undefined> = {
 	color: colors, fill: colors, style: lineStyles, ends: [...segmentEnds], label: labelPositions, xnumbers: ["solution"], ynumbers: ["solution"],
-	"label-offset": [], value: [], length: [], xunit: [], yunit: [], xname: [], yname: [], width: [],
+	"label-offset": [], value: [], length: [], xunit: [], yunit: [], xname: [], yname: [], xstep: [], ystep: [], xminor: [], yminor: [], width: [],
 };
 
 const lines = ["color", "style", "solution"];
@@ -45,10 +45,10 @@ function elements(): Help[] {
 		{ group: t("Texts"), keywords: ["text"], name: t("Free text"), args: [t("(x, y) or point"), `"${t("text")}"`], example: `text (1, 2) "${t("Garden")}"`, about: t("A text anywhere in the figure."), options: ["color", "solution"] },
 		{ group: t("Texts"), keywords: ["grid"], name: t("Squared paper"), args: ["mm"], example: "grid", about: t("5 mm squares behind the figure, or millimetre paper with grid mm."), options: [] },
 		{ group: t("Texts"), keywords: ["size"], name: t("Size"), args: ["…%"], example: "size 75%", about: t("Prints the drawing smaller or larger, with labels and lines as they are."), options: [] },
-		{ group: coordinates, keywords: ["axes"], name: t("Coordinate system"), args: ["x=…", "y=…"], example: "axes x=-4..4 y=-2..6", about: t("Coordinates below it are in its units."), options: ["xunit", "yunit", "xname", "yname", "xnumbers", "ynumbers"] },
+		{ group: coordinates, keywords: ["axes"], name: t("Coordinate system"), args: ["x=…", "y=…"], example: "axes x=-4..4 y=-2..6", about: t("Coordinates below it are in its units."), options: ["xunit", "yunit", "xname", "yname", "xnumbers", "ynumbers", "xstep", "ystep", "xminor", "yminor"] },
 		{ group: coordinates, keywords: ["graph"], name: t("Function graph"), args: ["y = …"], example: "graph y = 0.5x^2 - 1", about: t("The graph of a function on the axes above it."), options: lines },
 		{ group: coordinates, keywords: ["xtick", "ytick"], name: t("Tick"), args: [t("value"), `"${t("text")}"`], example: "xtick 0.5 \"½\"", about: t("A mark with a text on the x axis, or with ytick on the y axis."), options: ["solution"] },
-		{ group: coordinates, keywords: ["numberline"], name: t("Number line"), args: ["x=…"], example: "numberline x=0..10", about: t("Points on it are marked across it."), options: ["xunit", "xname", "xnumbers"] },
+		{ group: coordinates, keywords: ["numberline"], name: t("Number line"), args: ["x=…"], example: "numberline x=0..10", about: t("Points on it are marked across it. Clock times work too, like x=14:00..16:00."), options: ["xunit", "xname", "xnumbers", "xstep", "xminor"] },
 		{ group: charts, keywords: ["barchart"], name: t("Bar chart"), args: [], example: `barchart yname="${t("Count")}"\nA: 12\nB: [[8]]`, about: t("One entry per line below it. [[8]] shows a value only in the solution."), options: ["xname", "yname"] },
 		{ group: charts, keywords: ["piechart"], name: t("Pie chart"), args: [], example: "piechart angles\nA: 30\nB: 60", about: t("angles writes the angle on each part."), options: ["angles"] },
 		{ group: charts, keywords: ["linechart"], name: t("Line chart"), args: [], example: "linechart\nA: 3\nB: 5", about: t("One entry per line below it."), options: ["xname", "yname"] },
@@ -88,6 +88,10 @@ function optionAbout(option: string) {
 		case "yunit": return t("Centimetres per unit");
 		case "xname":
 		case "yname": return t("Name of the axis");
+		case "xstep":
+		case "ystep": return t("Step between the numbers");
+		case "xminor":
+		case "yminor": return t("Short ticks between the numbers");
 		default: return t("Numbers only in the solution");
 	}
 }

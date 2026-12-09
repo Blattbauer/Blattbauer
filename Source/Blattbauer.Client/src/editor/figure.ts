@@ -9,10 +9,10 @@ import { katexOptions } from "./math-field";
  * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `label-offset=0.5,-1` with its label moved that far from the middle of the segment, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
  * `size 75%` to print the drawing at that size, with its labels and lines as they are,
- * `numberline x=0..10`, whose points are marked across it and take a text below like `value="2.5"`,
+ * `numberline x=0..10`, whose points are marked across it and take a text below like `value="2.5"`, or in clock times `numberline x=14:00..16:00`,
  * and `axes x=-4..4 y=-2..6` and below them `graph y = 0.5x^2 - 1` and `xtick 0.5 "½"`. `solution` at the end of a line shows the element only in the solution.
- * Axes take the centimetres per unit, like `xunit=0.1`, a name, like `yname="Weg in m"`, and `xnumbers=solution` to show their numbers only
- * in the solution. Coordinates are then in the units of the first axes.
+ * Axes take the centimetres per unit, like `xunit=0.1`, or per hour on a time axis, a name, like `yname="Weg in m"`, `xnumbers=solution` to show their numbers only
+ * in the solution, the step between their numbers, like `xstep=0:30`, and short ticks between them, like `xminor=0:15`. Coordinates are then in the units of the first axes.
  * Elements other than points take a colour of the text colours, like `segment A B color=red`, and polygons and circles
  * a light fill of one, like `triangle A B C fill=green`, and lines a style, `style=dashed` or `style=dotted`. Charts are described in {@link chartTypes}.
  * Solids are drawn in cavalier projection from their front bottom left corner, or the centre of the base of a cylinder, in cm:
@@ -84,6 +84,12 @@ export interface Axis {
 	unit: number;
 	name: string;
 	numbersOnlyInSolution: boolean;
+	/** Whether its numbers are clock times, written like 14:30 and counted in hours. */
+	time: boolean;
+	/** The step between its numbers, when not chosen to fit the unit. */
+	step?: number;
+	/** The step between the short ticks without numbers. */
+	minor?: number;
 }
 
 /** An element of the figure and the line of the source it is written in, counted from 0. */
@@ -99,6 +105,9 @@ export const lineStyles = ["dashed", "dotted"];
 const defaultLength = 3;
 const tokenPattern = /([\w-]+)=(?:"([^"]*)"|([^\s"]+))|"([^"]*)"|\(([^)]*)\)|(\S+)/g;
 const degreesPattern = /^(-?\d+(?:\.\d+)?)°?$/;
+const timePattern = /^(\d{1,2}):([0-5]\d)$/;
+/** Centimetres per hour on a time axis that does not say. */
+export const timeUnit = 4;
 /** The positions of a point's name, counterclockwise from the right in steps of 45°. */
 export const labelPositions = ["right", "above-right", "above", "above-left", "left", "below-left", "below", "below-right"];
 
@@ -106,8 +115,9 @@ export function parseFigure(source: string): Figure {
 	const lines = source.split("\n").map(text => [...text.matchAll(tokenPattern)].map(([, key, value, bare, quoted, pair, word]): Token =>
 		key !== undefined ? { key, value: value ?? bare } : quoted !== undefined ? { quoted } : pair !== undefined ? { pair } : { word }));
 	const first = lines.find(tokens => tokens[0]?.word === "axes" || tokens[0]?.word === "numberline");
-	const unit = (name: string) => Number(first?.find(token => token.key === name)?.value ?? 1) || 1;
-	const figure: Figure = { points: new Map(), shapes: [], scale: { x: unit("xunit"), y: unit("yunit") }, size: 1, errors: [] };
+	const option = (name: string) => first?.find(token => token.key === name)?.value;
+	const unit = (name: string) => Number(option(`${name}unit`) ?? (option(name)?.includes(":") ? timeUnit : 1)) || 1;
+	const figure: Figure = { points: new Map(), shapes: [], scale: { x: unit("x"), y: unit("y") }, size: 1, errors: [] };
 	source.split("\n").forEach((text, index) => {
 		const tokens = lines[index];
 		if (tokens.length === 0 || tokens[0].word?.startsWith("//")) {
@@ -141,7 +151,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		return degrees ? { degrees: Number(degrees[1]) } : { point: point(word) };
 	};
 	const number = (text: string | undefined, fallback?: number) => {
-		const value = text === undefined ? fallback : Number(text);
+		const value = text === undefined ? fallback : valueOf(text);
 		if (value === undefined || !Number.isFinite(value)) {
 			throw new Error(t("A number is missing"));
 		}
@@ -170,7 +180,7 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		throw new Error(t("Unknown line style {name}", { name: style }));
 	}
 	const add = (shape: ShapeData) => figure.shapes.push({ ...shape, line, color, style, solutionOnly });
-	const entry = /^\s*("[^"]*"|[^":=()]+?)\s*:(.*)$/.exec(text);
+	const entry = /^(?!\s*[xy]tick\s)\s*("[^"]*"|[^":=()]+?)\s*:(.*)$/.exec(text);
 	if (entry) {
 		const chart = figure.shapes.filter(shape => shape.kind === "chart").at(-1);
 		if (chart?.kind !== "chart") {
@@ -254,18 +264,26 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		case "numberline": {
 			const numberLine = command === "numberline";
 			const axis = (name: "x" | "y"): Axis => {
-				const [, from, to] = /^(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)$/.exec(option(name) ?? "") ?? [];
-				if (from === undefined || Number(from) >= Number(to)) {
+				const [, from, to] = /^(-?\d+(?:\.\d+)?|\d{1,2}:\d\d)\.\.(-?\d+(?:\.\d+)?|\d{1,2}:\d\d)$/.exec(option(name) ?? "") ?? [];
+				if (from === undefined || !(valueOf(from) < valueOf(to))) {
 					throw new Error(numberLine ? t("Write the number line like numberline x=0..10") : t("Write the axes like axes x=-4..4 y=-2..6"));
 				}
-				const unit = Number(option(`${name}unit`) ?? 1);
+				const time = from.includes(":") || to.includes(":");
+				const unit = Number(option(`${name}unit`) ?? (time ? timeUnit : 1));
 				if (!(unit > 0)) {
 					throw new Error(t("Write the centimetres per unit like xunit=0.5"));
 				}
-				return { range: [Number(from), Number(to)], unit, name: option(`${name}name`) ?? (numberLine ? "" : name), numbersOnlyInSolution: option(`${name}numbers`) === "solution" };
+				const [step, minor] = ["step", "minor"].map(kind => {
+					const written = option(`${name}${kind}`);
+					if (written !== undefined && !(valueOf(written) > 0)) {
+						throw new Error(t("Write the steps like xstep=0.5 or xminor=0:15"));
+					}
+					return written === undefined ? undefined : valueOf(written);
+				});
+				return { range: [valueOf(from), valueOf(to)], unit, name: option(`${name}name`) ?? (numberLine ? "" : name), numbersOnlyInSolution: option(`${name}numbers`) === "solution", time, step, minor };
 			};
 			const x = axis("x");
-			add({ kind: "axes", numberLine, x, y: numberLine ? { range: [0, 0], unit: 1, name: "", numbersOnlyInSolution: false } : axis("y") });
+			add({ kind: "axes", numberLine, x, y: numberLine ? { range: [0, 0], unit: 1, name: "", numbersOnlyInSolution: false, time: false } : axis("y") });
 			return;
 		}
 		case "graph":
@@ -377,8 +395,20 @@ export function inUnits(figure: Figure, p: { x: number; y: number }) {
 	return { x: Math.round(p.x / figure.scale.x * 10) / 10, y: Math.round(p.y / figure.scale.y * 10) / 10 };
 }
 
+/** A number as written, or a clock time like 14:30 in hours. */
+export function valueOf(text: string): number {
+	const time = timePattern.exec(text.trim());
+	return time ? Number(time[1]) + Number(time[2]) / 60 : Number(text);
+}
+
+/** A number on the axis as the teacher would write it, as a clock time on a time axis. */
+export function axisNumber(axis: Axis, value: number): string {
+	const minutes = Math.round(value * 60);
+	return axis.time ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}` : number(value);
+}
+
 function coordinates(pair: string): { x: number; y: number } {
-	const [x, y, ...more] = pair.split(",").map(part => Number(part.trim()));
+	const [x, y, ...more] = pair.split(",").map(valueOf);
 	if (more.length > 0 || !Number.isFinite(x) || !Number.isFinite(y)) {
 		throw new Error(t("Write coordinates like (2, 1.5)"));
 	}
@@ -707,15 +737,18 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 		const grip = movable && options.handles ? " data-movable" : "";
 		pending.push({ candidates: places(w, h).map(p => ({ ...p, w, h })), content, className, attributes: `class="${className}${selected}"${data}${tint}${grip}`, last });
 	};
-	/** A tick on an axis with its number or label, below the x axis and left of the y axis, or both at the corner where they cross. */
-	const tick = (axes: Axes, axis: "x" | "y", value: number, label: string, onlyInSolution: boolean, corner = false) => {
+	/** A tick on an axis with its number or label, or a short one without when it has none, below the x axis and left of the y axis, or both at the corner where they cross. */
+	const tick = (axes: Axes, axis: "x" | "y", value: number, label: string | undefined, onlyInSolution: boolean, corner = false) => {
 		const crossing = crossingOf(axes);
 		const p = axis === "x" ? { x: value * axes.x.unit, y: crossing.y * axes.y.unit } : { x: crossing.x * axes.x.unit, y: value * axes.y.unit };
-		const size = 0.08;
+		const size = label === undefined ? 0.05 : 0.08;
 		if (!corner) {
 			parts.push(axis === "x"
 				? `<line x1="${n(p.x)}" y1="${n(-p.y + size)}" x2="${n(p.x)}" y2="${n(-p.y - size)}"/>`
 				: `<line x1="${n(p.x - size)}" y1="${n(-p.y)}" x2="${n(p.x + size)}" y2="${n(-p.y)}"/>`);
+		}
+		if (label === undefined) {
+			return;
 		}
 		const shown = solutionOnly;
 		solutionOnly ||= onlyInSolution;
@@ -927,13 +960,19 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 					arrowhead(yEnd, { x: 0, y: 1 }, 0.2);
 				}
 				const automatic = axes.filter(axis => !figure.shapes.some(other => other.kind === "tick" && other.axes === shape && other.axis === axis));
-				for (const axis of automatic) {
-					const { range: [from, to], unit: size, numbersOnlyInSolution } = shape[axis];
-					const step = stepFor(size);
-					for (let index = Math.ceil(from / step - 1e-9); index * step <= to + 1e-9; index++) {
-						const value = Number((index * step).toPrecision(12));
+				const steps = (from: number, to: number, step: number) => Array.from({ length: Math.floor(to / step + 1e-9) - Math.ceil(from / step - 1e-9) + 1 },
+					(_, index) => Number(((Math.ceil(from / step - 1e-9) + index) * step).toPrecision(12)));
+				for (const axis of axes) {
+					const { range: [from, to], unit: size, numbersOnlyInSolution, step = stepFor(size), minor } = shape[axis];
+					const numbered = automatic.includes(axis) ? steps(from, to, step) : [];
+					for (const value of numbered) {
 						if (value !== crossing[axis] || shape.numberLine) {
-							tick(shape, axis, value, number(value), numbersOnlyInSolution);
+							tick(shape, axis, value, axisNumber(shape[axis], value), numbersOnlyInSolution);
+						}
+					}
+					for (const value of minor ? steps(from, to, minor) : []) {
+						if (!numbered.some(other => Math.abs(other - value) < 1e-9)) {
+							tick(shape, axis, value, undefined, false);
 						}
 					}
 				}
@@ -949,7 +988,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				break;
 			}
 			case "tick":
-				tick(shape.axes, shape.axis, shape.value, shape.label ?? number(shape.value), false);
+				tick(shape.axes, shape.axis, shape.value, shape.label ?? axisNumber(shape.axes[shape.axis], shape.value), false);
 				break;
 			case "graph": {
 				const { x: across, y: up } = shape.axes;
@@ -1367,6 +1406,7 @@ export const figureTemplates: { name: string; group: string; keywords: string; s
 	{ name: "Linear function", group: "Functions", keywords: "line gerade slope steigung graph", source: "grid\naxes x=-4..4 y=-3..4\ngraph y = 0.5x + 1 color=blue" },
 	{ name: "Parabola", group: "Functions", keywords: "quadratic quadratische graph vertex scheitel", source: "grid\naxes x=-4..4 y=-2..5\ngraph y = 0.5x^2 - 1 color=blue" },
 	{ name: "Number line", group: "Functions", keywords: "zahlengerade decimal dezimal fraction bruch", source: "numberline x=0..10\nA = (3, 0) value=\"[[3]]\"\nB = (7.5, 0) value=\"7.5\" solution" },
+	{ name: "Time line", group: "Functions", keywords: "zeitstrahl clock uhr uhrzeit duration dauer", source: "numberline x=14:00..16:00 xstep=0:30 xminor=0:15\nA = (14:45, 0) value=\"[[14:45]]\"" },
 	{ name: "Vectors", group: "Functions", keywords: "arrow pfeil coordinates koordinaten", source: "grid\nA = (0, 0)\nB = (3, 2)\nvector A B \"a\"\nvector B (2, -1) \"b\" color=blue" },
 	{ name: "Bar chart", group: "Charts", keywords: "column säulen balken frequency häufigkeit statistics statistik", source: "barchart\nA: 4\nB: 7\nC: 5\nD: [[2]]" },
 	{ name: "Pie chart", group: "Charts", keywords: "percent prozent share anteil statistics statistik", source: "piechart\nA: 50\nB: 30\nC: [[20]]" },

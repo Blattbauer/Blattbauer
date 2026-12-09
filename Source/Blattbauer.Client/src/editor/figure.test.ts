@@ -328,6 +328,21 @@ describe("figures", () => {
 		expect(parseFigure("numberline x=3").errors[0].message).toBe("Write the number line like numberline x=0..10");
 	});
 
+	it("draws a time line with clock times at each step and short ticks between them", () => {
+		const figure = parseFigure("numberline x=14:00..16:00 xstep=0:30 xminor=0:15\nA = (14:45, 0)");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[0]).toMatchObject({ kind: "axes", x: { range: [14, 16], unit: 4, time: true, step: 0.5, minor: 0.25 } });
+		expect(texts(svg, "figure-number")).toEqual(["14:00", "14:30", "15:00", "15:30", "16:00"]);
+		expect(texts(renderFigure(parseFigure("numberline x=8:00..9:00\nxtick 8:20")), "figure-number")).toEqual(["8:20"]);
+		expect(svg).toContain('<line x1="57" y1="0.05" x2="57" y2="-0.05"/>');
+		expect(svg).toContain('<line x1="58" y1="0.08" x2="58" y2="-0.08"/>');
+		expect(svg).not.toContain('<line x1="58" y1="0.05"');
+		expect(place(svg, "figure-point", "A")).toMatchObject({ x: 59 });
+		expect(parseFigure("numberline x=0..10 xminor=0").errors[0].message).toBe("Write the steps like xstep=0.5 or xminor=0:15");
+	});
+
 	it("draws nothing of a hidden point, and places the name of a number line mark where it is asked for", () => {
 		const svg = renderFigure(parseFigure("numberline x=0..4\nA = (1, 0) label=below value=\"a\"\nB = (3, 0) hidden value=\"3\""));
 
