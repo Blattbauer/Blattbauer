@@ -1011,7 +1011,7 @@ const insertAfterCurrentBlock = (content: JSONContent) => {
 /**
  * Choices and subtasks join the task the cursor is in, after a selected block instead of in its place. Outside of tasks they start a new task, typed into at its question.
  * A choice in styled text stays in it, without a task and so without a number.
- * A choice goes below the text of the subtask the cursor is in, and after the subtasks if that one has answers already.
+ * A choice goes below the block of the subtask the cursor is in, and after the subtasks if the cursor is in its answers already.
  */
 const insertTaskPart = (template: JSONContent) => {
 	const { selection } = editor.state;
@@ -1019,7 +1019,7 @@ const insertTaskPart = (template: JSONContent) => {
 	const $cursor = selection.$from;
 	const subtask = depthOf($cursor, ["subtask"]);
 	if (part.type === "choice" && subtask !== undefined && !(selection instanceof NodeSelection)) {
-		const at = $cursor.node(subtask).childCount === 1 ? $cursor.end(subtask) : $cursor.after(subtask - 1);
+		const at = $cursor.node(subtask + 1).type.name === "choice" ? $cursor.after(subtask - 1) : $cursor.after(subtask + 1);
 		editor.chain().insertContentAt(at, part).setTextSelection(at + 2).focus().run();
 		return;
 	}
@@ -1041,6 +1041,7 @@ const insertTaskPart = (template: JSONContent) => {
 /**
  * Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction.
  * A table, list, image or figure goes into the solution steps the cursor is in, as they hold such blocks too, and into the column the cursor is in.
+ * In a subtask it goes below the block the cursor is in, so each part of a task gets its own.
  */
 const insertInTaskOrAfter = (content: JSONContent) => {
 	if (content.type === "figure" && insertIntoCell(content)) {
@@ -1052,7 +1053,7 @@ const insertInTaskOrAfter = (content: JSONContent) => {
 	const blockDepth = selection instanceof NodeSelection ? $from.depth + 1 : $from.depth;
 	for (let depth = blockDepth - 1; depth > 0; depth--) {
 		const parent = $from.node(depth);
-		if (parent.type.name === "task" || parent.type.name === "column" || (parent.type.name === "solution" && parent.canReplaceWith(0, 0, editor.schema.nodes[content.type!]))) {
+		if (parent.type.name === "task" || parent.type.name === "column" || (["solution", "subtask"].includes(parent.type.name) && parent.canReplaceWith(parent.childCount, parent.childCount, editor.schema.nodes[content.type!]))) {
 			const position = isEmptyParagraph($from, depth + 1) && (parent.type.name === "column" || $from.index(depth) > (parent.firstChild?.type.name === "taskTitle" ? 1 : 0))
 				? { from: $from.before(depth + 1), to: $from.after(depth + 1) }
 				: depth + 1 === blockDepth && selection instanceof NodeSelection ? selection.to : $from.after(depth + 1);

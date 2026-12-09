@@ -1175,6 +1175,15 @@ describe("blocks menu", () => {
 		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nComplete the wall.\n\n::numberwall{base=\"4 7 2\" hide=\"3 4 5\"}\n:::\n");
 	});
 
+	it("puts a primary maths format chosen in a subtask below the text of that subtask", () => {
+		const mathsMenu = document.getElementById("maths-menu")!;
+		editor.commands.setContent(parseWorksheet(":::task\nRead the clocks.\n\n1. Morning\n2. Evening\n:::\n").content);
+		editor.commands.setTextSelection(29);
+		[...mathsMenu.querySelectorAll<HTMLButtonElement>("button")].find(button => button.lastChild!.textContent === "Clock face")!.click();
+
+		expect(serializeWorksheet({ meta: {}, content: editor.getJSON() })).toBe(":::task\nRead the clocks.\n\n1. Morning\n\n   ::clock{time=3:45}\n2. Evening\n:::\n");
+	});
+
 	it("inserts a gap from the slash menu into the paragraph in place of the slash and its filter", async () => {
 		editor.commands.setContent([{ type: "paragraph", content: [{ type: "text", text: "Before." }] }, { type: "paragraph" }]);
 		editor.commands.setTextSelection(editor.state.doc.content.size - 1);

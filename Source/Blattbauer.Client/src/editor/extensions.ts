@@ -1129,10 +1129,10 @@ export const Subtasks = Node.create({
 	},
 });
 
-/** A line of text, and below it the answers to tick for this part. */
+/** A line of text, and below it the blocks of a task for this part, without columns, as they could hold subtasks again. */
 export const Subtask = Node.create({
 	name: "subtask",
-	content: "paragraph choice?",
+	content: "paragraph (paragraph|box|choice|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|solution)*",
 	defining: true,
 	parseHTML() {
 		return [{ tag: "li.subtask" }];
@@ -1146,8 +1146,9 @@ export const Subtask = Node.create({
 });
 
 /**
- * Enter starts the next subtask with the text after the cursor, below the answers of this one.
- * In an empty last subtask without answers it ends the subtasks, so the task can go on with text.
+ * Enter in the text of a subtask starts the next subtask with the text after the cursor, below the blocks of this one.
+ * In an empty last subtask without blocks it ends the subtasks, so the task can go on with text.
+ * In the other text of a subtask Enter starts a new line, and in an empty last one the next subtask.
  */
 function subtaskOnEnter(editor: Editor): boolean {
 	const { $from, empty } = editor.state.selection;
@@ -1155,6 +1156,15 @@ function subtaskOnEnter(editor: Editor): boolean {
 		return false;
 	}
 	const { tr, schema } = editor.state;
+	if ($from.index(-1) > 0) {
+		if ($from.parent.content.size > 0 || $from.indexAfter(-1) !== $from.node(-1).childCount) {
+			return false;
+		}
+		const at = $from.after(-1);
+		tr.insert(at, schema.nodes.subtask.create(null, schema.nodes.paragraph.create())).delete($from.before(), $from.after());
+		editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at - $from.parent.nodeSize + 2)).scrollIntoView());
+		return true;
+	}
 	const list = $from.node(-2);
 	if ($from.parent.content.size === 0 && $from.node(-1).childCount === 1 && $from.indexAfter(-2) === list.childCount) {
 		const after = $from.after(-2);
@@ -1172,7 +1182,7 @@ function subtaskOnEnter(editor: Editor): boolean {
 
 /**
  * Enter in an empty last item ends the list, so the task or worksheet can go on with text, writing space or a table.
- * Answers of a subtask end in the next subtask instead.
+ * The last list of a subtask ends in the next subtask instead.
  */
 function endListOnEnter(editor: Editor, item: string): boolean {
 	const { $from, empty } = editor.state.selection;
@@ -1180,7 +1190,7 @@ function endListOnEnter(editor: Editor, item: string): boolean {
 		return false;
 	}
 	const { tr, schema } = editor.state;
-	const inSubtask = $from.depth >= 3 && $from.node(-2).type.name === "subtask";
+	const inSubtask = $from.depth >= 3 && $from.node(-2).type.name === "subtask" && $from.indexAfter(-2) === $from.node(-2).childCount;
 	const after = inSubtask ? $from.after(-2) : $from.after(-1);
 	const [from, to] = $from.node(-1).childCount === 1 ? [$from.before(-1), $from.after(-1)] : [$from.before(), $from.after()];
 	tr.insert(after, inSubtask ? schema.nodes.subtask.create(null, schema.nodes.paragraph.create()) : schema.nodes.paragraph.create()).delete(from, to);

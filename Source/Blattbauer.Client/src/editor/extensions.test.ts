@@ -478,6 +478,39 @@ describe("subtasks", () => {
 		expect(markdown()).toBe(":::task\n1. Pencil\n   - [x] 15cm\n2. Door\n:::\n");
 	});
 
+	it.each([
+		["a clock", ":::task\nRead the clocks.\n\n1. Morning\n\n   ::clock{time=3:45}\n2. Evening\n\n   ::clock{time=9:15}\n:::\n"],
+		["an image and text", ":::task\n1. Look.\n\n   ![A](/images/a.png){width=50}\n\n   What do you see?\n\n   ::lines{rows=2}\n:::\n"],
+		["answers and writing space", ":::task\n1. Pencil\n   - [x] 15cm\n\n   ::lines{rows=2}\n2. Door\n:::\n"],
+		["a figure in subtasks side by side", ":::::task\n::::subtasks{columns=2}\n1. Measure.\n\n   :::figure\n   A = (0, 0)\n     B = (2, 0)\n   :::\n2. Draw.\n::::\n:::::\n"],
+		["a block without text", ":::task\n1.\n   ::clock{time=12:00}\n:::\n"],
+		["a table and a nested numbered list kept as it is", ":::task\n1. Fill in.\n\n   | x | y |\n   | --- | --- |\n   | 1 | [[2]] |\n\n   1. kept\n:::\n"],
+	])("keeps subtasks with %s unchanged", (_, source) => {
+		expect(throughEditor(source)).toBe(source);
+	});
+
+	it("starts the next subtask with Enter in an empty last line below the blocks of a subtask", () => {
+		load(":::task\n1. Look.\n\n   ::lines{rows=2}\n\n   Below.\n:::\n");
+		editor!.commands.setTextSelection(endOf("Below."));
+
+		press("Enter");
+		press("Enter");
+		editor!.commands.insertContent("Next");
+
+		expect(markdown()).toBe(":::task\n1. Look.\n\n   ::lines{rows=2}\n\n   Below.\n2. Next\n:::\n");
+	});
+
+	it("goes on with text in the subtask with Enter in an empty last answer that more blocks follow", () => {
+		load(":::task\n1. Pencil\n   - [x] 15cm\n\n   ::lines{rows=2}\n:::\n");
+		editor!.commands.setTextSelection(endOf("15cm"));
+		press("Enter");
+
+		press("Enter");
+		editor!.commands.insertContent("Why?");
+
+		expect(markdown()).toBe(":::task\n1. Pencil\n   - [x] 15cm\n\n   Why?\n\n   ::lines{rows=2}\n:::\n");
+	});
+
 	it("shows subtasks side by side in as many columns as set", () => {
 		load("::::task\n:::subtasks{columns=3}\n1. A\n2. B\n:::\n::::\n");
 

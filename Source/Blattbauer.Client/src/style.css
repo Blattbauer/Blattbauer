@@ -2277,6 +2277,15 @@ button > .stars {
 	margin: 0.25rem 0 0.5rem;
 }
 
+/* Without text the block below starts at the letter of its subtask; the empty line keeps its caret on top of it. */
+.task-body .subtask > p:first-child:not(:last-child):has(> .ProseMirror-trailingBreak:only-child) {
+	height: 0;
+}
+
+.task-body .subtask > p:first-child:has(> .ProseMirror-trailingBreak:only-child) + * {
+	margin-top: 0;
+}
+
 .subtasks[data-columns] {
 	display: grid;
 	grid-template-columns: repeat(var(--columns), minmax(0, 1fr));

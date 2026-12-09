@@ -27,7 +27,7 @@ interface MdNode {
 	title?: string | null;
 	attributes?: Record<string, string | null | undefined> | null;
 	children?: MdNode[];
-	position?: { start: { offset?: number }; end: { offset?: number } };
+	position?: { start: { offset?: number; column?: number }; end: { offset?: number } };
 }
 
 interface Mark {
@@ -35,8 +35,8 @@ interface Mark {
 	attrs?: Record<string, unknown>;
 }
 
-/** Where a block stands, because tasks and columns allow fewer blocks than the top level, and columns in a task only what the task allows. */
-type Context = "top" | "task" | "column" | "taskColumn";
+/** Where a block stands, because tasks and columns allow fewer blocks than the top level, columns in a task only what the task allows, and subtasks no subtasks or columns. */
+type Context = "top" | "task" | "column" | "taskColumn" | "subtask";
 
 const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkMath).use(remarkDirective);
 
@@ -104,7 +104,8 @@ export function serializeWorksheet(worksheet: Worksheet): string {
 }
 
 function parseBlock(node: MdNode, source: string, context: Context): JSONContent {
-	const inTask = context === "task" || context === "taskColumn";
+	const inTask = context === "task" || context === "taskColumn" || context === "subtask";
+	const takesSubtasks = inTask && context !== "subtask";
 	switch (node.type) {
 		case "heading":
 			if (!inTask) {
@@ -202,7 +203,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					attrs: { striped: "striped" in node.attributes!, borderless: "borderless" in node.attributes!, valign: node.attributes?.valign ?? null },
 				};
 			}
-			if (node.name === "subtasks" && inTask && Object.keys(node.attributes ?? {}).join() === "columns" && isWhole(node.attributes!.columns, 2, maxSubtaskColumns)
+			if (node.name === "subtasks" && takesSubtasks && Object.keys(node.attributes ?? {}).join() === "columns" && isWhole(node.attributes!.columns, 2, maxSubtaskColumns)
 				&& node.children?.length === 1 && node.children[0].type === "list" && isSubtaskList(node.children[0])) {
 				return { ...subtasksOf(node.children[0], source), attrs: { columns: Number(node.attributes!.columns) } };
 			}
@@ -257,7 +258,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			if (isChoiceList(node)) {
 				return choiceOf(node, source);
 			}
-			if (inTask && isSubtaskList(node)) {
+			if (takesSubtasks && isSubtaskList(node)) {
 				return subtasksOf(node, source);
 			}
 			if (isBulletList(node)) {
@@ -518,30 +519,33 @@ function choiceOf(list: MdNode, source: string): JSONContent {
 	};
 }
 
-const isNestedChoice = (node: MdNode | undefined) => node?.type === "list" && !node.ordered && isChoiceList(node);
-
-/**
- * Only a list numbered from 1 with one line of text per item, each followed by a multiple choice or not, is written back the same,
- * so other lists are kept as they are.
- */
+/** A list numbered from 1, each item with a line of text and the blocks of the task below it, as blocks it cannot hold are kept as they are. */
 function isSubtaskList(list: MdNode): boolean {
-	return list.ordered === true && list.start === 1 && (list.children ?? []).every(item => {
-		const [first, second, ...rest] = item.children ?? [];
-		return item.checked == null && rest.length === 0 && (first?.type === "paragraph"
-			? second === undefined || isNestedChoice(second)
-			: second === undefined && (first === undefined || isNestedChoice(first)));
-	});
+	return list.ordered === true && list.start === 1 && (list.children ?? []).every(item => item.checked == null);
 }
 
 function subtasksOf(list: MdNode, source: string): JSONContent {
 	return {
 		type: "subtasks",
 		content: (list.children ?? []).map(item => {
-			const text = item.children?.find(child => child.type === "paragraph");
-			const choice = item.children?.find(child => child.type === "list");
-			return { type: "subtask", content: [withContent({ type: "paragraph" }, parseInline(text?.children ?? [], source, [])), ...choice ? [choiceOf(choice, source)] : []] };
+			const [first, ...rest] = item.children ?? [];
+			const text = first?.type === "paragraph" ? first : undefined;
+			return {
+				type: "subtask",
+				content: [withContent({ type: "paragraph" }, parseInline(text?.children ?? [], source, [])), ...subtaskBlocksOf(text ? rest : item.children ?? [], source)],
+			};
 		}),
 	};
+}
+
+/** Read again without the indent of their list item, so that figures and blocks kept as they are do not take it on. */
+function subtaskBlocksOf(blocks: MdNode[], source: string): JSONContent[] {
+	if (blocks.length === 0) {
+		return [];
+	}
+	const indent = (blocks[0].position?.start.column ?? 1) - 1;
+	const inner = source.slice(blocks[0].position?.start.offset ?? 0, blocks.at(-1)!.position?.end.offset ?? 0).replace(new RegExp(`\\n {0,${indent}}`, "g"), "\n");
+	return ((processor.parse(inner) as unknown as MdNode).children ?? []).map(child => parseBlock(child, inner, "subtask"));
 }
 
 /** Only bullets with one line of text per item are written back the same, so task lists and nested lists are kept as they are. */
@@ -775,11 +779,17 @@ function serializeBlock(node: JSONContent, marker: string): string {
 				.join("\n");
 		case "subtasks": {
 			const list = (node.content ?? []).map((item, index) => {
-				const [text, choice] = item.content ?? [];
+				const [text, ...blocks] = item.content ?? [];
 				const number = `${index + 1}.`;
 				const line = `${number}${text?.content?.length ? " " + escapeLineStart(serializeInline(text.content)) : ""}`;
 				const indent = " ".repeat(number.length + 1);
-				return choice ? [line, ...serializeBlock(choice, "-").split("\n").map(answer => indent + answer)].join("\n") : line;
+				const body = serializeBlocks(blocks);
+				if (!body) {
+					return line;
+				}
+				/** Lists follow their text right away; other blocks need a blank line so as not to continue the text, which an item without text may not start with. */
+				const separator = text?.content?.length && !["choice", "bulletList"].includes(blocks[0].type!) ? "\n\n" : "\n";
+				return line + separator + body.split("\n").map(row => row && indent + row).join("\n");
 			}).join("\n");
 			return node.attrs?.columns ? container("subtasks", [`columns=${node.attrs.columns}`], list) : list;
 		}
@@ -1065,7 +1075,7 @@ function attributeValue(value: string): string {
 	return /^[^\s"'=<>`{}&]+$/.test(value) ? value : `"${value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`;
 }
 
-const longestFence = (body: string) => Math.max(2, ...[...body.matchAll(/^(:{3,})/gm)].map(match => match[1].length));
+const longestFence = (body: string) => Math.max(2, ...[...body.matchAll(/^ *(:{3,})/gm)].map(match => match[1].length));
 
 /** Uses one colon more than the longest fence inside, so that nested containers close where they should. */
 function container(name: string, attributes: string[], body: string, inner = longestFence(body)): string {
