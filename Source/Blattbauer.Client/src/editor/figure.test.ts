@@ -129,6 +129,16 @@ describe("figures", () => {
 		expect(movePoint(source, "B", 2.54, -1.06)).toBe("A = (0, 0)\n  B=(2.5, -1.1) hidden\nsegment A B");
 	});
 
+	it("moves a point on a time line to the nearest 5 minutes, written as a clock time", () => {
+		const source = "numberline x=14:00..16:00\nA = (14:00, 0) value=\"a\"";
+		const figure = parseFigure(source);
+		const moved = inUnits(figure, { x: 14.77 * 4, y: 0 });
+
+		expect(figure.time).toBe(true);
+		expect(movePoint(source, "A", moved.x, moved.y, figure.time)).toBe("numberline x=14:00..16:00\nA = (14:45, 0) value=\"a\"");
+		expect(parseFigure("numberline x=0..10").time).toBe(false);
+	});
+
 	it("sets the length of a segment by moving its end along it", () => {
 		const source = "A = (1, 1)\nB = (4, 5)\nsegment A B";
 		const figure = parseFigure(source);
@@ -326,6 +336,21 @@ describe("figures", () => {
 		expect(place(svg, "figure-label", "1.5").y).toBeLessThan(-0.55);
 		expect(texts(svg, "figure-point figure-solution")).toEqual(["B"]);
 		expect(parseFigure("numberline x=3").errors[0].message).toBe("Write the number line like numberline x=0..10");
+	});
+
+	it("draws a time line with clock times at each step and short ticks between them", () => {
+		const figure = parseFigure("numberline x=14:00..16:00 xstep=0:30 xminor=0:15\nA = (14:45, 0)");
+		const svg = renderFigure(figure);
+
+		expect(figure.errors).toEqual([]);
+		expect(figure.shapes[0]).toMatchObject({ kind: "axes", x: { range: [14, 16], unit: 4, time: true, step: 0.5, minor: 0.25 } });
+		expect(texts(svg, "figure-number")).toEqual(["14:00", "14:30", "15:00", "15:30", "16:00"]);
+		expect(texts(renderFigure(parseFigure("numberline x=8:00..9:00\nxtick 8:20")), "figure-number")).toEqual(["8:20"]);
+		expect(svg).toContain('<line x1="57" y1="0.05" x2="57" y2="-0.05"/>');
+		expect(svg).toContain('<line x1="58" y1="0.08" x2="58" y2="-0.08"/>');
+		expect(svg).not.toContain('<line x1="58" y1="0.05"');
+		expect(place(svg, "figure-point", "A")).toMatchObject({ x: 59 });
+		expect(parseFigure("numberline x=0..10 xminor=0").errors[0].message).toBe("Write the steps like xstep=0.5 or xminor=0:15");
 	});
 
 	it("draws nothing of a hidden point, and places the name of a number line mark where it is asked for", () => {
