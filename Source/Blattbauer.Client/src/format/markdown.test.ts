@@ -617,10 +617,17 @@ Look at the lever.
 
 	it.each([
 		["outside of a task", "1. First\n2. Second\n"],
-		["starting at another number", ":::task\n3. Third\n4. Fourth\n:::\n"],
-		["with more than one paragraph in an item", ":::task\n1. First\n\n   More\n2. Second\n:::\n"],
-		["with a nested list", ":::task\n1. First\n   - nested\n:::\n"],	])("keeps a list %s as it is", (_, source) => {
+		["starting at another number", ":::task\n3. Third\n4. Fourth\n:::\n"],	])("keeps a list %s as it is", (_, source) => {
 		expect(JSON.stringify(parseWorksheet(source).content)).not.toContain("subtask");
+		expect(roundTrip(source)).toBe(source);
+	});
+
+	it.each([
+		["more than one paragraph", ":::task\n1. First\n\n   More\n2. Second\n:::\n", ["paragraph", "paragraph"]],
+		["a nested list", ":::task\n1. First\n   - nested\n:::\n", ["paragraph", "bulletList"]],
+		["a clock", ":::task\n1. First\n\n   ::clock{time=3:45}\n:::\n", ["paragraph", "maths"]],
+	])("reads and writes subtasks with %s below their text", (_, source, blocks) => {
+		expect(parseWorksheet(source).content.content![0].content![0].content![0].content!.map(block => block.type)).toEqual(blocks);
 		expect(roundTrip(source)).toBe(source);
 	});
 
