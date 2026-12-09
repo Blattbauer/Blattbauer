@@ -129,6 +129,16 @@ describe("figures", () => {
 		expect(movePoint(source, "B", 2.54, -1.06)).toBe("A = (0, 0)\n  B=(2.5, -1.1) hidden\nsegment A B");
 	});
 
+	it("moves a point on a time line to the nearest 5 minutes, written as a clock time", () => {
+		const source = "numberline x=14:00..16:00\nA = (14:00, 0) value=\"a\"";
+		const figure = parseFigure(source);
+		const moved = inUnits(figure, { x: 14.77 * 4, y: 0 });
+
+		expect(figure.time).toBe(true);
+		expect(movePoint(source, "A", moved.x, moved.y, figure.time)).toBe("numberline x=14:00..16:00\nA = (14:45, 0) value=\"a\"");
+		expect(parseFigure("numberline x=0..10").time).toBe(false);
+	});
+
 	it("sets the length of a segment by moving its end along it", () => {
 		const source = "A = (1, 1)\nB = (4, 5)\nsegment A B";
 		const figure = parseFigure(source);

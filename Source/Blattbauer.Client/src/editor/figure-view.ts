@@ -1,7 +1,7 @@
 import { Node, type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
-import { addLines, angleAt, angleSpan, axisNumber, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, timeUnit, turnRay, valueOf, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
+import { addLines, angleAt, angleSpan, axisNumber, clock, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, timeUnit, turnRay, valueOf, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import type { ChartType } from "./chart";
 import { icon as iconOf, trackPointer } from "./dom";
 import { element, textHelp } from "./figure-help";
@@ -454,8 +454,8 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			const { x, y } = inUnits(figure, point[1]);
 			const pair = box.appendChild(element("div", "pair"));
 			pair.append(
-				field("x", String(x), value => commit(movePoint(source, name, Number(value) || 0, y)), { type: "number" }),
-				field("y", String(y), value => commit(movePoint(source, name, x, Number(value) || 0)), { type: "number" }),
+				field("x", figure.time ? clock(x) : String(x), value => commit(movePoint(source, name, valueOf(value) || 0, y, figure.time)), figure.time ? {} : { type: "number" }),
+				field("y", String(y), value => commit(movePoint(source, name, x, Number(value) || 0, figure.time)), { type: "number" }),
 			);
 			const toggle = button("figure-remove", t("Hidden: helper point, not drawn"), () => change(tokens => hidden ? tokens.filter(token => token !== "hidden") : [...tokens, "hidden"]));
 			toggle.setAttribute("aria-pressed", String(hidden));
@@ -742,7 +742,7 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 			const at = toCm(event);
 			if (start && name) {
 				const moved = inUnits(figure, { x: start.x + at.x - grabbed.x, y: start.y + at.y - grabbed.y });
-				source = movePoint(original, name, moved.x, moved.y);
+				source = movePoint(original, name, moved.x, moved.y, figure.time);
 			} else if (ray && (ray.kind === "ray" || ray.kind === "line")) {
 				const from = figure.points.get(ray.from)!;
 				source = turnRay(original, figure, ray.line, Math.round(directionOf(from, at)), Math.max(0.5, round(Math.hypot(at.x - from.x, at.y - from.y))));

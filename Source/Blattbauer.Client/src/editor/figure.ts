@@ -31,6 +31,8 @@ export interface Figure {
 	size: number;
 	/** Centimetres per unit of the coordinates, from the first axes. */
 	scale: { x: number; y: number };
+	/** Whether the x coordinates are clock times, from the first axes. */
+	time: boolean;
 	errors: { line: number; message: string }[];
 }
 
@@ -117,7 +119,7 @@ export function parseFigure(source: string): Figure {
 	const first = lines.find(tokens => tokens[0]?.word === "axes" || tokens[0]?.word === "numberline");
 	const option = (name: string) => first?.find(token => token.key === name)?.value;
 	const unit = (name: string) => Number(option(`${name}unit`) ?? (option(name)?.includes(":") ? timeUnit : 1)) || 1;
-	const figure: Figure = { points: new Map(), shapes: [], scale: { x: unit("x"), y: unit("y") }, size: 1, errors: [] };
+	const figure: Figure = { points: new Map(), shapes: [], scale: { x: unit("x"), y: unit("y") }, time: option("x")?.includes(":") ?? false, size: 1, errors: [] };
 	source.split("\n").forEach((text, index) => {
 		const tokens = lines[index];
 		if (tokens.length === 0 || tokens[0].word?.startsWith("//")) {
@@ -390,9 +392,10 @@ function inCentimetres(figure: Figure, p: { x: number; y: number }) {
 	return { x: p.x * figure.scale.x, y: p.y * figure.scale.y };
 }
 
-/** The coordinates in the units of the axes of a place on paper, to 0.1, as the teacher would write them. */
+/** The coordinates in the units of the axes of a place on paper, to 0.1 or to 5 minutes, as the teacher would write them. */
 export function inUnits(figure: Figure, p: { x: number; y: number }) {
-	return { x: Math.round(p.x / figure.scale.x * 10) / 10, y: Math.round(p.y / figure.scale.y * 10) / 10 };
+	const steps = figure.time ? 12 : 10;
+	return { x: Math.round(p.x / figure.scale.x * steps) / steps, y: Math.round(p.y / figure.scale.y * 10) / 10 };
 }
 
 /** A number as written, or a clock time like 14:30 in hours. */
@@ -403,8 +406,13 @@ export function valueOf(text: string): number {
 
 /** A number on the axis as the teacher would write it, as a clock time on a time axis. */
 export function axisNumber(axis: Axis, value: number): string {
-	const minutes = Math.round(value * 60);
-	return axis.time ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}` : number(value);
+	return axis.time ? clock(value) : number(value);
+}
+
+/** Hours as a clock time like 14:30. */
+export function clock(hours: number) {
+	const minutes = Math.round(hours * 60);
+	return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 function coordinates(pair: string): { x: number; y: number } {
@@ -427,12 +435,12 @@ function cornerOf(figure: Figure, vertex: string): [string, string] {
 	throw new Error(t("{name} is no corner of a triangle or polygon", { name: vertex }));
 }
 
-/** Replaces the coordinates of a point in its line, keeping everything else the teacher wrote. */
-export function movePoint(source: string, name: string, x: number, y: number): string {
+/** Replaces the coordinates of a point in its line, keeping everything else the teacher wrote, with x as a clock time on a time axis. */
+export function movePoint(source: string, name: string, x: number, y: number, time = false): string {
 	const round = (value: number) => String(Math.round(value * 10) / 10);
 	return source.split("\n").map(line => {
 		const match = /^(\s*)(\S+)(\s*=\s*)\([^)]*\)/.exec(line);
-		return match && match[2] === name ? `${match[1]}${name}${match[3]}(${round(x)}, ${round(y)})${line.slice(match[0].length)}` : line;
+		return match && match[2] === name ? `${match[1]}${name}${match[3]}(${time ? clock(x) : round(x)}, ${round(y)})${line.slice(match[0].length)}` : line;
 	}).join("\n");
 }
 
@@ -550,7 +558,7 @@ export function stretchSegment(source: string, figure: Figure, line: number, len
 	const current = Math.hypot(to.x - from.x, to.y - from.y);
 	const [dx, dy] = current ? [(to.x - from.x) / current, (to.y - from.y) / current] : [1, 0];
 	const end = inUnits(figure, { x: from.x + dx * length, y: from.y + dy * length });
-	return movePoint(source, segment.to, end.x, end.y);
+	return movePoint(source, segment.to, end.x, end.y, figure.time);
 }
 
 /** Where an angle starts and how wide it is, in degrees counterclockwise. */
