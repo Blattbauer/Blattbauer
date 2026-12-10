@@ -2248,11 +2248,33 @@ export const Circle = Node.create({
 	group: "inline",
 	inline: true,
 	atom: true,
-	parseHTML() {
-		return [{ tag: "span.circle" }];
+	addAttributes() {
+		return { correct: { default: false } };
 	},
-	renderHTML() {
-		return ["span", { class: "circle" }];
+	parseHTML() {
+		return [{ tag: "span.circle", getAttrs: element => ({ correct: element.hasAttribute("data-correct") }) }];
+	},
+	renderHTML({ node }) {
+		return ["span", { class: "circle", ...node.attrs.correct ? { "data-correct": "" } : {} }];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("span");
+			dom.className = "circle";
+			dom.title = t("Correct answer");
+			let correct = node.attrs.correct;
+			dom.addEventListener("click", () => setAttrs(editor, getPos, { correct: !correct }));
+			const render = (current: PmNode) => {
+				correct = current.attrs.correct;
+				dom.toggleAttribute("data-correct", correct);
+			};
+			render(node);
+			return {
+				dom,
+				update: updated => updated.type === node.type && (render(updated), true),
+				stopEvent: event => event.type === "mousedown" || event.type === "click",
+			};
+		};
 	},
 });
 

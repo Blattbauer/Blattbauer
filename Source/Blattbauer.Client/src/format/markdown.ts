@@ -605,8 +605,9 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = fal
 				result.push(/^<br\s*\/?>$/i.test(node.value ?? "") ? withMarks({ type: "hardBreak" }, marks) : { type: "rawInline", attrs: { source: sourceOf(node, source) } });
 				break;
 			case "textDirective": {
-				if (node.name === "circle" && sourceOf(node, source) === ":circle[]") {
-					result.push(withMarks({ type: "circle" }, marks));
+				const circle = node.name === "circle" ? /^:circle\[\](\{correct\})?$/.exec(sourceOf(node, source)) : null;
+				if (circle) {
+					result.push(withMarks({ type: "circle", ...circle[1] ? { attrs: { correct: true } } : {} }, marks));
 					break;
 				}
 				const line = node.name === "line" ? /^:line\[\](?:\{width=([\d.]+)\})?$/.exec(sourceOf(node, source)) : null;
@@ -1174,7 +1175,7 @@ function serializeInlineNode(node: JSONContent): string {
 		case "hardBreak":
 			return "<br>";
 		case "circle":
-			return ":circle[]";
+			return node.attrs?.correct ? ":circle[]{correct}" : ":circle[]";
 		case "cellImage":
 			return `![${escapeText(String(node.attrs?.alt ?? ""))}](${node.attrs?.src ?? ""})${node.attrs?.height ? `{height=${node.attrs.height}}` : ""}`;
 		case "rawInline":

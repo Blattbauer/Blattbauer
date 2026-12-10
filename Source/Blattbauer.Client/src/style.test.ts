@@ -11,8 +11,8 @@ const color = (selector: string) => rules.findLast(rule => rule.selectorText ===
 
 describe("solution switch", () => {
 	it("shows the answers in the editor as faint without the solution and in the colour of the printed solution with it", () => {
-		expect([color(".gap"), color('[data-mode="worksheet"] .choice-item input:checked::after')]).toEqual(["var(--muted)", "var(--muted)"]);
-		expect([color('[data-mode="solution"] .gap'), color(".choice-item input:checked::after")]).toEqual(["var(--solution)", "var(--solution)"]);
+		expect([color(".gap"), color('[data-mode="worksheet"] .choice-item input:checked::after'), color('[data-mode="worksheet"] .circle[data-correct]::after')]).toEqual(["var(--muted)", "var(--muted)", "var(--muted)"]);
+		expect([color('[data-mode="solution"] .gap'), color(".choice-item input:checked::after"), color(".circle[data-correct]::after")]).toEqual(["var(--solution)", "var(--solution)", "var(--solution)"]);
 	});
 
 	it("shows solution steps only with the solution, marked in the colour of the solution", () => {
