@@ -1200,9 +1200,9 @@ const commands: Record<string, () => void> = {
 	table: () => insertAndEnter(blockTemplates.table, 3),
 	gap: async () => {
 		const { from, to } = editor.state.selection;
-		const gap = from === to ? await editValueAndWidth(editor, caret(from), { ...gapOptions, value: "", width: null }) : { value: editor.state.doc.textBetween(from, to), width: null };
+		const gap = from === to ? await editValueAndWidth(editor, caret(from), { ...gapOptions, value: "", width: null, line: true }) : { value: editor.state.doc.textBetween(from, to), width: null, line: true };
 		if (gap) {
-			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer: gap.value, width: gap.width } }).run();
+			editor.chain().focus().insertContentAt({ from, to }, { type: "gap", attrs: { answer: gap.value, width: gap.width, line: gap.line } }).run();
 		}
 	},
 	link: async () => {

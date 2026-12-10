@@ -2782,6 +2782,10 @@ button > .stars {
 	cursor: pointer;
 }
 
+.gap[data-line="none"] {
+	border-bottom: none;
+}
+
 .gap[data-width] {
 	box-sizing: border-box;
 	width: var(--gap-width);
@@ -6236,6 +6240,12 @@ dialog {
 }
 
 .value-popover .value-width {
+	margin-top: 0.5rem;
+}
+
+.value-popover .value-line {
+	flex-direction: row;
+	align-items: center;
 	margin-top: 0.5rem;
 }
 
