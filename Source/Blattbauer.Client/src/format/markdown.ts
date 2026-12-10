@@ -610,10 +610,10 @@ function parseInline(nodes: MdNode[], source: string, marks: Mark[], score = fal
 					result.push(withMarks({ type: "circle", ...circle[1] ? { attrs: { correct: true } } : {} }, marks));
 					break;
 				}
-				const line = node.name === "line" ? /^:line\[\](?:\{width=([\d.]+)\})?$/.exec(sourceOf(node, source)) : null;
-				const lineWidth = gapWidth(line?.[1]);
-				if (line && (!line[1] || lineWidth)) {
-					result.push(withMarks({ type: "gap", attrs: { answer: "", ...lineWidth ? { width: lineWidth } : {} } }, marks));
+				const line = node.name === "line" ? /^:line\[\](?:\{([^}]*)\})?$/.exec(sourceOf(node, source)) : null;
+				const lineAttributes = line && (line[1] === undefined ? {} : gapAttributes(line[1]));
+				if (lineAttributes) {
+					result.push(withMarks({ type: "gap", attrs: { answer: "", ...lineAttributes } }, marks));
 					break;
 				}
 				if (node.name === "line" && sourceOf(node, source).startsWith(":line[]{")) {
@@ -685,15 +685,25 @@ function parseText(value: string, marks: Mark[], formulas: string[]): JSONConten
 		}
 	});
 	let last = 0;
-	for (const match of value.matchAll(/\[\[(.+?)\]\](?:\{width=([\d.]+)\})?/g)) {
-		const width = gapWidth(match[2]);
+	for (const match of value.matchAll(/\[\[(.+?)\]\](?:\{([^}]*)\})?/g)) {
+		const attributes = match[2] === undefined ? null : gapAttributes(match[2]);
 		plain(value.slice(last, match.index));
 		const answer = match[1].replace(/\0(\d+)\0/g, (_, index: string) => `$${formulas[Number(index)]}$`);
-		result.push(withMarks({ type: "gap", attrs: { answer, ...width ? { width } : {} } }, marks));
-		last = match.index + (width ? match[0].length : match[1].length + 4);
+		result.push(withMarks({ type: "gap", attrs: { answer, ...attributes } }, marks));
+		last = match.index + (attributes ? match[0].length : match[1].length + 4);
 	}
 	plain(value.slice(last));
 	return result;
+}
+
+/** The attributes of a gap, `width=4` and `noline` in this order, or null for others, which stay text. */
+function gapAttributes(value: string): { width?: number; line?: false } | null {
+	const match = /^(?:width=([\d.]+)(?: (noline))?|(noline))$/.exec(value);
+	const width = gapWidth(match?.[1]);
+	if (!match || (match[1] && !width)) {
+		return null;
+	}
+	return { ...width ? { width } : {}, ...match[2] || match[3] ? { line: false as const } : {} };
 }
 
 /** A width in cm in steps of half a cm, or null for a width that is not valid and stays text. */
@@ -1170,8 +1180,10 @@ function serializeInlineNode(node: JSONContent): string {
 			return escapeText(node.text ?? "");
 		case "math":
 			return `$${node.attrs?.latex ?? ""}$`;
-		case "gap":
-			return `${node.attrs?.answer ? `[[${escapeAnswer(String(node.attrs.answer))}]]` : ":line[]"}${node.attrs?.width ? `{width=${node.attrs.width}}` : ""}`;
+		case "gap": {
+			const attributes = [node.attrs?.width ? `width=${node.attrs.width}` : "", node.attrs?.line === false ? "noline" : ""].filter(Boolean).join(" ");
+			return `${node.attrs?.answer ? `[[${escapeAnswer(String(node.attrs.answer))}]]` : ":line[]"}${attributes ? `{${attributes}}` : ""}`;
+		}
 		case "hardBreak":
 			return "<br>";
 		case "circle":
