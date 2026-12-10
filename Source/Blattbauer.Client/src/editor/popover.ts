@@ -10,6 +10,8 @@ export interface EditOptions {
 	preview?: (element: HTMLElement, value: string) => void;
 	/** Offers a width in cm as well, or none when left out. */
 	width?: number | null;
+	/** Offers a checkbox to leave out the line, or none when left out. */
+	line?: boolean;
 	/** Resolves with an empty value instead of null, so emptying the field can remove a setting. */
 	optional?: boolean;
 	/** Loads a richer field that replaces the text input and the preview, or returns null to keep them. */
@@ -19,6 +21,12 @@ export interface EditOptions {
 }
 
 export type Field = HTMLElement & { value: string; select(): void };
+
+export interface Edited {
+	value: string;
+	width: number | null;
+	line: boolean;
+}
 
 /** A field that edits the value as it looks, like the visual formula editor. */
 export interface RichField {
@@ -33,7 +41,7 @@ export async function editValue(editor: Editor, anchor: DOMRect, options: EditOp
 }
 
 /** Shows the popover once the richer field has loaded, or with the text input when it does not load. */
-export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<{ value: string; width: number | null } | null> {
+export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: EditOptions): Promise<Edited | null> {
 	const rich = options.field?.();
 	return rich ? rich.then(field => showEditor(editor, anchor, options, field), () => showEditor(editor, anchor, options)) : showEditor(editor, anchor, options);
 }
@@ -43,7 +51,7 @@ export function editValueAndWidth(editor: Editor, anchor: DOMRect, options: Edit
  * teacher presses Enter or clicks elsewhere, so typing is never lost, and with null on Escape
  * or when the field is left empty and not optional.
  */
-function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?: RichField): Promise<{ value: string; width: number | null } | null> {
+function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?: RichField): Promise<Edited | null> {
 	const popover = document.createElement("form");
 	popover.className = "value-popover";
 	popover.popover = "auto";
@@ -81,6 +89,15 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 		widthLabel.append(width);
 		popover.append(widthLabel);
 	}
+	const lineless = document.createElement("input");
+	lineless.type = "checkbox";
+	lineless.checked = options.line === false;
+	if (options.line !== undefined) {
+		const linelessLabel = document.createElement("label");
+		linelessLabel.className = "value-line";
+		linelessLabel.append(lineless, t("Without line"));
+		popover.append(linelessLabel);
+	}
 	if (options.hint) {
 		const hint = document.createElement("p");
 		hint.className = "hint";
@@ -93,12 +110,12 @@ function showEditor(editor: Editor, anchor: DOMRect, options: EditOptions, rich?
 	/** Inside an open modal dialog, since everything outside it cannot be used. */
 	(document.querySelector("dialog[open]") ?? document.body).append(popover);
 
-	let settle!: (result: { value: string; width: number | null } | null) => void;
-	const result = new Promise<{ value: string; width: number | null } | null>(resolve => settle = resolve);
+	let settle!: (result: Edited | null) => void;
+	const result = new Promise<Edited | null>(resolve => settle = resolve);
 	const edited = () => {
 		const value = input.value.trim();
 		const cm = Number(width.value);
-		return value || options.optional ? { value, width: width.value && cm ? Math.min(maxGapWidth, Math.max(minGapWidth, Math.round(cm * 2) / 2)) : null } : null;
+		return value || options.optional ? { value, width: width.value && cm ? Math.min(maxGapWidth, Math.max(minGapWidth, Math.round(cm * 2) / 2)) : null, line: !lineless.checked } : null;
 	};
 	/**
 	 * Settles before the asynchronous toggle event, so the caller edits the document before any further keystroke.

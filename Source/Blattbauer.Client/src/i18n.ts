@@ -844,6 +844,7 @@ const german: Record<string, string> = {
 	"Insert formula": "Formel einfügen",
 	"Insert": "Einfügen",
 	"Width in cm": "Breite in cm",
+	"Without line": "Ohne Linie",
 	"Not supported by Blattbauer yet, kept as it is": "Wird von Blattbauer noch nicht unterstützt und bleibt unverändert",
 	"Preview": "Vorschau",
 	"Done": "Fertig",

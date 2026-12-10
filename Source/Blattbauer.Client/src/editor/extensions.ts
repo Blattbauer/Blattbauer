@@ -1934,6 +1934,12 @@ export const Gap = Node.create({
 				parseHTML: element => Number(element.dataset.width) || null,
 				renderHTML: attributes => attributes.width ? { "data-width": attributes.width, style: `--gap-width: ${attributes.width}cm` } : {},
 			},
+			/** Off where something else marks the space to write in, such as a speech bubble. */
+			line: {
+				default: true,
+				parseHTML: element => element.dataset.line !== "none",
+				renderHTML: attributes => attributes.line ? {} : { "data-line": "none" },
+			},
 		};
 	},
 	parseHTML() {
@@ -1947,9 +1953,14 @@ export const Gap = Node.create({
 			const dom = document.createElement("span");
 			dom.className = "gap";
 			const show = (current: PmNode) => {
-				const { answer, width } = current.attrs;
+				const { answer, width, line } = current.attrs;
 				renderAnswer(dom, answer);
 				dom.classList.toggle("blank", !answer);
+				if (line) {
+					delete dom.dataset.line;
+				} else {
+					dom.dataset.line = "none";
+				}
 				dom.style.setProperty("--gap-length", String(Math.max(6, answer.length + 2)));
 				if (width) {
 					dom.dataset.width = String(width);
@@ -1961,9 +1972,9 @@ export const Gap = Node.create({
 			};
 			show(node);
 			dom.addEventListener("click", async () => {
-				const edited = await editValueAndWidth(editor, dom.getBoundingClientRect(), { ...gapOptions, value: node.attrs.answer, width: node.attrs.width });
+				const edited = await editValueAndWidth(editor, dom.getBoundingClientRect(), { ...gapOptions, value: node.attrs.answer, width: node.attrs.width, line: node.attrs.line });
 				if (edited) {
-					setAttrs(editor, getPos, { answer: edited.value, width: edited.width });
+					setAttrs(editor, getPos, { answer: edited.value, width: edited.width, line: edited.line });
 				}
 			});
 			return {

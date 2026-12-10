@@ -679,7 +679,18 @@ Look at the lever.
 		]);
 	});
 
-	it.each(["[[a]]{width=0}", "[[a]]{width=19}", "[[a]]{width=2.3}", "[[a]]{size=2}"])("reads %j as a gap without a width and keeps the rest as text", source => {
+	it("reads and writes gaps without a line, also with a width and without an answer", () => {
+		const source = ":::block{border=bubble}\n[[Hello!]]{noline}\n:::\n\nSay [[hi]]{width=4 noline} and :line[]{noline} or :line[]{width=3 noline}.\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![1].content!.filter(node => node.type === "gap").map(gap => gap.attrs)).toEqual([
+			{ answer: "hi", width: 4, line: false },
+			{ answer: "", line: false },
+			{ answer: "", width: 3, line: false },
+		]);
+	});
+
+	it.each(["[[a]]{width=0}", "[[a]]{width=19}", "[[a]]{width=2.3}", "[[a]]{size=2}", "[[a]]{noline width=4}", "[[a]]{width=0 noline}"])("reads %j as a gap without a width and keeps the rest as text", source => {
 		const [gap, rest] = parseWorksheet(source).content.content![0].content!;
 
 		expect(gap).toEqual({ type: "gap", attrs: { answer: "a" } });

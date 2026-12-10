@@ -198,6 +198,27 @@ describe("editor schema", () => {
 		expect(gap.dataset.width).toBeUndefined();
 	});
 
+	it("leaves out the line of a gap with the checkbox in its popover", async () => {
+		load("Capital: [[Berlin]].\n");
+		const gap = editor!.view.dom.querySelector<HTMLElement>(".gap")!;
+		const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+		const toggle = async () => {
+			gap.click();
+			const popover = [...document.querySelectorAll(".value-popover")].at(-1)!;
+			popover.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+			popover.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+			await new Promise(resolve => setTimeout(resolve));
+		};
+
+		await toggle();
+		expect(markdown()).toBe("Capital: [[Berlin]]{noline}.\n");
+		expect(gap.dataset.line).toBe("none");
+
+		await toggle();
+		expect(markdown()).toBe("Capital: [[Berlin]].\n");
+		expect(gap.dataset.line).toBeUndefined();
+	});
+
 	it("keeps QR codes unchanged and draws them, or says why it cannot", () => {
 		const source = "::qr{url=\"https://example.org/video\"}\n\n:::task\nWatch.\n\n::qr{url=\"https://example.org/" + "x".repeat(3000) + "\"}\n:::\n";
 
