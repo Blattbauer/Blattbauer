@@ -285,6 +285,37 @@ body[data-opening] :is(.sheet, .file-title) {
 	visibility: hidden;
 }
 
+.opening {
+	display: none;
+}
+
+body[data-opening] .opening {
+	position: fixed;
+	top: 40%;
+	left: 50%;
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	margin: 0;
+	color: var(--muted);
+	transform: translateX(-50%);
+}
+
+.spinner {
+	width: 1.1rem;
+	height: 1.1rem;
+	border: 2px solid var(--line);
+	border-top-color: var(--accent-light);
+	border-radius: 50%;
+	animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
 @keyframes pulse {
 	50% {
 		opacity: 0.3;
