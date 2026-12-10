@@ -2827,6 +2827,23 @@ button > .stars {
 	vertical-align: -0.15rem;
 }
 
+.ProseMirror .circle {
+	position: relative;
+	cursor: pointer;
+}
+
+.circle[data-correct]::after {
+	content: "✓";
+	position: absolute;
+	inset: -0.35rem 0 0 0.05rem;
+	color: var(--solution);
+	font-weight: 700;
+}
+
+[data-mode="worksheet"] .circle[data-correct]::after {
+	color: var(--muted);
+}
+
 .box {
 	margin: 1rem 0;
 }
@@ -6440,7 +6457,7 @@ dialog {
 		outline: none;
 	}
 
-	[data-mode="worksheet"] .choice-item input:checked::after {
+	[data-mode="worksheet"] :is(.choice-item input:checked, .circle[data-correct])::after {
 		content: none;
 	}
 

@@ -106,12 +106,13 @@ Backgrounds, patterns and icons are printed even when the browser leaves out bac
 | Formula | `$\frac{1}{2}$` | LaTeX, rendered with KaTeX. |
 | Gap | `[[answer]]` | A blank on the worksheet, filled with the answer on the solution sheet. Formulas in the answer stand between `$` signs, for example `[[$\frac{5}{6}$]]`. `[[answer]]{width=4}` gives the blank a fixed width of 1 to 18 cm in steps of 0.5, so it does not give away the length of the answer. |
 | Gap without an answer | `:line[]` | A line to write on from where it stands to the end of the line, for example `Name: :line[]` or alone in a table cell, with nothing on the solution sheet. `:line[]{width=4}` gives it a fixed width of 1 to 18 cm in steps of 0.5 instead, for example in a timeline. Such gaps with other attributes are kept as they are. |
+| Answer circle | `:circle[]` | An empty circle to tick, for example in a table for a self-assessment. `:circle[]{correct}` is a correct answer and is ticked on the solution sheet. Clicking the circle in the editor ticks it or removes the tick. |
 
 Styles can be combined. Blattbauer writes them from the outside in as color, size, highlight, underline, then bold and italic, for example `:color[:u[**important**]]{c=red}`. A `{` in text is written as `\{`, so it is not read as the attributes of a style before it.
 
 ## Solutions
 
-There is no separate solution file. The solution sheet is the same worksheet rendered with the answers shown: gaps are filled and correct multiple choice answers are ticked.
+There is no separate solution file. The solution sheet is the same worksheet rendered with the answers shown: gaps are filled and correct multiple choice answers and answer circles are ticked.
 
 ## Planned
 

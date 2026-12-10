@@ -580,6 +580,21 @@ describe("multiple choice", () => {
 	});
 });
 
+describe("answer circle", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+
+	it("ticks a circle as the correct answer with a click and removes the tick with another", () => {
+		const circles = () => [...load("| A | B |\n| --- | --- |\n| :circle[] | :circle[]{correct} |\n").view.dom.querySelectorAll<HTMLElement>(".circle")];
+		const [first, second] = circles();
+
+		first.click();
+		second.click();
+
+		expect(markdown()).toBe("| A | B |\n| --- | --- |\n| :circle[]{correct} | :circle[] |\n");
+		expect([first.hasAttribute("data-correct"), second.hasAttribute("data-correct")]).toEqual([true, false]);
+	});
+});
+
 describe("timeline", () => {
 	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
 	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));

@@ -129,7 +129,7 @@ describe("worksheet markdown", () => {
 		"| Ich kann… | sehr gut | gut |\n| --- | --- | --- |\n| Winkel ergänzen. | :circle[] | :circle[] |\n",
 		"First line<br>**second<br>line** and :circle[] Ja :circle[] Nein.\n",
 		"Text:circle[]:circle[] (:circle[]).\n",
-		"Kept as it is: <b>bold</b> and :circle.\n",
+		"| Ich kann… | sehr gut | gut |\n| --- | --- | --- |\n| Winkel ergänzen. | :circle[]{correct} | :circle[] |\n",		"Kept as it is: <b>bold</b> and :circle.\n",
 	])("keeps line breaks and answer circles in %j unchanged", source => {
 		expect(roundTrip(source)).toBe(source);
 	});
