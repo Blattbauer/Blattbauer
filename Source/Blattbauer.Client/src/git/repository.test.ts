@@ -501,3 +501,24 @@ it("knows when each worksheet was last committed, also after later commits", asy
 		["Physics/forces.md", await lastCommit("Physics/forces.md")],
 	]));
 });
+
+it("keeps when each worksheet was last committed across a reload, so a long history is not compared again", async () => {
+	const { settings } = newRepository();
+	const first = await Repository.open(settings);
+	for (const [version, file] of ["fractions.md", "forces.md", "fractions.md"].entries()) {
+		await first.write(file, `# Version ${version}\n`);
+		await first.commit(`Update ${file}`);
+	}
+	const before = await first.lastChanges();
+	const reloaded = await Repository.open(settings);
+	await reloaded.write("levers.md", "# Levers\n");
+	await reloaded.commit("Update levers.md");
+	const readTree = vi.spyOn(git, "readTree");
+
+	const changes = await reloaded.lastChanges();
+
+	const compared = readTree.mock.calls.length;
+	readTree.mockRestore();
+	expect(changes).toEqual(new Map([...before, ["levers.md", (await reloaded.history("levers.md"))[0].date]]));
+	expect(compared, "only the new commit and its parent are compared").toBe(2);
+});

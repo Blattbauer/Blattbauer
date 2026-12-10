@@ -47,6 +47,8 @@ const isWorksheet = (file: string) => {
 };
 /** Stands for the repository address while the worksheets are kept only in this browser, which settings without an address ask for. */
 const browserOnly = "browser-only";
+/** When each file was last committed, as of a commit, kept apart from the worksheets in the Git folder. */
+const knownChanges = `${dir}/.git/blattbauer-changes.json`;
 const corsProxy = `${location.origin}/git-proxy`;
 
 const authorization = (token: string): Record<string, string> =>
@@ -370,15 +372,19 @@ export class Repository {
 
 	/**
 	 * Finds when each file was last committed by comparing every commit's tree with its parent's, in one pass over the history.
-	 * Keeps the result, so later calls only look at the commits since.
+	 * Keeps the result with the copy in this browser, so later calls, also after a reload, only look at the commits since.
 	 */
 	async lastChanges(): Promise<Map<string, Date>> {
+		const known = this.known ??= await this.pfs.readFile(knownChanges, { encoding: "utf8" }).then(text => {
+			const { head, dates } = JSON.parse(text as string) as { head: string; dates: Record<string, number> };
+			return { head, dates: new Map(Object.entries(dates).map(([file, time]) => [file, new Date(time)])) };
+		}, () => ({ head: "", dates: new Map<string, Date>() }));
 		const commits = await this.commits();
 		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
 		const dates = new Map<string, Date>();
 		for (const { oid, commit } of commits) {
-			if (oid === this.known.head) {
-				for (const [file, date] of this.known.dates) {
+			if (oid === known.head) {
+				for (const [file, date] of known.dates) {
 					if (!dates.has(file)) {
 						dates.set(file, date);
 					}
@@ -387,11 +393,15 @@ export class Repository {
 			}
 			await this.compareTrees(commit.tree, trees.get(commit.parent[0]), "", new Date(commit.author.timestamp * 1000), dates);
 		}
-		this.known = { head: commits[0]?.oid ?? "", dates };
+		const head = commits[0]?.oid ?? "";
+		this.known = { head, dates };
+		if (head !== known.head) {
+			await this.pfs.writeFile(knownChanges, JSON.stringify({ head, dates: Object.fromEntries([...dates].map(([file, date]) => [file, date.getTime()])) }), { encoding: "utf8", mode: 0o666 });
+		}
 		return dates;
 	}
 
-	private known = { head: "", dates: new Map<string, Date>() };
+	private known?: { head: string; dates: Map<string, Date> };
 
 	/** The commits newest first, none before the first commit. */
 	private async commits() {
