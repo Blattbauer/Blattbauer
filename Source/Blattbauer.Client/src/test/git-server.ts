@@ -21,8 +21,12 @@ export class GitServer {
 		return `http://localhost:${(this.server!.address() as AddressInfo).port}`;
 	}
 
+	/** Holds back the answers to every request while set, as a slow connection to GitHub would. */
+	held?: Promise<void>;
+
 	async start(): Promise<void> {
-		this.server = createServer((request, response) => {
+		this.server = createServer(async (request, response) => {
+			await this.held;
 			const url = new URL(request.url!, "http://localhost");
 			const prefix = "/git-proxy/github.com";
 			const authorization = request.headers["x-git-authorization"];

@@ -946,6 +946,7 @@ async function connect(settings: Settings, carry = !!localStorage.getItem(carryK
 	syncProblem = undefined;
 	carryToNext = false;
 	setStatus(t("Opening the storage location…"), "busy");
+	let syncLater = false;
 	try {
 		await busy;
 		cancelSave();
@@ -962,8 +963,13 @@ async function connect(settings: Settings, carry = !!localStorage.getItem(carryK
 			await queue(() => repository!.commit("Add the getting started worksheet"));
 		}
 		await queue(() => repository!.commit("Update worksheets"));
-		const synced = navigator.onLine && await sync();
-		const files = await repository.listWorksheets();
+		let files = await repository.listWorksheets();
+		// GitHub can take long to answer, so the copy in this browser shows first; only a worksheet in the address it lacks waits for the sync.
+		syncLater = navigator.onLine && files.length > 0 && (!shown || files.includes(shown));
+		const synced = !syncLater && navigator.onLine && await sync();
+		if (synced) {
+			files = await repository.listWorksheets();
+		}
 		if (shown && files.includes(shown)) {
 			await open(shown, false);
 			restorePosition(shown);
@@ -979,11 +985,15 @@ async function connect(settings: Settings, carry = !!localStorage.getItem(carryK
 			setStatus(t(onlyInThisBrowser), "local");
 		}
 	} catch (error) {
+		syncLater = false;
 		setStatus(t("Could not open the storage location: {error}", { error: describe(error) }), "error");
 	} finally {
 		delete document.body.dataset.opening;
 		// Editable only now that the worksheet of this storage location shows; a later failure such as a refused sync leaves the copy usable.
 		editor.setEditable(!!repository, false);
+	}
+	if (syncLater) {
+		await sync();
 	}
 }
 
