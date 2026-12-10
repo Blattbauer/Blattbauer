@@ -767,6 +767,13 @@ Look at the lever.
 		expect(task.attrs).toMatchObject({ border: "bubble", icon: null });
 	});
 
+	it("reads an empty styled block as an empty box, so a speech bubble can be left blank", () => {
+		const source = ":::block{border=bubble}\n\n:::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(parseWorksheet(source).content.content![0]).toMatchObject({ type: "box", attrs: { border: "bubble" }, content: [{ type: "paragraph" }] });
+	});
+
 	it("reads a gap with a time in it, which contains a colon", () => {
 		const source = "The bus leaves at [[12:30]] and **[[13:45]]**.\n";
 
