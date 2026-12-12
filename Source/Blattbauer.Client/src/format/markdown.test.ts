@@ -785,6 +785,14 @@ Look at the lever.
 		expect(parseWorksheet(source).content.content![0]).toMatchObject({ type: "box", attrs: { border: "bubble" }, content: [{ type: "paragraph" }] });
 	});
 
+	it("keeps the spaces at the start of a paragraph in a styled block, which would otherwise turn it into code", () => {
+		const box = { type: "box", attrs: { border: "dashed" }, content: [{ type: "paragraph", content: [{ type: "text", text: "              5 + 4" }] }] };
+
+		const source = serializeWorksheet({ meta: {}, content: { type: "doc", content: [box] } });
+
+		expect(parseWorksheet(source).content.content).toEqual([{ ...box, attrs: expect.objectContaining(box.attrs) }]);
+	});
+
 	it("reads a gap with a time in it, which contains a colon", () => {
 		const source = "The bus leaves at [[12:30]] and **[[13:45]]**.\n";
 

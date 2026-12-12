@@ -1212,6 +1212,7 @@ function escapeAnswer(answer: string): string {
 	return answer.split(/(\$[^$]+\$)/).map((part, index) => index % 2 ? part : escapeText(part)).join("");
 }
 
+/** Leading spaces would be dropped or, from four on, read as code, so the first one is written as a character reference. */
 function escapeLineStart(value: string): string {
-	return value.replace(/^([#>+-]|:(?=:)|\d+(?=[.)]))/, match => /^\d/.test(match) ? match + "\\" : "\\" + match);
+	return value.replace(/^([#>+-]|:(?=:)|\d+(?=[.)]))/, match => /^\d/.test(match) ? match + "\\" : "\\" + match).replace(/^[ \t]/, space => `&#${space.charCodeAt(0)};`);
 }
