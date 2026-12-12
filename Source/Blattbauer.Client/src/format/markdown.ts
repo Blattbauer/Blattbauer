@@ -1179,7 +1179,7 @@ function serializeInlineNode(node: JSONContent): string {
 		case "text":
 			return escapeText(node.text ?? "");
 		case "math":
-			return `$${node.attrs?.latex ?? ""}$`;
+			return mathSpan(String(node.attrs?.latex ?? ""));
 		case "gap": {
 			const attributes = [node.attrs?.width ? `width=${node.attrs.width}` : "", node.attrs?.line === false ? "noline" : ""].filter(Boolean).join(" ");
 			return `${node.attrs?.answer ? `[[${escapeAnswer(String(node.attrs.answer))}]]` : ":line[]"}${attributes ? `{${attributes}}` : ""}`;
@@ -1197,6 +1197,16 @@ function serializeInlineNode(node: JSONContent): string {
 		default:
 			return "";
 	}
+}
+
+/**
+ * A formula ends at the first run of as many dollar signs as it starts with, so one holding dollar signs, such as `\colorbox{yellow}{$x$}`,
+ * gets a longer run, and spaces, which Markdown drops again, keep a dollar sign at its edge from joining that run.
+ */
+function mathSpan(latex: string): string {
+	const fence = "$".repeat(Math.max(0, ...(latex.match(/\$+/g) ?? []).map(run => run.length)) + 1);
+	const padding = /^\$|\$$/.test(latex) ? " " : "";
+	return fence + padding + latex + padding + fence;
 }
 
 /**
