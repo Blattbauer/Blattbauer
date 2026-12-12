@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/core";
 import { afterAll, expect, it } from "vitest";
 import { addressOf, fileInAddress } from "./address";
 import { GitServer, token } from "./test/git-server";
-import { addMissingBrowserApis, loadPage } from "./test/page";
+import { addMissingBrowserApis, element, loadPage, until } from "./test/page";
 
 declare const jsdom: { reconfigure(options: { url: string }): void };
 
@@ -33,6 +33,7 @@ it("opens the worksheet named in the address again after a reload, with the curs
 	expect(location.pathname).toBe("/library/Physics/Grade%208/levers");
 	const { state } = (document.querySelector(".ProseMirror") as HTMLElement & { editor: Editor }).editor;
 	expect(state.doc.textBetween(state.selection.from, state.selection.to)).toBe("the");
+	await until(() => element("status").textContent === "Saved on GitHub", "the sync after showing the worksheet", () => element("status").textContent);
 }, 30000);
 
 it("keeps the worksheet in the path, without its .md and with each folder encoded on its own", () => {
