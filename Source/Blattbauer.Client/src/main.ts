@@ -214,7 +214,6 @@ async function sync(): Promise<boolean> {
 			await repository!.sync();
 		});
 		syncProblem = undefined;
-		setStatus(t("Saved on GitHub"), "synced");
 		await showFiles();
 		if (currentFile && saveTimer === undefined) {
 			// Typing during the read must not be replaced by the older file.
@@ -225,6 +224,8 @@ async function sync(): Promise<boolean> {
 			}
 		}
 		await showHistory();
+		// Only now, so that it means the sync is done.
+		setStatus(t("Saved on GitHub"), "synced");
 		return true;
 	} catch (error) {
 		if (!syncProblem && connection && viaApp(connection) && /HTTP Error: 40[34]/.test((error as Error).message)) {
