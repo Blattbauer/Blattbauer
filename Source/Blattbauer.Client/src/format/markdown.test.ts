@@ -716,6 +716,18 @@ Look at the lever.
 		expect(table.content![1].content![1].content![0].content).toEqual([{ type: "gap", attrs: { answer: "$a | b$" } }]);
 	});
 
+	it.each([
+		["3\\colorbox{yellow}{$x$}+4", "$$3\\colorbox{yellow}{$x$}+4$$"],
+		["\\text{$$a$ und $b$}", "$$$\\text{$$a$ und $b$}$$$"],
+		["5\\$", "$$ 5\\$ $$"],
+	])("writes the formula %j holding dollar signs as %j and reads it back", (latex, markdown) => {
+		const content = [{ type: "text", text: "Term " }, { type: "math", attrs: { latex } }];
+		const source = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "paragraph", content }] } });
+
+		expect(source).toBe(`Term ${markdown}\n`);
+		expect(parseWorksheet(source).content.content![0].content).toEqual(content);
+	});
+
 	it("escapes dollar signs in the text of a gap answer and keeps its formulas", () => {
 		const gap = { type: "gap", attrs: { answer: "$x_1$ or 5 $" } };
 		const markdown = serializeWorksheet({ meta: {}, content: { type: "doc", content: [{ type: "paragraph", content: [gap] }] } });
