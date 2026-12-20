@@ -1,6 +1,6 @@
 import { Node } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { flagKinds, hiddenCells, isMathsData, mathsCells, toggleCell, type MathsData, type MathsKind } from "../format/maths";
+import { flagKinds, fractionColors, hiddenCells, isMathsData, mathsCells, toggleCell, type MathsData, type MathsKind } from "../format/maths";
 import { t } from "../i18n";
 
 /** Both wordings go onto the sheet and the style sheet shows the one of its language, which also holds for prints and copies of the sheet. */
@@ -69,9 +69,13 @@ function renderTriangle(cells: string[], hidden: Set<number>): string {
 
 function renderFraction(data: MathsData): string {
 	const parts = Number(data.parts);
-	const shaded = Number(data.shaded);
+	const colors = data.colors?.split(" ") ?? [];
+	const groupOf = data.shaded.split(" ").flatMap((count, group) => Array<number>(Number(count)).fill(group));
 	const hidden = data.hide === "" ? " data-hidden" : "";
-	const shade = (index: number) => index < shaded ? ` class="maths-shaded"${hidden}` : "";
+	const shade = (index: number) => {
+		const color = colors[groupOf[index]] ?? "gray";
+		return index < groupOf.length ? ` class="maths-shaded"${color === "gray" ? "" : ` data-color="${color}"`}${hidden}` : "";
+	};
 	if (data.shape === "bar") {
 		const width = 240 / parts;
 		const rects = Array.from({ length: parts }, (_, index) => `<rect x="${index * width}" width="${width}" height="40"${shade(index)}/>`);
@@ -133,7 +137,7 @@ const fields: Record<MathsKind, { key: string; label: string; type?: "number"; f
 	chain: [{ key: "start", label: "Start" }, { key: "ops", label: "Steps", format: "+3 *2 -4 :2" }],
 	triangle: [{ key: "inner", label: "Inner numbers" }],
 	magic: [{ key: "numbers", label: "Numbers, row by row" }],
-	fraction: [{ key: "parts", label: "Parts", type: "number" }, { key: "shaded", label: "Shaded", type: "number" }],
+	fraction: [{ key: "parts", label: "Parts", type: "number" }, { key: "shaded", label: "Shaded", format: "15 5" }],
 	clock: [{ key: "time", label: "Time", format: "9:15" }],
 };
 
@@ -141,7 +145,8 @@ const flagLabels: Partial<Record<MathsKind, string>> = { fraction: "Shading only
 
 /**
  * The data after the teacher typed a value: a decimal comma becomes a point, other commas separate like spaces, and an empty value is left out.
- * Cells beyond a smaller format are no longer hidden, the rows of a place-value table grow with its numbers, and a fraction never shades more parts than it has.
+ * Cells beyond a smaller format are no longer hidden, the rows of a place-value table grow with its numbers, and a fraction never shades more parts than it has
+ * nor keeps the colours of groups it lost.
  */
 export function withValue(kind: MathsKind, data: MathsData, key: string, value: string): MathsData | undefined {
 	const decimals = (kind === "placevalue" && key === "numbers") || kind === "chain";
@@ -153,8 +158,17 @@ export function withValue(kind: MathsKind, data: MathsData, key: string, value: 
 	if (kind === "placevalue" && next.numbers) {
 		next.rows = String(Math.max(Number(next.rows) || 0, next.numbers.split(" ").length));
 	}
-	if (kind === "fraction" && Number(next.shaded) > Number(next.parts)) {
-		next.shaded = next.parts;
+	if (kind === "fraction" && next.shaded) {
+		let left = Number(next.parts);
+		const groups = next.shaded.split(" ").map(count => {
+			const kept = Math.min(Number(count), left);
+			left -= kept;
+			return kept;
+		}).filter((count, index) => index === 0 || count > 0);
+		next.shaded = groups.join(" ");
+		if (next.colors) {
+			next.colors = next.colors.split(" ").slice(0, groups.length).join(" ");
+		}
 	}
 	if (!flagKinds.includes(kind) && next.hide) {
 		const count = mathsCells(kind, next)?.length ?? 0;
@@ -166,6 +180,17 @@ export function withValue(kind: MathsKind, data: MathsData, key: string, value: 
 		}
 	}
 	return isMathsData(kind, next) ? next : undefined;
+}
+
+/** Colours a shaded group of a fraction, leaving out the gray of trailing groups so a fraction without colours is written as before. */
+export function withColor(data: MathsData, group: number, color: string): MathsData {
+	const current = data.colors?.split(" ") ?? [];
+	const colors = data.shaded.split(" ").map((_, index) => index === group ? color : current[index] ?? "gray");
+	while (colors.at(-1) === "gray") {
+		colors.pop();
+	}
+	const { colors: _, ...rest } = data;
+	return colors.length ? { ...rest, colors: colors.join(" ") } : rest;
 }
 
 export const Maths = Node.create({
@@ -215,6 +240,27 @@ export const Maths = Node.create({
 				});
 				return input;
 			});
+			const colorRows = kind === "fraction" ? tools.appendChild(document.createElement("span")) : undefined;
+			const showColors = (data: MathsData) => {
+				const colors = data.colors?.split(" ") ?? [];
+				colorRows?.replaceChildren(...data.shaded.split(" ").filter(count => count !== "0").map((count, group) => {
+					const row = document.createElement("span");
+					row.className = "maths-colors";
+					row.append(count);
+					for (const color of fractionColors) {
+						const button = row.appendChild(document.createElement("button"));
+						button.type = "button";
+						button.className = "icon-button";
+						button.title = t(color[0].toUpperCase() + color.slice(1));
+						button.setAttribute("aria-pressed", String((colors[group] ?? "gray") === color));
+						const swatch = button.appendChild(document.createElement("span"));
+						swatch.className = "swatch";
+						swatch.dataset.color = color;
+						button.addEventListener("click", () => update(withColor(node.attrs.data, group, color)));
+					}
+					return row;
+				}));
+			};
 			const flag = flagLabels[kind];
 			const checkbox = document.createElement("input");
 			if (flag) {
@@ -236,6 +282,7 @@ export const Maths = Node.create({
 					}
 				}
 				checkbox.checked = current.attrs.data.hide === "";
+				showColors(current.attrs.data);
 			};
 			show(node);
 			drawing.addEventListener("click", event => {

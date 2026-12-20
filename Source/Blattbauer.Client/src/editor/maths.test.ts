@@ -68,10 +68,31 @@ describe("primary maths formats", () => {
 		expect(renderMaths("fraction", { shape: "circle", parts: "1", shaded: "1" })).toContain(`<circle r="50" class="maths-shaded"/>`);
 	});
 
+	it("shades groups of parts one after another, each in its colour or grey", () => {
+		const bar = document.createElement("div");
+		bar.innerHTML = renderMaths("fraction", { shape: "bar", parts: "6", shaded: "3 1 1", colors: "blue gray" });
+
+		expect([...bar.querySelectorAll("rect")].map(rect => rect.getAttribute("class") && (rect.getAttribute("data-color") ?? "grey")))
+			.toEqual(["blue", "blue", "blue", "grey", "grey", null]);
+	});
+
+	it("accepts only groups that fit into the parts, and no more colours than groups", () => {
+		const valid = (data: Record<string, string>) => mathsCells("fraction", { shape: "bar", parts: "20", ...data }) !== undefined;
+
+		expect(valid({ shaded: "15 5", colors: "blue green" })).toBe(true);
+		expect(valid({ shaded: "0" })).toBe(true);
+		expect(valid({ shaded: "15 6" })).toBe(false);
+		expect(valid({ shaded: "15 0" })).toBe(false);
+		expect(valid({ shaded: "15", colors: "blue green" })).toBe(false);
+		expect(valid({ shaded: "15", colors: "pink" })).toBe(false);
+	});
+
 	it("tidies typed values and adapts what depends on them", () => {
 		expect(withValue("numberwall", { base: "4 7 2", hide: "1 5" }, "base", " 3, 4 ")).toEqual({ base: "3 4", hide: "1" });
 		expect(withValue("placevalue", { places: "4", decimals: "1", rows: "1" }, "numbers", "12,5 7")).toEqual({ places: "4", decimals: "1", rows: "2", numbers: "12.5 7" });
 		expect(withValue("fraction", { shape: "bar", parts: "8", shaded: "6" }, "parts", "4")).toEqual({ shape: "bar", parts: "4", shaded: "4" });
+		expect(withValue("fraction", { shape: "bar", parts: "8", shaded: "3 4", colors: "blue green" }, "parts", "5")).toEqual({ shape: "bar", parts: "5", shaded: "3 2", colors: "blue green" });
+		expect(withValue("fraction", { shape: "bar", parts: "8", shaded: "3 4", colors: "blue green" }, "parts", "3")).toEqual({ shape: "bar", parts: "3", shaded: "3", colors: "blue" });
 		expect(withValue("clock", { time: "3:45" }, "time", "")).toEqual({});
 		expect(withValue("magic", { numbers: "2 7 6 9 5 1 4 3 8" }, "numbers", "1 2 3")).toBeUndefined();
 	});
@@ -104,6 +125,20 @@ describe("primary maths blocks in the editor", () => {
 		input("start").dispatchEvent(new Event("change"));
 		expect(markdown()).toBe("::chain{start=5 ops=+3 hide=1}\n");
 		expect(input("start").value).toBe("5");
+	});
+
+	it("colours each shaded group of a fraction with its swatches and writes grey as no colour", () => {
+		load("::fraction{shape=bar parts=20 shaded=\"15 5\"}\n");
+		const swatch = (group: number, color: string) => editor!.view.dom.querySelectorAll(".maths-colors")[group].querySelector(`[data-color=${color}]`)!.parentElement as HTMLButtonElement;
+
+		swatch(1, "green").click();
+		expect(markdown()).toBe("::fraction{shape=bar parts=20 shaded=\"15 5\" colors=\"gray green\"}\n");
+		swatch(0, "blue").click();
+		expect(markdown()).toBe("::fraction{shape=bar parts=20 shaded=\"15 5\" colors=\"blue green\"}\n");
+		expect(swatch(0, "blue").getAttribute("aria-pressed")).toBe("true");
+		swatch(1, "gray").click();
+		swatch(0, "gray").click();
+		expect(markdown()).toBe("::fraction{shape=bar parts=20 shaded=\"15 5\"}\n");
 	});
 
 	it("shows the clock hands only in the solution when the teacher ticks it", () => {

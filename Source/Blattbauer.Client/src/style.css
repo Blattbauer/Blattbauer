@@ -3939,6 +3939,12 @@ body.dragging {
 	fill-opacity: 0.35;
 }
 
+.maths-shaded[data-color] {
+	fill: color-mix(in srgb, var(--text-color) 35%, white);
+	fill-opacity: 1;
+	print-color-adjust: exact;
+}
+
 .maths-clock .maths-hour {
 	stroke-width: 2;
 }
@@ -3998,6 +4004,16 @@ body.dragging {
 
 .maths-hint {
 	color: var(--muted);
+}
+
+.maths-colors {
+	display: flex;
+	align-items: center;
+	gap: 0.1rem;
+}
+
+.maths-colors button[aria-pressed="true"] {
+	background: var(--hover);
 }
 
 #maths-menu .template .figure-preview {
