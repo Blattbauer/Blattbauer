@@ -1,6 +1,7 @@
 /**
  * Formats of primary school maths, each written as a leaf directive of its name, such as `::numberwall{base="4 7 2" hide="3 4 5"}`.
  * `hide` lists the cells that students fill in, which only the solution shows; a fraction or a clock takes it as a flag for its shading or hands.
+ * A fraction shades groups of parts from the start, like `shaded="15 5"`, each in a colour of `colors="blue green"`, grey when it has none.
  */
 const mathsKeys = {
 	hundred: ["hide"],
@@ -9,7 +10,7 @@ const mathsKeys = {
 	chain: ["start", "ops", "hide"],
 	triangle: ["inner", "hide"],
 	magic: ["numbers", "hide"],
-	fraction: ["shape", "parts", "shaded", "hide"],
+	fraction: ["shape", "parts", "shaded", "colors", "hide"],
 	clock: ["time", "hide"],
 } as const;
 
@@ -47,6 +48,9 @@ const maxDecimals = 3;
 const maxPlaceValueRows = 10;
 
 const maxFractionParts = 24;
+
+/** The colours of the shaded groups of a fraction, of the text colours; gray is the shading of a fraction without colours. */
+export const fractionColors = ["gray", "blue", "green", "red", "orange", "purple"] as const;
 
 /** The values of the cells in reading order of the format, as numbers with a decimal point, or undefined if the data does not describe a valid one. */
 export function mathsCells(kind: MathsKind, data: MathsData): string[] | undefined {
@@ -110,8 +114,11 @@ export function mathsCells(kind: MathsKind, data: MathsData): string[] | undefin
 		}
 		case "fraction": {
 			const parts = integer(data.parts, 1, maxFractionParts);
-			const shaded = integer(data.shaded, 0, parts ?? 0);
-			return (data.shape === "bar" || data.shape === "circle") && parts !== undefined && shaded !== undefined ? [] : undefined;
+			const groups = listOf(data.shaded, /^\d+$/)?.map(Number);
+			const colors = data.colors === undefined ? [] : listOf(data.colors, new RegExp(`^(${fractionColors.join("|")})$`));
+			const valid = parts !== undefined && !!groups && groups.reduce((sum, count) => sum + count, 0) <= parts
+				&& (groups.length === 1 || groups.every(count => count > 0)) && !!colors && colors.length <= groups.length;
+			return (data.shape === "bar" || data.shape === "circle") && valid ? [] : undefined;
 		}
 		case "clock":
 			return data.time === undefined || /^([01]?\d|2[0-3]):[0-5]\d$/.test(data.time) ? [] : undefined;
