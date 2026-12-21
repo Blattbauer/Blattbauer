@@ -5551,6 +5551,11 @@ body.dragging {
 	print-color-adjust: exact;
 }
 
+/* ProseMirror hides the caret while a block is selected, which would also hide it in the fields of the block's tools. */
+.ProseMirror-hideselection :is(input, textarea) {
+	caret-color: auto;
+}
+
 .text-color {
 	color: var(--text-color);
 	print-color-adjust: exact;
