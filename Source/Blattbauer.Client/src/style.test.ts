@@ -39,6 +39,12 @@ describe("print", () => {
 	});
 });
 
+describe("block tools", () => {
+	it("show the caret in their fields while their block is selected", () => {
+		expect(rules.findLast(rule => rule.selectorText === ".ProseMirror-hideselection :is(input, textarea)")?.style.caretColor).toBe("auto");
+	});
+});
+
 describe("headings", () => {
 	it("take the header color of the sheet, and the blue of sheets without one", () => {
 		const colorOf = (header: string) => rules.find(rule => rule.selectorText.includes(`.sheet[data-header-color="${header}"] :is(`) && rule.selectorText.includes(".ProseMirror h2"))?.style.getPropertyValue("--text-color").trim();
