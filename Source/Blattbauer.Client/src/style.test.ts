@@ -2,6 +2,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import katex from "katex";
 
 const style = document.createElement("style");
 style.textContent = readFileSync("src/style.css", "utf8");
@@ -55,5 +56,17 @@ describe("headings", () => {
 
 	it("can have text set back to black, in the color of body text", () => {
 		expect(rules.find(rule => rule.selectorText === '[data-color="black"]')?.style.getPropertyValue("--text-color").trim()).toBe("var(--ink)");
+	});
+});
+
+describe("formulas", () => {
+	it("keep space above a tall formula, so it does not touch the formula of the line above", () => {
+		const formula = document.createElement("span");
+		formula.className = "math";
+		katex.render("2\\dfrac{3}{4}", formula);
+		const strut = rules.findLast(rule => rule.selectorText === ".math .katex-strut")?.style;
+
+		expect(formula.querySelector(".katex-strut")).not.toBeNull();
+		expect([strut?.boxSizing, strut?.paddingTop]).toEqual(["content-box", "0.25em"]);
 	});
 });

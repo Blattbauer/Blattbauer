@@ -2853,6 +2853,12 @@ button > .stars {
 	cursor: pointer;
 }
 
+/* The strut is as high as the formula, so a line with a tall formula, such as a fraction in display style, would touch the formula of the line above it. */
+.math .katex-strut {
+	box-sizing: content-box;
+	padding-top: 0.25em;
+}
+
 .circle {
 	display: inline-block;
 	width: 1rem;
