@@ -45,7 +45,7 @@ function layOut() {
 				column.forEach((_, offset, block) => place(columnPos + 1 + offset, left, left + share, top + block * height, height));
 			});
 		}
-		if (row.type.name === "task") {
+		if (row.type.name === "task" || row.type.name === "box") {
 			const share = (rowHeight - 10) / row.childCount;
 			row.forEach((_, offset, block) => place(rowPos + 1 + offset, taskIndent, width, top + block * share, share));
 		}
@@ -221,6 +221,22 @@ describe("dragging blocks", () => {
 		drag({ node: editor.schema.nodeFromJSON({ type: "paragraph", content: [{ type: "text", text: "New." }] }), label: "Text" }, 200, 30);
 
 		expect(markdown()).toBe(":::task\nFirst.\n\nNew.\n\nSecond.\n:::\n");
+	});
+
+	it("puts a block into a styled box below one of its blocks, even near that block's edge, as a box holds no columns", () => {
+		load(":::block{background=blue}\nAbove.\n\nBelow.\n:::\n\n![B](/images/b.png)\n");
+
+		drag(blockAt(1), 120, 30);
+
+		expect(markdown()).toBe(":::block{background=blue}\nAbove.\n\n![B](/images/b.png)\n\nBelow.\n:::\n");
+	});
+
+	it("keeps the outer edges of a styled box for putting a block beside the whole box", () => {
+		load(":::block{background=blue}\nText.\n:::\n\n![B](/images/b.png)\n");
+
+		drag(blockAt(1), width - 10, 40);
+
+		expect(markdown()).toBe(":::::columns\n::::column\n:::block{background=blue}\nText.\n:::\n::::\n\n::::column\n![B](/images/b.png)\n::::\n:::::\n");
 	});
 
 	it("keeps the space above a task for putting a block before the whole task", () => {
