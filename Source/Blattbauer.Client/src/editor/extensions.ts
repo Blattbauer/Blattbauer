@@ -9,7 +9,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { renderSVG } from "uqr";
-import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
+import { boxBlocks, columnWidths, defaultPassMark, gradeThresholds, type GradingScale, hintModes, isGradeThresholds, isMatchOrder, isPassMark, lineKinds, maxImageHeight, maxRows, minColumnWidth, minImageHeight, noteColors, qrPlacements, qrSizes, scoreBackgrounds, sheetWidth, solutionBlocks, splitPair, styleKeys, timelineColors } from "../format/markdown";
 import { type Language, language, sheetLanguage, t } from "../i18n";
 import { ColumnsCleanup, lastPointsLabel, PickedBlocks, rememberPointsLabel } from "./blocks";
 import { renderArithmetic } from "./arithmetic";
@@ -42,7 +42,7 @@ export function printDifficulty(editor: Editor, difficulty: number) {
 export const Task = Node.create({
 	name: "task",
 	group: "block",
-	content: "taskTitle? (paragraph|box|choice|subtasks|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|columns|solution)+",
+	content: "taskTitle? (paragraph|box|choice|subtasks|bulletList|timeline|match|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|columns|solution)+",
 	defining: true,
 	addAttributes() {
 		return {
@@ -1132,7 +1132,7 @@ export const Subtasks = Node.create({
 /** A line of text, and below it the blocks of a task for this part, without columns, as they could hold subtasks again. */
 export const Subtask = Node.create({
 	name: "subtask",
-	content: "paragraph (paragraph|box|choice|bulletList|timeline|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|solution)*",
+	content: "paragraph (paragraph|box|choice|bulletList|timeline|match|note|hint|lines|table|qr|image|figure|arithmetic|maths|exercises|solution)*",
 	defining: true,
 	parseHTML() {
 		return [{ tag: "li.subtask" }];
@@ -1743,20 +1743,81 @@ export const TimelineEntry = Node.create({
 	},
 });
 
-/** Ends the timeline at an empty last entry, so the worksheet can go on with text after it. */
-function leaveTimeline(editor: Editor): boolean {
+/** Ends a list of two-part entries, such as a timeline, at an empty last entry, so the worksheet can go on with text after it. */
+function leaveEntries(editor: Editor): boolean {
 	const { $from, empty } = editor.state.selection;
 	const entry = $from.node(-1);
-	const timeline = $from.node(-2);
-	if (!empty || entry.textContent !== "" || entry.content.size !== 4 || $from.indexAfter(-2) !== timeline.childCount) {
+	const list = $from.node(-2);
+	if (!empty || entry.textContent !== "" || entry.content.size !== 4 || $from.indexAfter(-2) !== list.childCount) {
 		return false;
 	}
 	const { tr, schema } = editor.state;
 	const after = $from.after(-2);
-	const [from, to] = timeline.childCount === 1 ? [$from.before(-2), after] : [$from.before(-1), $from.after(-1)];
+	const [from, to] = list.childCount === 1 ? [$from.before(-2), after] : [$from.before(-1), $from.after(-1)];
 	tr.insert(after, schema.nodes.paragraph.create()).delete(from, to);
 	editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after - (to - from) + 1)).scrollIntoView());
 	return true;
+}
+
+const inPart = (editor: Editor, name: string) => editor.state.selection.empty && editor.state.selection.$from.parent.type.name === name;
+
+/** The keys of the first part of an entry, such as the date or time of a timeline, which is one line. */
+function firstPartKeys(name: string): Record<string, (props: { editor: Editor }) => boolean> {
+	return {
+		/** Enter goes on to the second part of the entry. */
+		Enter: ({ editor }) => {
+			if (!inPart(editor, name)) {
+				return false;
+			}
+			if (leaveEntries(editor)) {
+				return true;
+			}
+			const { $from } = editor.state.selection;
+			return editor.commands.setTextSelection($from.after() + 1);
+		},
+		/** Backspace at the start of an empty entry removes it and goes back to the end of the entry before. */
+		Backspace: ({ editor }) => {
+			const { $from } = editor.state.selection;
+			if (!inPart(editor, name) || $from.parentOffset > 0) {
+				return false;
+			}
+			if ($from.node(-1).textContent !== "" || $from.index(-2) === 0) {
+				return true;
+			}
+			const tr = editor.state.tr.delete($from.before(-1), $from.after(-1));
+			editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.before(-1) - 2)));
+			return true;
+		},
+	};
+}
+
+/** The keys of the second part of an entry, such as the text of a timeline entry. */
+function secondPartKeys(name: string): Record<string, (props: { editor: Editor }) => boolean> {
+	return {
+		/** Enter starts the next entry with its first part. */
+		Enter: ({ editor }) => {
+			if (!inPart(editor, name)) {
+				return false;
+			}
+			if (leaveEntries(editor)) {
+				return true;
+			}
+			const { $from } = editor.state.selection;
+			const { tr } = editor.state;
+			const after = $from.after(-1);
+			tr.insert(after, $from.node(-1).type.createAndFill()!);
+			editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 2)).scrollIntoView());
+			return true;
+		},
+		/** Backspace at the start goes back to the first part instead of merging the two. */
+		Backspace: ({ editor }) => {
+			const { $from } = editor.state.selection;
+			if (!inPart(editor, name) || $from.parentOffset > 0) {
+				return false;
+			}
+			return editor.commands.setTextSelection($from.before() - 1);
+		},
+	};
 }
 
 export const TimelineTime = Node.create({
@@ -1769,33 +1830,7 @@ export const TimelineTime = Node.create({
 		return ["div", { class: "timeline-time", "data-placeholder": t("Date or time") }, 0];
 	},
 	addKeyboardShortcuts() {
-		const inTime = (editor: Editor) => editor.state.selection.empty && editor.state.selection.$from.parent.type.name === this.name;
-		return {
-			/** Enter goes on to the text of the entry, because a date or time is one line. */
-			Enter: ({ editor }) => {
-				if (!inTime(editor)) {
-					return false;
-				}
-				if (leaveTimeline(editor)) {
-					return true;
-				}
-				const { $from } = editor.state.selection;
-				return editor.commands.setTextSelection($from.after() + 1);
-			},
-			/** Backspace at the start of an empty entry removes it and goes back to the text of the entry before. */
-			Backspace: ({ editor }) => {
-				const { $from } = editor.state.selection;
-				if (!inTime(editor) || $from.parentOffset > 0) {
-					return false;
-				}
-				if ($from.node(-1).textContent !== "" || $from.index(-2) === 0) {
-					return true;
-				}
-				const tr = editor.state.tr.delete($from.before(-1), $from.after(-1));
-				editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.before(-1) - 2)));
-				return true;
-			},
-		};
+		return firstPartKeys(this.name);
 	},
 });
 
@@ -1809,34 +1844,174 @@ export const TimelineText = Node.create({
 		return ["div", { class: "timeline-text", "data-placeholder": t("Event") }, 0];
 	},
 	addKeyboardShortcuts() {
-		const inText = (editor: Editor) => editor.state.selection.empty && editor.state.selection.$from.parent.type.name === this.name;
+		return secondPartKeys(this.name);
+	},
+});
+
+/** The order of the right boxes once pairs are added or removed: the others keep their places, and a new one goes to a random place, so it rarely stands next to its partner. */
+export function fittedOrder(order: number[], count: number): number[] {
+	const result = [...new Set(order)].filter(number => Number.isInteger(number) && number >= 1 && number <= count);
+	for (let number = 1; number <= count; number++) {
+		if (!result.includes(number)) {
+			result.splice(Math.floor(Math.random() * (result.length + 1)), 0, number);
+		}
+	}
+	return result;
+}
+
+/** A new order in which no right box stands next to its partner, once there are two pairs. */
+export function shuffledOrder(count: number): number[] {
+	const numbers = Array.from({ length: count }, (_, index) => index + 1);
+	for (;;) {
+		const order = shuffled(numbers, Math.floor(Math.random() * 2 ** 32));
+		if (count < 2 || order.every((number, index) => number !== index + 1)) {
+			return order;
+		}
+	}
+}
+
+const svgNamespace = "http://www.w3.org/2000/svg";
+
+/**
+ * Pairs whose right boxes stand in the order of `order`, so students join the boxes that belong together with a line.
+ * Each box takes its row in a grid, so the lines of the solution run from the middle of one row to the middle of another.
+ */
+export const Match = Node.create({
+	name: "match",
+	group: "block",
+	content: "matchPair+",
+	addAttributes() {
 		return {
-			/** Enter starts the next entry with its date or time. */
-			Enter: ({ editor }) => {
-				if (!inText(editor)) {
-					return false;
-				}
-				if (leaveTimeline(editor)) {
-					return true;
-				}
-				const { $from } = editor.state.selection;
-				const { tr, schema } = editor.state;
-				const after = $from.after(-1);
-				tr.insert(after, schema.nodes.timelineEntry.create(null, [schema.nodes.timelineTime.create(), schema.nodes.timelineText.create()]));
-				editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 2)).scrollIntoView());
-				return true;
-			},
-			/** Backspace at the start of the text goes back to the date or time instead of merging the two. */
-			Backspace: ({ editor }) => {
-				const { $from } = editor.state.selection;
-				if (!inText(editor) || $from.parentOffset > 0) {
-					return false;
-				}
-				return editor.commands.setTextSelection($from.before() - 1);
+			order: {
+				default: [1],
+				parseHTML: element => (element.dataset.order ?? "1").split(",").map(Number),
+				renderHTML: attributes => ({ "data-order": attributes.order.join(",") }),
 			},
 		};
 	},
+	parseHTML() {
+		return [{ tag: "div.match", contentElement: "div.match-pairs" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["div", mergeAttributes(HTMLAttributes, { class: "match" }), ["div", { class: "match-pairs" }, 0]];
+	},
+	addNodeView() {
+		return ({ node, getPos, editor }) => {
+			const dom = document.createElement("div");
+			dom.className = "match";
+			const tools = dom.appendChild(document.createElement("span"));
+			tools.className = "block-colors";
+			tools.contentEditable = "false";
+			const shuffle = tools.appendChild(document.createElement("button"));
+			shuffle.type = "button";
+			shuffle.className = "icon-button";
+			shuffle.title = t("Shuffle the right boxes");
+			shuffle.setAttribute("aria-label", shuffle.title);
+			shuffle.append(icon("shuffle"));
+			shuffle.addEventListener("mousedown", event => event.preventDefault());
+			shuffle.addEventListener("click", () => setAttrs(editor, getPos, { order: shuffledOrder(node.childCount) }));
+			const lines = dom.appendChild(document.createElementNS(svgNamespace, "svg"));
+			lines.setAttribute("class", "match-lines");
+			lines.setAttribute("preserveAspectRatio", "none");
+			lines.setAttribute("aria-hidden", "true");
+			const contentDOM = dom.appendChild(document.createElement("div"));
+			contentDOM.className = "match-pairs";
+			const render = (current: PmNode) => {
+				const order = current.attrs.order as number[];
+				lines.setAttribute("viewBox", `0 0 100 ${order.length}`);
+				lines.replaceChildren(...order.map((pair, row) => {
+					const line = document.createElementNS(svgNamespace, "line");
+					Object.entries({ x1: 0, y1: pair - 0.5, x2: 100, y2: row + 0.5 }).forEach(([name, value]) => line.setAttribute(name, String(value)));
+					return line;
+				}));
+			};
+			render(node);
+			return {
+				dom,
+				contentDOM,
+				update: updated => {
+					if (updated.type !== node.type) {
+						return false;
+					}
+					node = updated;
+					render(updated);
+					return true;
+				},
+				stopEvent: event => tools.contains(event.target as globalThis.Node),
+				ignoreMutation: mutation => !contentDOM.contains(mutation.target),
+			};
+		};
+	},
+	addProseMirrorPlugins() {
+		const isMatch = (node: PmNode) => node.type.name === this.name;
+		return [new Plugin({
+			/** Keeps the order a full list of the pairs while they are added and removed. */
+			appendTransaction: (transactions, _, state) => {
+				if (!transactions.some(transaction => transaction.docChanged)) {
+					return null;
+				}
+				const tr = state.tr;
+				state.doc.descendants((node, position) => {
+					if (isMatch(node) && !isMatchOrder(node.attrs.order, node.childCount)) {
+						tr.setNodeMarkup(position, undefined, { ...node.attrs, order: fittedOrder(node.attrs.order, node.childCount) });
+					}
+					return !isMatch(node);
+				});
+				return tr.docChanged ? tr : null;
+			},
+			props: {
+				/** Puts each left box in the row of its pair and each right box in its row of the order, also in the copies made for printing. */
+				decorations: state => {
+					const decorations: Decoration[] = [];
+					state.doc.descendants((node, position) => {
+						if (isMatch(node)) {
+							node.forEach((pair, offset, index) => {
+								const left = position + 2 + offset;
+								const right = left + pair.child(0).nodeSize;
+								decorations.push(
+									Decoration.node(left, right, { style: `grid-row: ${index + 1}` }),
+									Decoration.node(right, right + pair.child(1).nodeSize, { style: `grid-row: ${node.attrs.order.indexOf(index + 1) + 1}` }),
+								);
+							});
+						}
+						return !isMatch(node);
+					});
+					return DecorationSet.create(state.doc, decorations);
+				},
+			},
+		})];
+	},
 });
+
+export const MatchPair = Node.create({
+	name: "matchPair",
+	content: "matchLeft matchRight",
+	defining: true,
+	parseHTML() {
+		return [{ tag: "div.match-pair" }];
+	},
+	renderHTML() {
+		return ["div", { class: "match-pair" }, 0];
+	},
+});
+
+/** A box with a dot on the side of the lines; its content sits in an inner element, so text, formulas and images flow as one line in the middle. */
+const matchBox = (name: string, className: string, keys: (name: string) => Record<string, (props: { editor: Editor }) => boolean>) => Node.create({
+	name,
+	content: "inline*",
+	parseHTML() {
+		return [{ tag: `div.${className}`, contentElement: "div.match-content" }];
+	},
+	renderHTML() {
+		return ["div", { class: className }, ["div", { class: "match-content" }, 0]];
+	},
+	addKeyboardShortcuts() {
+		return keys(this.name);
+	},
+});
+
+export const MatchLeft = matchBox("matchLeft", "match-left", firstPartKeys);
+export const MatchRight = matchBox("matchRight", "match-right", secondPartKeys);
 
 function atomView(className: string, attribute: string, render: (element: HTMLElement, value: string) => void, options: Omit<EditOptions, "value">) {
 	return ({ node, getPos, editor }: { node: PmNode; getPos: GetPos; editor: Editor }) => {
@@ -2466,6 +2641,10 @@ export const extensions = [
 	TimelineEntry,
 	TimelineTime,
 	TimelineText,
+	Match,
+	MatchPair,
+	MatchLeft,
+	MatchRight,
 	MathInline,
 	Gap,
 	Raw,

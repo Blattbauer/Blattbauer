@@ -697,6 +697,82 @@ describe("timeline", () => {
 	});
 });
 
+describe("match", () => {
+	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
+	const press = (key: string) => editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	const startOf = (type: string, index = 0) => {
+		const starts: number[] = [];
+		editor!.state.doc.descendants((node, position) => {
+			if (node.type.name === type) {
+				starts.push(position + 1);
+			}
+		});
+		return starts.at(index)!;
+	};
+	const rows = (selector: string) => [...editor!.view.dom.querySelectorAll<HTMLElement>(selector)].map(box => [box.textContent, box.style.gridRow]);
+	const order = () => editor!.state.doc.firstChild!.attrs.order as number[];
+
+	it("keeps matching pairs unchanged and puts each right box in its row of the order", () => {
+		const source = ":::match{order=2,3,1}\n- a → A\n- b → B\n- c → C\n:::\n";
+
+		expect(throughEditor(source)).toBe(source);
+		expect(rows(".match-left")).toEqual([["a", "1"], ["b", "2"], ["c", "3"]]);
+		expect(rows(".match-right")).toEqual([["A", "3"], ["B", "1"], ["C", "2"]]);
+	});
+
+	it("draws a line from each left box to the row of its partner", () => {
+		load(":::match{order=2,1}\n- a → A\n- b → B\n:::\n");
+		const lines = editor!.view.dom.querySelector(".match-lines")!;
+
+		expect(lines.getAttribute("viewBox")).toBe("0 0 100 2");
+		expect([...lines.querySelectorAll("line")].map(line => [line.getAttribute("y1"), line.getAttribute("y2")])).toEqual([["1.5", "0.5"], ["0.5", "1.5"]]);
+	});
+
+	it("shuffles the right boxes so that none stands next to its partner", () => {
+		load(":::match\n- a → A\n- b → B\n- c → C\n:::\n");
+
+		editor!.view.dom.querySelector<HTMLButtonElement>(".match .block-colors button")!.click();
+
+		expect(order().every((pair, row) => pair !== row + 1)).toBe(true);
+		expect([...order()].sort()).toEqual([1, 2, 3]);
+	});
+
+	it("goes from the left box to the right one with Enter and adds the next pair with Enter in the right box", () => {
+		load(":::match\n- →\n:::\n");
+		editor!.commands.setTextSelection(startOf("matchLeft"));
+
+		editor!.commands.insertContent("a");
+		press("Enter");
+		editor!.commands.insertContent("A");
+		press("Enter");
+		editor!.commands.insertContent("b");
+		press("Enter");
+		editor!.commands.insertContent("B");
+
+		expect(markdown()).toMatch(/^:::match(\{order=2,1\})?\n- a → A\n- b → B\n:::\n$/);
+	});
+
+	it("keeps the order of the other right boxes when a pair is removed", () => {
+		load(":::match{order=2,3,1}\n- a → A\n- b → B\n- →\n:::\n");
+		editor!.commands.setTextSelection(startOf("matchLeft", 2));
+
+		press("Backspace");
+
+		expect(markdown()).toBe(":::match{order=2,1}\n- a → A\n- b → B\n:::\n");
+	});
+
+	it("ends the pairs with Enter in an empty last pair and goes on with text after them", () => {
+		load("::::task\nMatch.\n\n:::match\n- a → A\n:::\n::::\n");
+		editor!.commands.setTextSelection(startOf("matchRight") + 1);
+		press("Enter");
+
+		press("Enter");
+		editor!.commands.insertContent("Explain.");
+
+		expect(markdown()).toBe("::::task\nMatch.\n\n:::match\n- a → A\n:::\n\nExplain.\n::::\n");
+	});
+});
+
 describe("sticky note", () => {
 	const markdown = () => serializeWorksheet({ meta: {}, content: editor!.getJSON() });
 	const tool = (selector: string) => editor!.view.dom.querySelector<HTMLButtonElement>(`.note .block-colors ${selector}`)!;

@@ -856,7 +856,7 @@ describe("side panel", () => {
 
 	it("groups the blocks with their number and opens and closes a group, remembering it", () => {
 		const toggle = group("grading").querySelector<HTMLButtonElement>(".group-toggle")!;
-		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["0", "4", "9", "4", "2", "9"]);
+		expect([...document.querySelectorAll(".block-group .count")].map(count => count.textContent)).toEqual(["0", "4", "10", "4", "2", "9"]);
 
 		toggle.click();
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -877,7 +877,7 @@ describe("side panel", () => {
 		press(search, "Escape");
 		expect(search.value).toBe("");
 		expect(shown()).not.toContain("Point summary");
-		expect(shown()).toHaveLength(26);
+		expect(shown()).toHaveLength(27);
 		group("grading").querySelector<HTMLButtonElement>(".group-toggle")!.click();
 	});
 
@@ -1039,7 +1039,7 @@ describe("blocks menu", () => {
 		editor.commands.insertContent("/");
 
 		expect("popoverOpen" in menu.dataset).toBe(true);
-		expect(shown()).toEqual(["Task", "Multiple choice", "Subtasks", "Solution steps", "Hint", "Self-check", "Stamp card", "Writing space", "From library…",
+		expect(shown()).toEqual(["Task", "Multiple choice", "Subtasks", "Matching", "Solution steps", "Hint", "Self-check", "Stamp card", "Writing space", "From library…",
 			"Figure", "Written calculation", "Primary maths", "Exercise set",
 			"Point summary", "Grading scale",
 			"Heading", "Info text", "Bullet list", "Timeline", "Sticky note", "Table", "Image", "QR code", "Page break",
