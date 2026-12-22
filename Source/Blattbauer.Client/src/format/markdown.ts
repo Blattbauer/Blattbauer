@@ -187,6 +187,12 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 					return timeline;
 				}
 			}
+			if (node.name === "match") {
+				const match = matchOf(node, source);
+				if (match) {
+					return match;
+				}
+			}
 			const [table, ...rest] = node.children ?? [];
 			const tableOptions = Object.entries(node.attributes ?? {});
 			const tableWidths = widthsOf(node.attributes?.widths, table?.children?.[0]?.children?.length ?? 0);
@@ -486,6 +492,48 @@ function serializeTimelineEntry(entry: JSONContent): string {
 	const what = serializeInline(text?.content ?? []);
 	const head = when ? `**${when}**` : text?.content?.[0]?.marks?.some(mark => mark.type === "bold") ? "**&nbsp;**" : "";
 	return ["-", head, head ? what : escapeLineStart(what)].filter(Boolean).join(" ");
+}
+
+/**
+ * Pairs written matched as `left → right`, so the solution reads as a list without Blattbauer. The right boxes print in the order of `order`,
+ * the numbers of the right boxes from the top, so a box without a partner on the left can join them later. Boxes hold text, formulas, gaps and images.
+ */
+function matchOf(node: MdNode, source: string): JSONContent | undefined {
+	const [list, ...rest] = node.children ?? [];
+	const { order, ...other } = node.attributes ?? {};
+	if (rest.length > 0 || Object.keys(other).length > 0 || list?.type !== "list" || !isBulletList(list)) {
+		return undefined;
+	}
+	const pairs = list.children!.map(item => matchPartsOf(parseInline(item.children?.[0]?.children ?? [], source, [], false, true)));
+	const numbers = order == null ? pairs.map((_, index) => index + 1) : /^\d+(,\d+)*$/.test(order) ? order.split(",").map(Number) : [];
+	if (pairs.some(pair => !pair) || !isMatchOrder(numbers, pairs.length)) {
+		return undefined;
+	}
+	return {
+		type: "match",
+		attrs: { order: numbers },
+		content: pairs.map(pair => ({ type: "matchPair", content: [withContent({ type: "matchLeft" }, pair![0]), withContent({ type: "matchRight" }, pair![1])] })),
+	};
+}
+
+/** Each number from 1 to the count once. */
+export const isMatchOrder = (order: number[], count: number) => order.length === count && order.every(number => Number.isInteger(number) && number >= 1 && number <= count) && new Set(order).size === count;
+
+/** The first arrow outside formulas parts the boxes, so only the right box can hold one itself. */
+function matchPartsOf(nodes: JSONContent[]): [JSONContent[], JSONContent[]] | undefined {
+	const at = nodes.findIndex(node => node.type === "text" && node.text!.includes("→"));
+	if (at < 0) {
+		return undefined;
+	}
+	const value = nodes[at].text!;
+	const arrow = value.indexOf("→");
+	const part = (text: string) => text ? [{ ...nodes[at], text }] : [];
+	return [[...nodes.slice(0, at), ...part(value.slice(0, arrow).trimEnd())], [...part(value.slice(arrow + 1).trimStart()), ...nodes.slice(at + 1)]];
+}
+
+function serializeMatchPair(pair: JSONContent): string {
+	const [left, right] = pair.content ?? [];
+	return ["-", escapeLineStart(serializeInline(left?.content ?? [])), "→", serializeInline(right?.content ?? [])].filter(Boolean).join(" ");
 }
 
 /** The attributes that style tasks and boxes. */
@@ -810,6 +858,10 @@ function serializeBlock(node: JSONContent, marker: string): string {
 			return container("hint", [node.attrs?.mode && node.attrs.mode !== "upside" ? `mode=${node.attrs.mode}` : ""], serializeBlocks(node.content ?? []));
 		case "timeline":
 			return container("timeline", [node.attrs?.color && node.attrs.color !== "blue" ? `color=${node.attrs.color}` : ""], (node.content ?? []).map(serializeTimelineEntry).join("\n"));
+		case "match": {
+			const order: number[] = node.attrs?.order ?? [];
+			return container("match", [order.some((number, index) => number !== index + 1) ? `order=${order.join(",")}` : ""], (node.content ?? []).map(serializeMatchPair).join("\n"));
+		}
 		case "lines":
 			return `::${node.attrs?.kind}{rows=${node.attrs?.rows}}`;
 		case "pageBreak":
