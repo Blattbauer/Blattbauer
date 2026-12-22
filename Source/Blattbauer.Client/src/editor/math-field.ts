@@ -1,3 +1,4 @@
+import type { KatexOptions } from "katex";
 import type { MathfieldElement } from "mathlive";
 import { language, t } from "../i18n";
 import { numbersLayout } from "./math-keyboard";
@@ -7,17 +8,67 @@ let loading: Promise<RichField> | undefined;
 const latexSourceOpenKey = "blattbauer.latexSourceOpen";
 const latexSourceFocusedKey = "blattbauer.latexSourceFocused";
 
-/** Teaches KaTeX the commands MathLive writes for the upright constants, which it does not know. */
-export const katexOptions = {
+/** The part of KaTeX's untyped macro context that reads the options of `\bbox` and the colours of MathLive. */
+interface MacroContext {
+	consumeSpaces(): void;
+	future(): { text: string };
+	popToken(): unknown;
+	consumeArg(delimiters?: string[]): { tokens: { text: string }[] };
+}
+
+/** MathLive's palettes for the colour names of its menu, which KaTeX would otherwise show in the much brighter colours of CSS. */
+const textColors: Record<string, string> = {
+	"red": "#d7170b", "orange": "#fe8a2b", "yellow": "#ffc02b", "lime": "#63b215", "green": "#21ba3a", "teal": "#17cfcf", "cyan": "#13a7ec", "blue": "#0d80f2",
+	"indigo": "#63c", "purple": "#a219e6", "magenta": "#eb4799", "black": "#000", "dark-grey": "#666", "grey": "#A6A6A6", "light-grey": "#d4d5d2", "white": "#ffffff",
+};
+const backgroundColors: Record<string, string> = {
+	"red": "#fbbbb6", "orange": "#ffe0c2", "yellow": "#fff1c2", "lime": "#d0e8b9", "green": "#bceac4", "teal": "#b9f1f1", "cyan": "#b8e5c9", "blue": "#b6d9fb",
+	"indigo": "#d1c2f0", "purple": "#e3baf8", "magenta": "#f9c8e0", "black": "#353535", "dark-grey": "#8C8C8C", "grey": "#D0D0D0", "light-grey": "#F0F0F0", "white": "#ffffff",
+};
+
+/**
+ * Teaches KaTeX the commands MathLive writes for the upright constants and the borders of its menu, which it does not know, and the colours of its menu.
+ * Trusts only the styles of these borders, so formulas cannot add links or other HTML.
+ */
+export const katexOptions: KatexOptions = {
 	throwOnError: false,
+	trust: context => context.command === "\\htmlStyle",
+	strict: (errorCode: string) => errorCode === "htmlExtension" ? "ignore" : "warn",
 	macros: {
 		"\\exponentialE": "\\mathrm{e}",
 		"\\imaginaryI": "\\mathrm{i}",
 		"\\imaginaryJ": "\\mathrm{j}",
 		"\\differentialD": "\\mathrm{d}",
 		"\\capitalDifferentialD": "\\mathrm{D}",
+		"\\bbox": bbox,
+		"\\textcolor": (context: MacroContext) => `\\begingroup\\color{${paletteColor(context, textColors)}}#1\\endgroup`,
+		"\\colorbox": (context: MacroContext) => {
+			const color = paletteColor(context, backgroundColors);
+			return `\\fcolorbox{${color}}{${color}}{#1}`;
+		},
 	},
 };
+
+/**
+ * Reads the colour of `\textcolor` or `\colorbox`, which then cannot be written again without expanding forever.
+ * `\begingroup` keeps the spacing of `\textcolor`, unlike braces, and a frame in the background colour looks like `\colorbox`.
+ */
+function paletteColor(context: MacroContext, palette: Record<string, string>) {
+	const color = context.consumeArg().tokens.reverse().map(token => token.text).join("").trim();
+	return (palette[color.toLowerCase()] ?? color).replaceAll("#", "##");
+}
+
+/** Turns MathJax's `\bbox[5px,border: 2px dashed black]`, whose options are a padding, a background colour or CSS, into an HTML style. */
+function bbox(context: MacroContext) {
+	context.consumeSpaces();
+	if (context.future().text !== "[") {
+		return "";
+	}
+	context.popToken();
+	const options = context.consumeArg(["]"]).tokens.reverse().map(token => token.text).join("").split(",").map(option => option.trim());
+	const style = options.map(option => option.includes(":") ? option : /^[\d.]+[a-z]+$/.test(option) ? `padding: ${option}` : `background-color: ${option}`);
+	return `\\htmlStyle{display: inline-block; ${style.join("; ")}}`;
+}
 
 /**
  * Loads MathLive when the first formula is edited, as it is large, or returns null where it cannot measure the fonts
