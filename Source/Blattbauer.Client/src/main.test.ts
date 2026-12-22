@@ -1785,6 +1785,47 @@ describe("blocks menu", () => {
 		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["paragraph"]);
 	});
 
+	/** Pastes the text as the clipboard's plain text, as jsdom has no clipboard. */
+	function paste(text: string) {
+		const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { types: ["text/plain"], getData: (type: string) => type === "text/plain" ? text : "" } });
+		editor.view.dom.dispatchEvent(event);
+		return event;
+	}
+
+	it("stores pasted SVG code as an image and syncs it with the worksheet", async () => {
+		editor.commands.setContent("<p>Look at the picture.</p>");
+		editor.commands.setTextSelection(3);
+		const event = paste(`<svg viewBox="0 0 10 10"><circle r="5"/></svg>`);
+		await until(() => editor.getJSON().content!.some(block => block.type === "image"), "the image");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		expect(event.defaultPrevented).toBe(true);
+		const src = String(editor.getJSON().content![1].attrs!.src);
+		expect(src).toMatch(/^\/images\/image-[0-9a-f]{8}\.svg$/);
+		expect(server.show("other", src.slice(1))).toBe(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle r="5"/></svg>`);
+		expect(editor.getText()).toContain("Look at the picture.");
+	});
+
+	it("puts pasted SVG code into a selected placeholder", async () => {
+		editor.commands.setContent([{ type: "paragraph" }, { type: "image", attrs: { src: "", alt: "", width: 30 } }]);
+		const pos = editor.state.doc.child(0).nodeSize;
+		editor.commands.setNodeSelection(pos);
+		paste(`<svg><rect width="4" height="4"/></svg>`);
+		await until(() => editor.state.doc.nodeAt(pos)!.attrs.src !== "", "the image");
+
+		expect(editor.getJSON().content!.filter(block => block.type === "image")).toHaveLength(1);
+		expect(editor.state.doc.nodeAt(pos)!.attrs).toMatchObject({ src: expect.stringMatching(/\.svg$/), width: 30 });
+	});
+
+	it("pastes text that only mentions SVG as text", () => {
+		editor.commands.setContent("<p></p>");
+		paste("An <svg> element draws.");
+
+		expect(editor.getJSON().content!.map(block => block.type)).toEqual(["paragraph"]);
+		expect(editor.getText()).toBe("An <svg> element draws.");
+	});
+
 	it("adds tasks without points and turns them on in the block tools", () => {
 		editor.commands.setContent("<p>Before.</p>");
 		editor.commands.setTextSelection(2);

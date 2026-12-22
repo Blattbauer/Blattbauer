@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { addMissingBrowserApis } from "../test/page";
-import { imageName, imagePath, imagesIn, imageUrl, setImageSource } from "./images";
+import { imageName, imagePath, imagesIn, imageUrl, setImageSource, svgFile } from "./images";
 
 addMissingBrowserApis();
 
@@ -48,6 +48,19 @@ describe("images", () => {
 		expect(url).toMatch(/^blob:/);
 		expect(await imageUrl("/images/a.png")).toBe(url);
 		expect(reads).toEqual(["/images/a.png", "/images/a.png"]);
+	});
+
+	it("takes pasted SVG code as an SVG file with its namespace", async () => {
+		const pasted = svgFile(`  <?xml version="1.0"?>\n<!-- drawn -->\n<svg viewBox="0 0 10 10"><circle r="5"/></svg>\n`)!;
+		const declared = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#a"/></svg>`;
+
+		expect(pasted.type).toBe("image/svg+xml");
+		expect(pasted.name).toBe("image.svg");
+		expect(await pasted.text()).toBe(`<?xml version="1.0"?>\n<!-- drawn -->\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle r="5"/></svg>`);
+		expect(await svgFile(declared)!.text()).toBe(declared);
+		expect(svgFile("Draw <svg> elements like </svg>")).toBeUndefined();
+		expect(svgFile("<svgfoo></svg>")).toBeUndefined();
+		expect(svgFile("<p>Text</p>")).toBeUndefined();
 	});
 
 	it("shows an SVG image as one", async () => {

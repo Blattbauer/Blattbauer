@@ -11,7 +11,7 @@ import { newSeed } from "./editor/exercise-generator";
 import { showGroup } from "./editor/exercises";
 import { figureTemplates, parseFigure, renderFigure } from "./editor/figure";
 import { mathsTemplates, renderMaths } from "./editor/maths";
-import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSource } from "./editor/images";
+import { imageName, imagePath, imagesIn, imageUrl, setImagePicker, setImageSource, svgFile } from "./editor/images";
 import { editValue, editValueAndWidth } from "./editor/popover";
 import { setStampCardFile, setStampCardSource, stampCardsLoaded } from "./editor/stamp-card";
 import { enableSlashMenu } from "./editor/slash-menu";
@@ -77,6 +77,7 @@ const editor = new Editor({
 	onUpdate: () => changed(),
 	editorProps: {
 		handleDrop: (_view, event) => dropImages(event),
+		handlePaste: (_view, event) => pasteSvg(event),
 		handleKeyDown: (_view, event) => slashMenuKey(event),
 		handleDOMEvents: {
 			dragover: (_view, event) => showImageDrop(event),
@@ -1799,6 +1800,18 @@ function useImage(image: PmNode | undefined, path: string) {
 	} else {
 		insertInTaskOrAfter({ type: "image", attrs: { src: path, alt: "", width: 50 } });
 	}
+}
+
+/** SVG code pasted on the sheet is stored as an image, which replaces a selected one. */
+function pasteSvg(event: ClipboardEvent): boolean {
+	const file = svgFile(event.clipboardData?.getData("text/plain") ?? "");
+	if (!file) {
+		return false;
+	}
+	const { selection } = editor.state;
+	const image = selection instanceof NodeSelection && selection.node.type.name === "image" ? selection.node : undefined;
+	void storeImage(file).then(path => path && useImage(image, path));
+	return true;
 }
 
 /** Images go to the nearest place between blocks that can hold them, not to the text position that the drop cursor shows. */
