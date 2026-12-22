@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import katex from "katex";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { addMissingBrowserApis } from "../test/page";
 import { extensions, formulaOptions, gapOptions } from "./extensions";
+import { katexOptions } from "./math-field";
 import { editValue } from "./popover";
 
 vi.mock("mathlive", () => {
@@ -260,5 +262,31 @@ describe("gap popover with MathLive", () => {
 		expect([settled, input.value]).toEqual([false, "$x^2$"]);
 		press(input, "Enter");
 		expect(await result).toBe("$x^2$");
+	});
+});
+
+describe("KaTeX options", () => {
+	it("shows the borders of MathLive's menu, but no other HTML", () => {
+		const element = document.createElement("span");
+		katex.render("\\bbox[5px,border: 2px dashed black]{x+3}+\\bbox [yellow]{5}+\\bbox{6}+\\href{https://example.org}{7}", element, katexOptions);
+
+		expect([...element.querySelectorAll<HTMLElement>(".katex-html [style*='inline-block']")].map(box => [box.style.padding, box.style.border, box.style.backgroundColor, box.textContent]))
+			.toEqual([["5px", "2px dashed black", "", "x+3"], ["", "", "yellow", "5"]]);
+		expect(element.querySelector(".katex-error, a")).toBeNull();
+	});
+
+	it("shows the colours of MathLive's menu in its palette and keeps other colours", () => {
+		const element = document.createElement("span");
+		katex.render("\\textcolor{lime}{3}+\\textcolor{Blue}{x}+\\textcolor{#ff0000}{5}+\\textcolor{dark-grey}{6}+\\colorbox{yellow}{7}+\\bbox[#00ff00]{8}", element, katexOptions);
+
+		expect([...element.querySelectorAll<HTMLElement>(".katex-html [style*='color']")].map(part => part.style.color || part.style.backgroundColor))
+			.toEqual(["rgb(99, 178, 21)", "rgb(13, 128, 242)", "rgb(255, 0, 0)", "rgb(102, 102, 102)", "rgb(255, 241, 194)", "rgb(0, 255, 0)"]);
+		expect(element.querySelector(".katex-error")).toBeNull();
+	});
+
+	it("keeps the spacing of coloured operators", () => {
+		const spacing = (latex: string) => katex.renderToString(latex, katexOptions).match(/mspace|mbin|mrel|mord/g);
+
+		expect(spacing("x\\textcolor{red}{+3}=5")).toEqual(spacing("x+3=5"));
 	});
 });
