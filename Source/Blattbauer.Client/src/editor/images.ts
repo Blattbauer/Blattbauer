@@ -42,6 +42,16 @@ export function imageUrl(path: string): Promise<string | undefined> {
 	return urls.get(path)!;
 }
 
+/** SVG code pasted as text, given the namespace that an image file needs but SVG copied out of HTML often leaves out. */
+export function svgFile(text: string): File | undefined {
+	const code = text.trim();
+	if (!/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>][\s\S]*<\/svg>$/i.test(code)) {
+		return undefined;
+	}
+	const svg = /\sxmlns\s*=/.test(code.match(/<svg[^>]*>/i)![0]) ? code : code.replace(/<svg/i, `<svg xmlns="http://www.w3.org/2000/svg"`);
+	return new File([svg], "image.svg", { type: "image/svg+xml" });
+}
+
 /** Names an image after its file and content, so the same picture added twice is stored once and different ones never collide. */
 export async function imagePath(file: File): Promise<{ path: string; bytes: Uint8Array }> {
 	const bytes = new Uint8Array(await file.arrayBuffer());
