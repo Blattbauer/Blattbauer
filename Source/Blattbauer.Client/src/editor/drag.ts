@@ -121,6 +121,7 @@ function columnDrop(editor: Editor, x: number, y: number, row: Unit, nodes: PmNo
  * that block in columns, a column puts it above or below a block of the column, anywhere else puts it above or below the row, so blocks always line up.
  * Between the edges of a task, a block that a task can hold goes beside, above or below the block of the task under the pointer,
  * so it can also go in front of a table or image that opens the task; the space above the task still puts it before the task.
+ * A styled box takes blocks the same way, only above or below its blocks, as it holds no columns.
  * Several blocks go above or below a row only if the worksheet holds them all, as fitting them in would wrap neighbours into a new task.
  */
 function findDrop(editor: Editor, x: number, y: number, nodes: PmNode[], removed: Place[]): Drop | undefined {
@@ -131,10 +132,11 @@ function findDrop(editor: Editor, x: number, y: number, nodes: PmNode[], removed
 	}
 	const edge = edgeOf(row.rect.left, row.rect.right);
 	const inside = { left: row.rect.left + edge, right: row.rect.right - edge };
-	const inner = row.node.type.name === "task" && nodes.every(node => row.node.type.contentMatch.matchType(node.type)) && x >= inside.left && x <= inside.right
+	const isTask = row.node.type.name === "task";
+	const inner = (isTask || row.node.type.name === "box") && nodes.every(node => row.node.type.contentMatch.matchType(node.type)) && x >= inside.left && x <= inside.right
 		? unitsOf(editor, row.node, row.pos + 1).find(unit => y >= unit.rect.top && y < unit.rect.bottom && unit.node.type.name !== "taskTitle")
 		: undefined;
-	const beside = inner ? besideDrop(editor, x, y, inner, nodes, removed, inside) : besideDrop(editor, x, y, row, nodes, removed);
+	const beside = !inner ? besideDrop(editor, x, y, row, nodes, removed) : isTask ? besideDrop(editor, x, y, inner, nodes, removed, inside) : undefined;
 	if (beside) {
 		return beside;
 	}
