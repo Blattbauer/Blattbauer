@@ -2022,11 +2022,12 @@ button.primary:hover {
 	grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.sheet-header:has(> .name-line) > * {
+/* Without :has(), as browsers restyle the whole sheet on every change for a * behind it. */
+.sheet-header > * {
 	grid-column: 1 / -1;
 }
 
-.sheet-header:has(> .name-line) > .name-line + * {
+.sheet-header > .name-line + * {
 	grid-column: 1;
 	grid-row: 2;
 }
