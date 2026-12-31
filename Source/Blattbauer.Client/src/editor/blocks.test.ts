@@ -309,6 +309,39 @@ describe("block tools", () => {
 		expect(isStyleable(editor, selectFirst())).toBe(true);
 	});
 
+	it("finds and selects the blocks of a styled box, which take no style of their own, but a box with a single block as a whole", () => {
+		load(":::block{border=line}\n## Note\n\nText.\n:::\n\n:::block{border=line}\nFramed.\n:::\n");
+		const find = (text: string) => blockAt(editor, [...editor.view.dom.querySelectorAll(".box > *")].find(block => block.textContent === text)!.firstChild!)!;
+
+		expect(find("Text.").node.type.name).toBe("paragraph");
+		expect(find("Framed.").node.type.name).toBe("box");
+		expect(blockAt(editor, editor.view.dom.querySelector(".box")!)?.node.type.name).toBe("box");
+		editor.commands.setNodeSelection(find("Text.").pos);
+		expect(selectedBlock(editor)?.node.textContent).toBe("Text.");
+		expect(isStyleable(editor, selectedBlock(editor)!)).toBe(false);
+		expect(isStyleable(editor, selectFirst())).toBe(true);
+	});
+
+	it("puts a block of a styled box beside the previous one, and turns the columns back into blocks of the box when one is deleted", () => {
+		load(":::block{border=line}\n## Note\n\nSketch\n\nConstruct\n:::\n");
+		const find = (text: string) => blockAt(editor, [...editor.view.dom.querySelectorAll(".box p")].find(block => block.textContent === text)!.firstChild!)!;
+
+		putBesidePrevious(editor, find("Construct"));
+		expect(markdown()).toBe(":::::block{border=line}\n## Note\n\n::::columns\n:::column\nSketch\n:::\n\n:::column\nConstruct\n:::\n::::\n:::::\n");
+		expect(selectedBlock(editor)?.node.textContent).toBe("Construct");
+
+		deleteBlock(editor, find("Sketch"));
+		expect(markdown()).toBe(":::block{border=line}\n## Note\n\nConstruct\n:::\n");
+	});
+
+	it("puts no block of a styled box in a column beside another, as columns do not nest", () => {
+		load(":::::columns\n::::column\n:::block{border=line}\nA\n\nB\n:::\n::::\n\n::::column\nC\n::::\n:::::\n");
+		const b = blockAt(editor, [...editor.view.dom.querySelectorAll(".box > p")][1].firstChild!)!;
+
+		expect(b.node.textContent).toBe("B");
+		expect(canPutBesidePrevious(editor, b)).toBe(false);
+	});
+
 	it("treats the title of a task as part of the task, which is neither dragged nor put beside on its own", () => {
 		load(":::task{title=Lesen}\nLook.\n:::\n");
 

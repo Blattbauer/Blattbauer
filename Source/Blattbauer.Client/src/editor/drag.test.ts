@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
 import { addMissingBrowserApis } from "../test/page";
@@ -26,30 +27,30 @@ const columns = (...texts: string[]) => `::::columns\n${texts.map(text => `:::co
 
 /**
  * Lays the blocks out like the browser would: rows of 100px below each other, columns sharing the width equally with their blocks below each other,
- * and the blocks of a task below each other right of its number.
+ * and the blocks of a task or styled box below each other right of its number or icon.
  */
 function layOut() {
 	const place = (pos: number, left: number, right: number, top: number, height: number) => {
 		(editor.view.nodeDOM(pos) as HTMLElement).getBoundingClientRect = () => new DOMRect(left, top, right - left, height);
 	};
-	editor.state.doc.forEach((row, rowPos, index) => {
-		const top = index * rowHeight;
-		place(rowPos, 0, width, top, rowHeight - 10);
+	const placeRow = (row: PmNode, rowPos: number, start: number, top: number, height: number) => {
+		place(rowPos, start, width, top, height);
 		if (row.type.name === "columns") {
-			const share = width / row.childCount;
+			const share = (width - start) / row.childCount;
 			row.forEach((column, columnOffset, columnIndex) => {
-				const left = columnIndex * share;
+				const left = start + columnIndex * share;
 				const columnPos = rowPos + 1 + columnOffset;
-				const height = (rowHeight - 10) / column.childCount;
-				place(columnPos, left, left + share, top, rowHeight - 10);
-				column.forEach((_, offset, block) => place(columnPos + 1 + offset, left, left + share, top + block * height, height));
+				const blockHeight = height / column.childCount;
+				place(columnPos, left, left + share, top, height);
+				column.forEach((_, offset, block) => place(columnPos + 1 + offset, left, left + share, top + block * blockHeight, blockHeight));
 			});
 		}
 		if (row.type.name === "task" || row.type.name === "box") {
-			const share = (rowHeight - 10) / row.childCount;
-			row.forEach((_, offset, block) => place(rowPos + 1 + offset, taskIndent, width, top + block * share, share));
+			const share = height / row.childCount;
+			row.forEach((block, offset, index) => placeRow(block, rowPos + 1 + offset, taskIndent, top + index * share, share));
 		}
-	});
+	};
+	editor.state.doc.forEach((row, rowPos, index) => placeRow(row, rowPos, 0, index * rowHeight, rowHeight - 10));
 }
 
 function blockAt(...path: number[]): DragItem {
@@ -223,12 +224,45 @@ describe("dragging blocks", () => {
 		expect(markdown()).toBe(":::task\nFirst.\n\nNew.\n\nSecond.\n:::\n");
 	});
 
-	it("puts a block into a styled box below one of its blocks, even near that block's edge, as a box holds no columns", () => {
+	it("puts a block into a styled box below one of its blocks, or beside it when dropped on its edge inside the box", () => {
 		load(":::block{background=blue}\nAbove.\n\nBelow.\n:::\n\n![B](/images/b.png)\n");
-
-		drag(blockAt(1), 120, 30);
-
+		drag(blockAt(1), 200, 30);
 		expect(markdown()).toBe(":::block{background=blue}\nAbove.\n\n![B](/images/b.png)\n\nBelow.\n:::\n");
+		editor.destroy();
+
+		load(":::block{background=blue}\nAbove.\n\nBelow.\n:::\n\n![B](/images/b.png)\n");
+		drag(blockAt(1), 280, 70);
+		expect(markdown()).toBe(`:::::block{background=blue}\nAbove.\n\n${columns("Below.", "![B](/images/b.png)")}:::::\n`);
+	});
+
+	it("stacks picked blocks of a styled box in one of its columns", () => {
+		load(`:::::block{background=blue}\n${columns("Sketch", "Construct")}\nHow\n\n![A](/images/a.png)\n:::::\n`);
+		const picked = blockAt(0, 1);
+
+		drag({ ...picked, others: [{ ...blockAt(0, 2), pos: blockAt(0, 2).pos! }] }, 260, 25);
+
+		expect(markdown()).toBe(`:::::block{background=blue}\n${columns("Sketch", "Construct\n\nHow\n\n![A](/images/a.png)")}:::::\n`);
+	});
+
+	it("removes a styled box whose blocks are all dragged out of it", () => {
+		load(`:::::block{background=blue}\n${columns("A", "B")}:::::\n\nC\n`);
+
+		drag({ ...blockAt(0, 0, 0, 0), others: [{ ...blockAt(0, 0, 1, 0), pos: blockAt(0, 0, 1, 0).pos! }] }, 200, rowHeight + 70);
+
+		expect(markdown()).toBe("C\n\nA\n\nB\n");
+	});
+
+	it("puts no columns into columns through a styled box, and none into a box that holds blocks the box cannot hold", () => {
+		const box = `:::::block{background=blue}\n${columns("A", "B")}:::::\n`;
+		load(box + "\nC\n");
+		drag(blockAt(1), width - 10, 70);
+		expect(markdown()).toBe(box + "\nC\n");
+		editor.destroy();
+
+		const sheet = ":::block{background=blue}\nText.\n:::\n\n" + columns("- A", "B");
+		load(sheet);
+		drag(blockAt(1), 200, 30);
+		expect(markdown()).toBe(columns("- A", "B") + "\n:::block{background=blue}\nText.\n:::\n");
 	});
 
 	it("keeps the outer edges of a styled box for putting a block beside the whole box", () => {

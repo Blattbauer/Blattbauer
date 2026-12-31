@@ -529,6 +529,50 @@ Look at the lever.
 		expect(box.content!.map(block => block.type)).toEqual(["heading", "table", "image", "lines", "lines", "lines"]);
 	});
 
+	it("reads and writes columns inside a styled box, such as two explanations side by side", () => {
+		const source = `:::::block{background=yellow icon=idea}
+## Sketching and constructing
+
+::::columns{widths=45,55}
+:::column
+**Sketching**
+
+You draw freehand.
+
+![Sketch](/images/sketch.png)
+:::
+
+:::column
+**Constructing**
+
+You draw with a ruler.
+
+![Construction](/images/construction.png)
+:::
+::::
+:::::
+`;
+
+		expect(roundTrip(source)).toBe(source);
+		const [box] = parseWorksheet(source).content.content!;
+		expect(box.content!.map(block => block.type)).toEqual(["heading", "columns"]);
+		expect(box.content![1].content!.map(column => column.content!.map(block => block.type))).toEqual([["paragraph", "paragraph", "image"], ["paragraph", "paragraph", "image"]]);
+	});
+
+	it("keeps a styled box as it is when its columns hold blocks it cannot hold itself, or when it stands in columns or a task", () => {
+		const columns = (block: string) => `::::columns\n:::column\n${block}\n:::\n\n:::column\nB\n:::\n::::`;
+		const inColumns = `:::::::columns\n::::::column\n:::::block{border=line}\n${columns("A")}\n:::::\n::::::\n\n::::::column\nC\n::::::\n:::::::\n`;
+		const inTask = `::::::task\n:::::block{align=center}\n${columns("A")}\n:::::\n::::::\n`;
+		const bullets = `:::::block{border=line}\n${columns("- A")}\n:::::\n`;
+
+		expect(parseWorksheet(bullets).content.content![0].type).toBe("raw");
+		expect(parseWorksheet(inColumns).content.content![0].content![0].content![0].type).toBe("raw");
+		expect(parseWorksheet(inTask).content.content![0].content![0].type).toBe("raw");
+		for (const source of [bullets, inColumns, inTask]) {
+			expect(roundTrip(source)).toBe(source);
+		}
+	});
+
 	it("reads and writes underline, highlight, color and size", () => {
 		const source = "A :u[line], :mark[marker], :color[red **bold**]{c=red}, :large[big] and :color[:small[tiny]]{c=blue} with [[gap]].\n";
 

@@ -16,7 +16,11 @@ export interface Block {
 const styledTypes = ["task", "box"];
 const textTypes = ["paragraph", "heading"];
 
-/** Finds the block that contains a DOM node: a top-level block, or a block inside columns or a task. */
+/** A styled box with a single block, such as framed text, is one block with it. */
+const holdsBlocks = (node: PmNode) => ["columns", "column", "task"].includes(node.type.name)
+	|| (node.type.name === "box" && (node.childCount > 1 || node.firstChild?.type.name === "columns"));
+
+/** Finds the block that contains a DOM node: a top-level block, or a block inside columns, a task or a styled box. */
 export function blockAt(editor: Editor, target: Node): Block | undefined {
 	let found: Block | undefined;
 	const visit = (parent: PmNode, start: number) => parent.forEach((node, offset) => {
@@ -25,7 +29,7 @@ export function blockAt(editor: Editor, target: Node): Block | undefined {
 		if (found || !(dom instanceof HTMLElement) || !dom.contains(target) || node.type.name === "taskTitle") {
 			return;
 		}
-		if (["columns", "column", "task"].includes(node.type.name)) {
+		if (holdsBlocks(node)) {
 			visit(node, pos + 1);
 		}
 		if (node.type.name !== "column") {
@@ -43,7 +47,7 @@ export function selectedBlock(editor: Editor): Block | undefined {
 	}
 	const { depth, parent } = selection.$from;
 	const dom = editor.view.nodeDOM(selection.from);
-	if ((depth === 0 || parent.type.name === "column" || parent.type.name === "task") && dom instanceof HTMLElement) {
+	if ((depth === 0 || (holdsBlocks(parent) && parent.type.name !== "columns")) && dom instanceof HTMLElement) {
 		return { pos: selection.from, node: selection.node, dom };
 	}
 	return undefined;
@@ -54,11 +58,11 @@ export function labelOf(node: PmNode): string {
 	return text.length > 40 ? `${text.slice(0, 40)}…` : text || node.type.name;
 }
 
-/** A task holds no styled boxes, so the blocks inside it take no style of their own. */
+/** A task and a styled box hold no styled boxes, so the blocks inside them take no style of their own. */
 export function isStyleable(editor: Editor, block: Block): boolean {
 	const $pos = editor.state.doc.resolve(block.pos);
-	const inTask = [...Array($pos.depth + 1).keys()].some(depth => $pos.node(depth).type.name === "task");
-	return [...styledTypes, ...boxBlocks].includes(block.node.type.name) && !inTask;
+	const inside = [...Array($pos.depth + 1).keys()].some(depth => styledTypes.includes($pos.node(depth).type.name));
+	return [...styledTypes, ...boxBlocks].includes(block.node.type.name) && !inside;
 }
 
 export function styleOf(block: Block): BlockStyle {
@@ -230,7 +234,7 @@ export const ColumnsCleanup = Extension.create({
 					} else if (node.type.name === "columns" && node.attrs.widths && node.attrs.widths.length !== node.childCount) {
 						tr.setNodeAttribute(pos, "widths", null);
 					}
-					return ["columns", "column", "task"].includes(node.type.name);
+					return ["columns", "column", "task", "box"].includes(node.type.name);
 				});
 				if (single.length === 0) {
 					return tr.docChanged ? tr : null;
@@ -320,7 +324,8 @@ export const PickedBlocks = Extension.create({
  * on a drag, and a toolbar for the selected block or else the block the cursor is in, so its actions
  * are found without the handle. Both sit in the sheet, so they scroll with it, and in its margins
  * beside the block's top, so they cover neither the block nor the one above it. The gap between
- * columns keeps the handle of the block in a column, as that handle sits in the gap.
+ * columns keeps the handle of the block in a column, as that handle sits in the gap, and so does the
+ * padding of a task or styled box between a block and its handle.
  */
 export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLElement, tools: HTMLElement, onSelect: (block: Block | undefined) => void) {
 	let hovered: Block | undefined;
@@ -329,9 +334,13 @@ export function showBlockTools(editor: Editor, sheet: HTMLElement, handle: HTMLE
 		element.style.left = `${rect.left - sheetRect.left + left}px`;
 		element.style.top = `${rect.top - sheetRect.top + top}px`;
 	};
+	const isBesideHovered = (event: MouseEvent) => {
+		const { left, top, bottom } = hovered!.dom.getBoundingClientRect();
+		return event.clientX <= left && event.clientX >= left - handle.offsetWidth - 6 && event.clientY >= top && event.clientY <= bottom;
+	};
 	editor.view.dom.addEventListener("mousemove", event => {
 		const block = blockAt(editor, event.target as Node);
-		if (!block || (block.node.type.name === "columns" && hovered && block.dom.contains(hovered.dom))) {
+		if (!block || (hovered && block.dom.contains(hovered.dom) && (block.node.type.name === "columns" || isBesideHovered(event)))) {
 			return;
 		}
 		hovered = block;

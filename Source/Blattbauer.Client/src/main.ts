@@ -1006,14 +1006,14 @@ const isEmptyParagraph = ($from: ResolvedPos, depth: number) =>
 	$from.depth === depth && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
 
 /**
- * Blocks a box can hold stay in the box the cursor is in, so text can be added before or after a table in the same border.
+ * Blocks a box can hold stay in the box the cursor is in, and in its column there, so text can be added before or after a table in the same border.
  * Blocks go into the column of the worksheet the cursor is in, except a page break, which would break no page there.
  */
 const insertAfterCurrentBlock = (content: JSONContent) => {
 	const { $from } = editor.state.selection;
 	const box = boxBlocks.includes(content.type!) ? depthOf($from, ["box"]) : undefined;
 	const inColumn = $from.depth >= 2 && $from.node(2).type.name === "column" && content.type !== "pageBreak";
-	const depth = box !== undefined ? box + 1 : inColumn ? 3 : 1;
+	const depth = box !== undefined ? ($from.node(box + 1)?.type.name === "columns" ? box + 3 : box + 1) : inColumn ? 3 : 1;
 	const position = isEmptyParagraph($from, depth)
 		? { from: $from.before(depth), to: $from.after(depth) }
 		: $from.depth >= depth ? $from.after(depth) : editor.state.selection.to;
@@ -1054,6 +1054,7 @@ const insertTaskPart = (template: JSONContent) => {
  * Writing space belongs to the task the cursor is in, right after the paragraph the cursor is in. The first paragraph of a task stays, as it holds the instruction.
  * A table, list, image or figure goes into the solution steps the cursor is in, as they hold such blocks too, and into the column the cursor is in.
  * In a subtask it goes below the block the cursor is in, so each part of a task gets its own.
+ * The columns of a styled box take only what the box can hold, so other blocks go after the box.
  */
 const insertInTaskOrAfter = (content: JSONContent) => {
 	if (content.type === "figure" && insertIntoCell(content)) {
@@ -1065,8 +1066,9 @@ const insertInTaskOrAfter = (content: JSONContent) => {
 	const blockDepth = selection instanceof NodeSelection ? $from.depth + 1 : $from.depth;
 	for (let depth = blockDepth - 1; depth > 0; depth--) {
 		const parent = $from.node(depth);
-		if (parent.type.name === "task" || parent.type.name === "column" || (["solution", "subtask"].includes(parent.type.name) && parent.canReplaceWith(parent.childCount, parent.childCount, editor.schema.nodes[content.type!]))) {
-			const position = isEmptyParagraph($from, depth + 1) && (parent.type.name === "column" || $from.index(depth) > (parent.firstChild?.type.name === "taskTitle" ? 1 : 0))
+		const isColumn = parent.type.name === "column" && ($from.node(depth - 2).type.name !== "box" || boxBlocks.includes(content.type!));
+		if (parent.type.name === "task" || isColumn || (["solution", "subtask"].includes(parent.type.name) && parent.canReplaceWith(parent.childCount, parent.childCount, editor.schema.nodes[content.type!]))) {
+			const position = isEmptyParagraph($from, depth + 1) && (isColumn || $from.index(depth) > (parent.firstChild?.type.name === "taskTitle" ? 1 : 0))
 				? { from: $from.before(depth + 1), to: $from.after(depth + 1) }
 				: depth + 1 === blockDepth && selection instanceof NodeSelection ? selection.to : $from.after(depth + 1);
 			editor.chain().insertContentAt(position, content).focus().run();

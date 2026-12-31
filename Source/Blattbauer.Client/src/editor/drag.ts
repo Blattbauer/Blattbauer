@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { boxBlocks } from "../format/markdown";
 
 export interface DragItem {
 	node: PmNode;
@@ -30,8 +31,13 @@ interface Drop<T extends Place = Unit> {
 const maxColumns = 4;
 const dragThreshold = 5;
 
-/** A page break in columns would break no page, columns do not nest, and a task's title stays its first line. */
-const fitsInColumns = (node: PmNode) => !["columns", "column", "pageBreak", "taskTitle"].includes(node.type.name);
+/** A page break in columns would break no page, columns do not nest, also not through a styled box, and a task's title stays its first line. */
+const fitsInColumns = (node: PmNode) => !["columns", "column", "pageBreak", "taskTitle"].includes(node.type.name)
+	&& !(node.type.name === "box" && node.children.some(child => child.type.name === "columns"));
+
+/** Columns take any block, so those that go into a styled box are checked for blocks the box cannot hold. */
+const canHold = (parent: PmNode, node: PmNode) => !!parent.type.contentMatch.matchType(node.type)
+	&& (parent.type.name !== "box" || node.type.name !== "columns" || node.children.every(column => column.children.every(block => boxBlocks.includes(block.type.name))));
 
 const movedOf = (item: DragItem): Place[] => item.pos === undefined ? [] : [{ pos: item.pos, node: item.node }, ...item.others ?? []].sort((a, b) => a.pos - b.pos);
 
@@ -40,12 +46,12 @@ const nodesOf = (item: DragItem) => item.pos === undefined ? [item.node] : moved
 export const contains = (outer: Place, pos: number) => pos >= outer.pos && pos < outer.pos + outer.node.nodeSize;
 
 /**
- * What leaves its place when the item moves: a column or columns whose blocks all move go with them, so nothing empty is left.
+ * What leaves its place when the item moves: a column, columns or styled box whose blocks all move go with them, so nothing empty is left.
  * Columns with a single column left are dissolved by the columns cleanup afterwards.
  */
 function removedOf(editor: Editor, item: DragItem): Place[] {
 	let places = movedOf(item);
-	for (const container of ["column", "columns"]) {
+	for (const container of ["column", "columns", "box"]) {
 		places = places.map(place => {
 			const $place = editor.state.doc.resolve(place.pos);
 			const parent = $place.parent;
@@ -121,7 +127,7 @@ function columnDrop(editor: Editor, x: number, y: number, row: Unit, nodes: PmNo
  * that block in columns, a column puts it above or below a block of the column, anywhere else puts it above or below the row, so blocks always line up.
  * Between the edges of a task, a block that a task can hold goes beside, above or below the block of the task under the pointer,
  * so it can also go in front of a table or image that opens the task; the space above the task still puts it before the task.
- * A styled box takes blocks the same way, only above or below its blocks, as it holds no columns.
+ * A styled box takes blocks the same way.
  * Several blocks go above or below a row only if the worksheet holds them all, as fitting them in would wrap neighbours into a new task.
  */
 function findDrop(editor: Editor, x: number, y: number, nodes: PmNode[], removed: Place[]): Drop | undefined {
@@ -132,11 +138,10 @@ function findDrop(editor: Editor, x: number, y: number, nodes: PmNode[], removed
 	}
 	const edge = edgeOf(row.rect.left, row.rect.right);
 	const inside = { left: row.rect.left + edge, right: row.rect.right - edge };
-	const isTask = row.node.type.name === "task";
-	const inner = (isTask || row.node.type.name === "box") && nodes.every(node => row.node.type.contentMatch.matchType(node.type)) && x >= inside.left && x <= inside.right
+	const inner = ["task", "box"].includes(row.node.type.name) && nodes.every(node => canHold(row.node, node)) && x >= inside.left && x <= inside.right
 		? unitsOf(editor, row.node, row.pos + 1).find(unit => y >= unit.rect.top && y < unit.rect.bottom && unit.node.type.name !== "taskTitle")
 		: undefined;
-	const beside = !inner ? besideDrop(editor, x, y, row, nodes, removed) : isTask ? besideDrop(editor, x, y, inner, nodes, removed, inside) : undefined;
+	const beside = inner ? besideDrop(editor, x, y, inner, nodes, removed, inside) : besideDrop(editor, x, y, row, nodes, removed);
 	if (beside) {
 		return beside;
 	}
@@ -182,11 +187,12 @@ function moveBlock(editor: Editor, drop: Drop<Place>, item: DragItem) {
 	editor.view.focus();
 }
 
-/** Puts a block of the worksheet or of a task to the right of the block before it, as a new column if that block is columns already. */
+/** Puts a block of the worksheet, of a task or of a styled box that is not in columns or a task itself to the right of the block before it, as a new column if that block is columns already. */
 function besidePrevious(editor: Editor, { pos, node }: Place): Drop<Place> | undefined {
 	const $pos = editor.state.doc.resolve(pos);
 	const previous = $pos.nodeBefore;
-	if (!previous || !["doc", "task"].includes($pos.parent.type.name) || !fitsInColumns(node) || ["pageBreak", "taskTitle"].includes(previous.type.name)) {
+	const takesColumns = ["doc", "task"].includes($pos.parent.type.name) || ($pos.parent.type.name === "box" && $pos.depth === 1);
+	if (!previous || !takesColumns || !fitsInColumns(node) || (previous.type.name !== "columns" && !fitsInColumns(previous))) {
 		return undefined;
 	}
 	const row = { pos: pos - previous.nodeSize, node: previous };
