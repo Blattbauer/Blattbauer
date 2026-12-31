@@ -1330,6 +1330,31 @@ describe("blocks menu", () => {
 		details.querySelector<HTMLButtonElement>(".figure-done")!.click();
 	});
 
+	it("removes the dots at the ends of a segment and the start of a ray in the large dialog, and brings them back", () => {
+		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)\nB = (2, 0)\nsegment A B\nray A 90°" } }, { type: "paragraph" }]);
+		editor.commands.setNodeSelection(0);
+		const details = enlargeFigure();
+		const shapes = () => (editor.getJSON().content![0].attrs!.source as string).split("\n").slice(2);
+		const ends = () => [...details.querySelectorAll<HTMLInputElement>(".figure-inspector input[name=figure-ends]")];
+		const start = () => [...details.querySelectorAll<HTMLLabelElement>(".figure-inspector .figure-check")].find(label => label.textContent === "No dot at the start")!.querySelector("input")!;
+
+		details.querySelectorAll<HTMLButtonElement>(".figure-part")[2].click();
+		expect(ends().map(input => input.closest("label")!).map(label => label.title || label.textContent)).toEqual(["None", "Dots", "Strokes", "Arrow", "Two arrows", "Arrows inward"]);
+		expect(ends().findIndex(input => input.checked), "dots are what a segment without ends has").toBe(1);
+		ends()[0].click();
+		expect(shapes()).toEqual(["segment A B ends=none", "ray A 90°"]);
+		ends()[1].click();
+		expect(shapes()).toEqual(["segment A B", "ray A 90°"]);
+
+		details.querySelectorAll<HTMLButtonElement>(".figure-part")[3].click();
+		start().click();
+		expect(shapes()).toEqual(["segment A B", "ray A 90° ends=none"]);
+		expect(start().checked).toBe(true);
+		start().click();
+		expect(shapes()).toEqual(["segment A B", "ray A 90°"]);
+		details.querySelector<HTMLButtonElement>(".figure-done")!.click();
+	});
+
 	it("sizes a figure in steps of 10 % with the size in its toolbar or by dragging its lower edge", () => {
 		editor.commands.setContent([{ type: "figure", attrs: { source: "A = (0, 0)\nB = (4, 3)\nsegment A B" } }, { type: "paragraph" }]);
 		editor.commands.setNodeSelection(0);

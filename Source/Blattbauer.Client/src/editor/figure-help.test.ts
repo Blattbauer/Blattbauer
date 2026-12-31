@@ -46,6 +46,8 @@ describe("figure text help", () => {
 	it("suggests the values of an option after its equals sign", () => {
 		expect(texts("segment A B color=")).toEqual(["red", "blue", "green", "orange", "purple", "gray"]);
 		expect(texts("segment A B ends=arr")).toEqual(["arrow", "arrows"]);
+		expect(texts("segment A B ends=")).toEqual(["none", "marks", "arrow", "arrows", "inward"]);
+		expect(texts("ray A 30° ends=")).toEqual(["none"]);
 		expect(texts("A = (0, 0) label=below")).toEqual(["below-left", "below-right"]);
 	});
 
