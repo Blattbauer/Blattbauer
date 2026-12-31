@@ -862,6 +862,54 @@ Look at the lever.
 		expect(roundTrip(source)).toBe(source);
 	});
 
+	it("reads and writes matching pairs with the order of the right boxes", () => {
+		const source = ":::match{order=3,1,2}\n- $3a+2a$ → $5a$\n- ![Dog](/images/dog.png){height=2} → **Hund**\n- Katze → [[cat]]\n:::\n";
+		const match = parseWorksheet(source).content.content![0];
+
+		expect(roundTrip(source)).toBe(source);
+		expect(match).toEqual({
+			type: "match",
+			attrs: { order: [3, 1, 2] },
+			content: [
+				{ type: "matchPair", content: [{ type: "matchLeft", content: [{ type: "math", attrs: { latex: "3a+2a" } }] }, { type: "matchRight", content: [{ type: "math", attrs: { latex: "5a" } }] }] },
+				{ type: "matchPair", content: [{ type: "matchLeft", content: [{ type: "cellImage", attrs: { src: "/images/dog.png", alt: "Dog", height: 2 } }] }, { type: "matchRight", content: [{ type: "text", text: "Hund", marks: [{ type: "bold" }] }] }] },
+				{ type: "matchPair", content: [{ type: "matchLeft", content: [{ type: "text", text: "Katze" }] }, { type: "matchRight", content: [{ type: "gap", attrs: { answer: "cat" } }] }] },
+			],
+		});
+	});
+
+	it("reads and writes matching pairs inside tasks and leaves out an order that keeps the right boxes in place", () => {
+		const source = "::::task{points=2}\nMatch.\n\n:::match\n- a → b\n- c → d → e\n:::\n::::\n";
+
+		expect(roundTrip(source)).toBe(source);
+		expect(roundTrip(":::match{order=1,2}\n- a → b\n- c → d\n:::\n")).toBe(":::match\n- a → b\n- c → d\n:::\n");
+		expect(parseWorksheet(source).content.content![0].content![1].content![1].content![1].content).toEqual([{ type: "text", text: "d → e" }]);
+	});
+
+	it.each([
+		["empty boxes", "- →", "- →"],
+		["an empty left box", "- → b", "- → b"],
+		["a left box that looks like a heading", "- \\# a → b", "- \\# a → b"],
+	])("writes a pair with %s so that it reads back the same", (_, pair, written) => {
+		const content = parseWorksheet(`:::match\n${pair}\n:::\n`).content;
+
+		expect(serializeWorksheet({ meta: {}, content })).toBe(`:::match\n${written}\n:::\n`);
+		expect(parseWorksheet(serializeWorksheet({ meta: {}, content })).content).toEqual(content);
+	});
+
+	it.each([
+		["a pair without an arrow", ":::match\n- a → b\n- c\n:::\n"],
+		["an order with a number twice", ":::match{order=1,1}\n- a → b\n- c → d\n:::\n"],
+		["an order with too few numbers", ":::match{order=1}\n- a → b\n- c → d\n:::\n"],
+		["an order that is no list of numbers", ":::match{order=b,a}\n- a → b\n- c → d\n:::\n"],
+		["other attributes", ":::match{size=large}\n- a → b\n:::\n"],
+		["a numbered list", ":::match\n1. a → b\n:::\n"],
+		["more than a list", ":::match\n- a → b\n\nText\n:::\n"],
+	])("keeps matching pairs with %s as they are", (_, source) => {
+		expect(parseWorksheet(source).content.content![0].type).toBe("raw");
+		expect(roundTrip(source)).toBe(source);
+	});
+
 	it("reads and writes a sticky note with its color and alignment", () => {
 		const source = ":::note{color=pink align=right}\nDenk an die **Einheiten**!\n\nZweite Zeile\n:::\n";
 		const note = parseWorksheet(source).content.content![0];

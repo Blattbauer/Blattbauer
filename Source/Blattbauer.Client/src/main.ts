@@ -1110,6 +1110,7 @@ const blockTemplates: Record<string, JSONContent> = {
 	task: { type: "task", content: [{ type: "paragraph" }] },
 	choice: { type: "task", content: [{ type: "paragraph" }, { type: "choice", content: [{ type: "choiceItem" }] }] },
 	subtasks: { type: "task", content: [{ type: "paragraph" }, { type: "subtasks", content: [{ type: "subtask", content: [{ type: "paragraph" }] }] }] },
+	match: { type: "task", content: [{ type: "paragraph" }, { type: "match", content: [{ type: "matchPair", content: [{ type: "matchLeft" }, { type: "matchRight" }] }] }] },
 	bullets: { type: "bulletList", content: [{ type: "bulletItem" }] },
 	timeline: { type: "timeline", content: [{ type: "timelineEntry", content: [{ type: "timelineTime" }, { type: "timelineText" }] }] },
 	note: { type: "note", content: [{ type: "paragraph" }] },
@@ -1160,6 +1161,7 @@ const commands: Record<string, () => void> = {
 	task: () => insertAfterCurrentBlock(blockTemplates.task),
 	choice: () => insertTaskPart(blockTemplates.choice),
 	subtasks: () => insertTaskPart(blockTemplates.subtasks),
+	match: () => insertTaskPart(blockTemplates.match),
 	lines: () => insertInTaskOrAfter(blockTemplates.lines),
 	exercises: () => insertInTaskOrAfter(blockTemplates.exercises),
 	pagebreak: () => insertAfterCurrentBlock(blockTemplates.pagebreak),
@@ -1192,7 +1194,7 @@ const commands: Record<string, () => void> = {
 		editor.state.doc.descendants(node => {
 			existing.add(node);
 		});
-		const type = cellDepthAtCursor() === undefined ? "image" : "cellImage";
+		const type = cellDepthAtCursor() === undefined && depthOf(editor.state.selection.$from, ["matchLeft", "matchRight"]) === undefined ? "image" : "cellImage";
 		if (type === "image") {
 			insertInTaskOrAfter({ type, attrs: { src: "", alt: "", width: 50 } });
 		} else {

@@ -2386,6 +2386,94 @@ button > .stars {
 	pointer-events: none;
 }
 
+/* Each box takes a row of the same height, so the lines of the solution meet the dots in the middle of the rows. */
+.match {
+	--match-gap: 7rem;
+	--match-dot: 1rem;
+	position: relative;
+	margin: 0.75rem 0;
+}
+
+.match-pairs {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) var(--match-gap) minmax(0, 1fr);
+	grid-auto-rows: 1fr;
+}
+
+.match-pair {
+	display: contents;
+}
+
+.match-left,
+.match-right {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.5rem;
+	margin: 0.35rem 0;
+	padding: 0.4rem 0.75rem;
+	border: 1.5px solid var(--ink);
+	border-radius: 6px;
+	text-align: center;
+	break-inside: avoid;
+}
+
+.match-left {
+	grid-column: 1;
+}
+
+.match-right {
+	grid-column: 3;
+}
+
+.match-content {
+	min-width: 1rem;
+}
+
+.match-left::after,
+.match-right::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	background: var(--ink);
+	print-color-adjust: exact;
+	transform: translateY(-50%);
+}
+
+.match-left::after {
+	right: calc(-1 * var(--match-dot) - 0.25rem);
+}
+
+.match-right::before {
+	left: calc(-1 * var(--match-dot) - 0.25rem);
+}
+
+.match-lines {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(50% - var(--match-gap) / 2 + var(--match-dot));
+	width: calc(var(--match-gap) - 2 * var(--match-dot));
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.match-lines line {
+	stroke: var(--solution);
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+
+[data-mode="worksheet"] .match-lines line {
+	stroke: var(--muted);
+}
+
+
 .block-colors {
 	position: absolute;
 	top: -0.25rem;
@@ -2401,6 +2489,7 @@ button > .stars {
 }
 
 .timeline:hover > .block-colors,
+.match:hover > .block-colors,
 .note:hover > .block-colors,
 .score:hover > .block-colors,
 .block-colors:focus-within {
@@ -6517,6 +6606,7 @@ dialog {
 		fill: none;
 	}
 
+	[data-mode="worksheet"] .match-lines,
 	[data-mode="worksheet"] .maths-hands[data-hidden] {
 		display: none;
 	}
