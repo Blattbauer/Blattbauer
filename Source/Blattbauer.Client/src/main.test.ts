@@ -21,6 +21,8 @@ const url = server.createRepository(repository);
 server.commit(repository, "README.md", "Worksheets\n");
 localStorage.setItem("blattbauer.settings", JSON.stringify({ url, token, name: "Teacher", email: "teacher@example.com" }));
 await import("./main");
+// The history lists its versions only while it shows.
+element("history-menu").dispatchEvent(Object.assign(new Event("beforetoggle"), { newState: "open" }));
 const openingAtStart = "opening" in document.body.dataset;
 afterAll(async () => {
 	// Opening a storage location goes on after its worksheet shows and would otherwise end after jsdom is gone.
@@ -2873,5 +2875,21 @@ describe("new storage location", () => {
 		expect(server.show("fresh", "first-steps.md")).toBe(gettingStarted("en").markdown);
 		expect(document.querySelector("main .ProseMirror")!.textContent).toContain("This worksheet shows you how Blattbauer works");
 		expect(element("start").hidden).toBe(true);
+	});
+
+	it("lists a new version only once the history shows again, as listing a long history after every save takes long", async () => {
+		const menu = element("history-menu");
+		const entries = () => document.querySelectorAll("#history .history-auto").length;
+		await until(() => !("opening" in document.body.dataset) && status() === "Saved on GitHub" && entries() > 0, "the first version");
+		const listed = entries();
+		menu.dispatchEvent(Object.assign(new Event("beforetoggle"), { newState: "closed" }));
+		(document.querySelector("#editor .ProseMirror") as HTMLElement & { editor: Editor }).editor.commands.setContent("<p>Changed.</p>");
+		await until(() => status() === "Saved in this browser", "the save");
+		await saveAndSync();
+
+		expect(entries()).toBe(listed);
+
+		menu.dispatchEvent(Object.assign(new Event("beforetoggle"), { newState: "open" }));
+		await until(() => entries() === listed + 1, "the new version");
 	});
 });

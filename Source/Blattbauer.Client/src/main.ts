@@ -463,23 +463,36 @@ function showInAddress(file: string | undefined, step = false) {
 
 const positionKey = "blattbauer.position";
 
-/** Kept for this tab only, so a reload returns to the same place without the place ending up in shared links. */
+/**
+ * Kept for this tab only, so a reload returns to the same place without the place ending up in shared links.
+ * The place is the block at the top of the window, as the height of the blocks above it is only estimated until they have been in view.
+ */
 function rememberPosition() {
 	if (currentFile) {
 		const { from, to } = editor.state.selection;
-		sessionStorage.setItem(positionKey, JSON.stringify({ file: currentFile, scroll: scrollY, from, to }));
+		const tops = [...editor.view.dom.children].map(block => block.getBoundingClientRect());
+		const block = Math.max(0, tops.findIndex(({ bottom }) => bottom > 0));
+		sessionStorage.setItem(positionKey, JSON.stringify({ file: currentFile, block, offset: -(tops[block]?.top ?? 0), from, to }));
 	}
 }
 
 function restorePosition(file: string) {
-	const position = JSON.parse(sessionStorage.getItem(positionKey) ?? "null") as { file: string; scroll: number; from: number; to: number } | null;
+	const position = JSON.parse(sessionStorage.getItem(positionKey) ?? "null") as { file: string; block: number; offset: number; from: number; to: number } | null;
 	sessionStorage.removeItem(positionKey);
 	if (position?.file !== file) {
 		return;
 	}
 	const size = editor.state.doc.content.size;
 	editor.chain().setTextSelection({ from: Math.min(position.from, size), to: Math.min(position.to, size) }).focus(null, { scrollIntoView: false }).run();
-	requestAnimationFrame(() => scrollTo(0, position.scroll));
+	// Again in the frames after, as the blocks around the place only get their height once they are near the window.
+	const place = (frames: number) => requestAnimationFrame(() => {
+		const block = editor.view.dom.children[position.block];
+		if (block && frames > 0) {
+			scrollTo(0, scrollY + block.getBoundingClientRect().top + position.offset);
+			place(frames - 1);
+		}
+	});
+	place(3);
 }
 
 function fileName(file: string): string {
@@ -532,6 +545,12 @@ async function showHistory() {
 	element("save-named").hidden = !repository || !currentFile;
 	if (!repository || !currentFile) {
 		list.replaceChildren();
+		list.hidden = false;
+		return;
+	}
+	if (!historyOpen) {
+		// Until it is listed again, as it may still list the versions of another worksheet.
+		list.hidden = true;
 		return;
 	}
 	const file = currentFile;
@@ -540,7 +559,13 @@ async function showHistory() {
 		return;
 	}
 	list.replaceChildren();
+	list.hidden = false;
 	historyCounts.disconnect();
+	const days = new Map<string, string>();
+	const day = (date: Date) => {
+		const key = date.toDateString();
+		return days.get(key) ?? days.set(key, dayOf(date)).get(key)!;
+	};
 	/** A named version shows everything since the named version before it; an automatic save only its own step. */
 	const entry = (index: number) => {
 		const version = versions[index];
@@ -557,7 +582,7 @@ async function showHistory() {
 			button.innerHTML = `<svg class="icon"><use href="#i-mark"/></svg>`;
 			button.append(label, count, date);
 		} else {
-			label.textContent = `${dayOf(version.date)}, ${version.date.toLocaleTimeString(undefined, { timeStyle: "short" })}`;
+			label.textContent = `${day(version.date)}, ${timeOfDay.format(version.date)}`;
 			button.append(label, count);
 		}
 		const changes = () => compareWithPrevious(file, version.oid, previous?.oid);
@@ -590,9 +615,11 @@ async function showHistory() {
 		toggle.className = "history-toggle";
 		toggle.textContent = label;
 		const inner = document.createElement("ul");
-		inner.append(...members.map(entry));
 		const changed = shownFirst ? collapsedGroups : expandedGroups;
 		const open = (shown: boolean) => {
+			if (shown && !inner.hasChildNodes()) {
+				inner.append(...members.map(entry));
+			}
 			inner.hidden = !shown;
 			toggle.setAttribute("aria-expanded", String(shown));
 			if (shown !== shownFirst) {
@@ -611,12 +638,12 @@ async function showHistory() {
 	let index = 0;
 	// Saves since the newest named version, or all of them when nothing was named yet, are grouped by day.
 	while (index < versions.length && !versions[index].named) {
-		const day = dayOf(versions[index].date);
+		const first = day(versions[index].date);
 		const members: number[] = [];
-		while (index < versions.length && !versions[index].named && dayOf(versions[index].date) === day) {
+		while (index < versions.length && !versions[index].named && day(versions[index].date) === first) {
 			members.push(index++);
 		}
-		list.append(group(day, `${day} · ${saves(members.length)}`, members, true));
+		list.append(group(first, `${first} · ${saves(members.length)}`, members, true));
 	}
 	while (index < versions.length) {
 		const named = index++;
@@ -631,6 +658,9 @@ async function showHistory() {
 	}
 }
 
+/** A long history takes long to list, so it is listed when it is opened and while it shows, rather than after every save. */
+let historyOpen = false;
+const timeOfDay = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const uncounted = new WeakMap<Element, () => Promise<void>>();
 /** Compares a version only once its entry is scrolled into view, as comparing a long history keeps the browser busy for long. */
 const historyCounts = new IntersectionObserver(entries => {
@@ -1420,8 +1450,9 @@ enableTemplateMenu(figureMenu, figureTemplates.map(({ source, ...template }) => 
 enableTemplateMenu(mathsMenu, mathsTemplates.map(({ kind, data, ...template }) => ({ ...template, preview: renderMaths(kind, data), content: { type: "maths", attrs: { kind, data } } })),
 	"Search, e.g. fraction, clock, number wall", insertInTaskOrAfter);
 
+const formatButtons = document.querySelectorAll<HTMLElement>("[data-format]");
 function showTextStyle() {
-	for (const button of document.querySelectorAll<HTMLElement>("[data-format]")) {
+	for (const button of formatButtons) {
 		button.setAttribute("aria-pressed", String(editor.isActive(button.dataset.format!)));
 	}
 	const size = String(editor.getAttributes("textSize").size ?? "");
@@ -1938,6 +1969,7 @@ const detailsPanel = element("details-panel");
 const detailsButton = element("details-button");
 function toggleDetails(open: boolean) {
 	detailsPanel.hidden = !open;
+	detailsPanel.parentElement!.toggleAttribute("data-details", open);
 	detailsButton.setAttribute("aria-pressed", String(open));
 	localStorage.setItem("blattbauer.details", open ? "open" : "closed");
 }
@@ -2791,6 +2823,10 @@ element("licenses").addEventListener("close", () => {
 	element("show-licenses").focus();
 });
 element("history-menu").addEventListener("toggle", hidePreview);
+element("history-menu").addEventListener("beforetoggle", event => {
+	historyOpen = (event as ToggleEvent).newState === "open";
+	void showHistory();
+});
 element("version-preview-close").addEventListener("click", () => versionDialog.close());
 element("version-preview-restore").addEventListener("click", async () => {
 	versionDialog.close("restore");

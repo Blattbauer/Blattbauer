@@ -1313,7 +1313,7 @@ export function hintNumbers(doc: PmNode): Map<number, { task: number | null; num
 			groups.at(-1)!.hints.push(position);
 			return false;
 		}
-		return true;
+		return !node.isTextblock;
 	});
 	return new Map(groups.flatMap(({ task, hints }) => hints.map((position, index) => [position, { task, number: hints.length > 1 ? index + 1 : null }])));
 }
@@ -1955,7 +1955,7 @@ export const Match = Node.create({
 					if (isMatch(node) && !isMatchOrder(node.attrs.order, node.childCount)) {
 						tr.setNodeMarkup(position, undefined, { ...node.attrs, order: fittedOrder(node.attrs.order, node.childCount) });
 					}
-					return !isMatch(node);
+					return !isMatch(node) && !node.isTextblock;
 				});
 				return tr.docChanged ? tr : null;
 			},
@@ -1974,7 +1974,7 @@ export const Match = Node.create({
 								);
 							});
 						}
-						return !isMatch(node);
+						return !isMatch(node) && !node.isTextblock;
 					});
 					return DecorationSet.create(state.doc, decorations);
 				},
