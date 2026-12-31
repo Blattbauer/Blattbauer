@@ -1411,6 +1411,19 @@ describe("blocks menu", () => {
 		dialog.querySelector<HTMLButtonElement>(".figure-done")!.click();
 	});
 
+	it.each(["ray A 30°", "line A 30°", "ray A B", "line A B"])("names %s from the inspector", written => {
+		editor.commands.setContent([{ type: "figure", attrs: { source: `A = (0, 0)\nB = (4, 0)\n${written} color=red` } }, { type: "paragraph" }]);
+		editor.commands.setNodeSelection(0);
+		const dialog = enlargeFigure();
+		dialog.querySelectorAll<HTMLButtonElement>(".figure-part")[2].click();
+		const input = [...dialog.querySelectorAll<HTMLLabelElement>(".figure-inspector label")].find(label => label.textContent === "Label")!.querySelector("input")!;
+		input.value = "g";
+		input.dispatchEvent(new Event("change"));
+
+		expect(editor.getJSON().content![0].attrs!.source).toBe(`A = (0, 0)\nB = (4, 0)\n${written} "g" color=red`);
+		dialog.querySelector<HTMLButtonElement>(".figure-done")!.click();
+	});
+
 	it("adds a multiple choice after a selected image and starts typing at its question", () => {
 		editor.commands.setContent([{ type: "image", attrs: { src: "/images/a.png", alt: "", width: 50 } }]);
 		editor.commands.setNodeSelection(0);

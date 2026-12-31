@@ -1,7 +1,7 @@
 import { Node, type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { language, t } from "../i18n";
-import { addLines, angleAt, angleSpan, axisNumber, clock, colors, directionOf, editLine, inUnits, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, timeUnit, turnRay, valueOf, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
+import { addLines, angleAt, angleSpan, axisNumber, clock, colors, directionOf, editLine, inUnits, labelledStretch, linesOf, movePoint, nextPointName, parseFigure, removeLines, renderFigure, stretchSegment, timeUnit, turnRay, valueOf, withOption, withQuoted, type Figure as FigureModel, type Shape } from "./figure";
 import type { ChartType } from "./chart";
 import { icon as iconOf, trackPointer } from "./dom";
 import { element, textHelp } from "./figure-help";
@@ -23,7 +23,7 @@ const tools: { tool: Tool; label: string; icon: string }[] = [
 
 /** What to click next, by tool and by how many points were clicked already. */
 const hints: Record<Tool, string[]> = {
-	select: ["Drag points, ray ends and labels of segments. Click a part to change it."],
+	select: ["Drag points, ray ends and labels of segments, rays and lines. Click a part to change it."],
 	point: ["Click where the point goes."],
 	segment: ["Click the start of the segment.", "Click the end of the segment."],
 	ray: ["Click the start of the ray.", "Click where the ray points."],
@@ -135,9 +135,9 @@ function describe(figure: FigureModel, shape: Shape): { icon: string; name: stri
 		case "segment":
 			return { icon: "segment", name: t("Segment {name}", { name: shape.from + shape.to }), note: shape.label };
 		case "ray":
-			return { icon: "ray", name: t("Ray from {name}", { name: shape.from }), note: through(shape.toward) };
+			return { icon: "ray", name: t("Ray from {name}", { name: shape.from }), note: shape.label || through(shape.toward) };
 		case "line":
-			return { icon: "line", name: t("Straight line through {name}", { name: shape.from }), note: through(shape.toward) };
+			return { icon: "line", name: t("Straight line through {name}", { name: shape.from }), note: shape.label || through(shape.toward) };
 		case "polygon":
 			return { icon: "polygon", name: t(shape.points.length === 3 ? "Triangle {name}" : "Polygon {name}", { name: shape.points.join("") }), note: "" };
 		case "circle":
@@ -470,26 +470,27 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 				}
 				select.addEventListener("change", () => change(tokens => withOption(tokens, "label", select.value || undefined)));
 			}
-		} else if (shape?.kind === "segment" || shape?.kind === "vector") {
+		} else if (shape?.kind === "segment" || shape?.kind === "ray" || shape?.kind === "line" || shape?.kind === "vector") {
 			if (shape.kind === "segment") {
 				const from = figure.points.get(shape.from)!;
 				const to = figure.points.get(shape.to)!;
 				box.append(field(t("Length in cm"), String(round(Math.hypot(to.x - from.x, to.y - from.y))), value => Number(value) > 0 && commit(stretchSegment(source, figure, line, Number(value))), { type: "number" }));
+			} else if (shape.kind !== "vector" && "degrees" in shape.toward) {
+				const { degrees } = shape.toward;
+				const pair = box.appendChild(element("div", "pair"));
+				pair.append(
+					field(t("Direction in degrees"), String(degrees), value => commit(turnRay(source, figure, line, round(Number(value) || 0), shape.length)), { type: "number" }),
+					field(t("Length in cm"), String(shape.length), value => commit(turnRay(source, figure, line, degrees, Math.max(0.5, round(Number(value) || 0)))), { type: "number" }),
+				);
 			}
 			box.append(field(t("Label"), shape.label, value => change(tokens => withQuoted(tokens, value || undefined))));
-			if (shape.kind === "segment" && shape.labelOffset) {
+			if (shape.kind !== "vector" && shape.labelOffset) {
 				box.append(button("", t("Place the label automatically"), () => change(tokens => withOption(tokens, "label-offset", undefined))));
 				box.lastElementChild!.textContent = t("Place the label automatically");
 			}
 			if (shape.kind === "segment") {
 				box.append(endsChoice(shape.ends ?? "", ends => change(tokens => withOption(tokens, "ends", ends || undefined))));
 			}
-		} else if ((shape?.kind === "ray" || shape?.kind === "line") && "degrees" in shape.toward) {
-			const pair = box.appendChild(element("div", "pair"));
-			pair.append(
-				field(t("Direction in degrees"), String(shape.toward.degrees), value => commit(turnRay(source, figure, line, round(Number(value) || 0), shape.length)), { type: "number" }),
-				field(t("Length in cm"), String(shape.length), value => commit(turnRay(source, figure, line, (shape.toward as { degrees: number }).degrees, Math.max(0.5, round(Number(value) || 0)))), { type: "number" }),
-			);
 		} else if (shape?.kind === "circle" || shape?.kind === "arc") {
 			box.append(field(t("Radius in centimetres"), String(shape.radius), value => change(tokens => tokens.map((token, index) => index === 2 && Number(value) > 0 ? String(round(Number(value))) : token)), { type: "number" }));
 		} else if (shape?.kind === "text") {
@@ -667,17 +668,16 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}
 	};
 
-	/** Moves the label of a segment away from where it is placed automatically, or chooses the segment when it is only clicked. */
+	/** Moves the label of a segment, ray or line away from where it is placed automatically, or chooses its element when it is only clicked. */
 	const dragLabel = (label: SVGElement, toCm: (event: PointerEvent) => { x: number; y: number }, grabbed: { x: number; y: number }) => {
 		const original = source;
 		const line = Number(label.dataset.line);
 		const figure = parseFigure(original);
 		const shape = figure.shapes.find(candidate => candidate.line === line);
-		if (shape?.kind !== "segment") {
+		if (shape?.kind !== "segment" && shape?.kind !== "ray" && shape?.kind !== "line") {
 			return;
 		}
-		const a = figure.points.get(shape.from)!;
-		const b = figure.points.get(shape.to)!;
+		const [a, b] = labelledStretch(figure, shape);
 		const [x, y] = (label.getAttribute("x") !== null
 			? [label.getAttribute("x"), label.getAttribute("y")]
 			: /translate\((\S+) (\S+)\)/.exec(label.getAttribute("transform") ?? "")!.slice(1)).map(Number);

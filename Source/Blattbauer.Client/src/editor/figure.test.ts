@@ -261,6 +261,22 @@ describe("figures", () => {
 		expect(renderFigure(figure, { handles: true })).toContain('class="figure-label" data-line="2" data-movable>');
 	});
 
+	it("labels rays and straight lines beside them, clear of their point, and moves the label from the middle of that stretch", () => {
+		const source = "A = (0, 0)\nB = (3, 0) hidden\n";
+		const figure = parseFigure(`${source}ray A 0° "r" length=4 label-offset=0.5,-1\nline A B "g" label-offset=0,1`);
+
+		expect(figure.errors).toEqual([]);
+		expect(renderFigure(figure)).toContain('<text x="2.5" y="1" class="figure-label" data-line="2">r</text>');
+		expect(renderFigure(figure), "a line through B reaches 1 cm beyond it").toContain('<text x="2" y="-1" class="figure-label" data-line="3">g</text>');
+		expect(renderFigure(parseFigure(source + "line A B")), "without a name there is no label").not.toContain("figure-label");
+		for (let degrees = 0; degrees < 360; degrees += 5) {
+			const label = place(renderFigure(parseFigure(`A = (0, 0)\nline A ${degrees}° "g"`)), "figure-label", "g");
+			const [x, y] = [Math.cos(degrees * Math.PI / 180), Math.sin(degrees * Math.PI / 180)];
+			expect(x * label.y - y * label.x, `the label stays on the left of the line at ${degrees}°`).toBeGreaterThan(0);
+			expect(Math.hypot(label.x, label.y), "the label keeps clear of the point").toBeGreaterThan(0.6);
+		}
+	});
+
 	it("fills polygons and circles under their outline, and names an unknown fill", () => {
 		const figure = parseFigure("A = (0, 0)\nB = (2, 0)\nC = (1, 2)\ntriangle A B C fill=green color=red\ncircle A 1 fill=blue\npolygon A B C fill=yellow");
 		const svg = renderFigure(figure);

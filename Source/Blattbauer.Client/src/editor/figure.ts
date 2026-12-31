@@ -6,7 +6,7 @@ import { katexOptions } from "./math-field";
 
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
- * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `label-offset=0.5,-1` with its label moved that far from the middle of the segment, `ray S 65°`, `line S 30°`, `triangle A B C sides`, `polygon A B C D`,
+ * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `label-offset=0.5,-1` with its label moved that far from the middle of the segment, `ray S 65° "g"`, `line S 30° "g"`, whose labels move the same way, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
  * `size 75%` to print the drawing at that size, with its labels and lines as they are,
  * `numberline x=0..10`, whose points are marked across it and take a text below like `value="2.5"`, or in clock times `numberline x=14:00..16:00`,
@@ -51,9 +51,11 @@ export interface Point {
 
 type Direction = { point: string } | { degrees: number };
 
+type Labelled = { label: string; labelOffset?: { x: number; y: number } };
+
 type ShapeData =
-	| { kind: "segment"; from: string; to: string; label: string; ends?: SegmentEnds; labelOffset?: { x: number; y: number } }
-	| { kind: "ray" | "line"; from: string; toward: Direction; length: number }
+	| { kind: "segment"; from: string; to: string; ends?: SegmentEnds } & Labelled
+	| { kind: "ray" | "line"; from: string; toward: Direction; length: number } & Labelled
 	| { kind: "polygon"; points: string[]; sides: boolean; fill?: string }
 	| { kind: "circle"; center: string; radius: number; fill?: string }
 	| { kind: "arc"; center: string; radius: number; from: Direction; to: Direction }
@@ -159,6 +161,13 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 		}
 		return value;
 	};
+	const labelled = (): Labelled => {
+		const offset = option("label-offset")?.split(",").map(Number);
+		if (offset && (offset.length !== 2 || !offset.every(Number.isFinite))) {
+			throw new Error(t("Write the label offset like label-offset=0.5,-1"));
+		}
+		return { label: quoted ?? "", labelOffset: offset && { x: offset[0], y: offset[1] } };
+	};
 	const [command, ...rest] = words;
 	if (tokens[1]?.word === "=" && tokens[2]?.pair !== undefined) {
 		if (!/^[A-Za-z][A-Za-z0-9']*$/.test(command)) {
@@ -202,16 +211,12 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			if (ends !== undefined && !segmentEnds.includes(ends as SegmentEnds)) {
 				throw new Error(t("Unknown ends {name}", { name: ends }));
 			}
-			const offset = option("label-offset")?.split(",").map(Number);
-			if (offset && (offset.length !== 2 || !offset.every(Number.isFinite))) {
-				throw new Error(t("Write the label offset like label-offset=0.5,-1"));
-			}
-			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), label: quoted ?? "", ends: ends as SegmentEnds | undefined, labelOffset: offset && { x: offset[0], y: offset[1] } });
+			add({ kind: "segment", from: point(rest[0]), to: point(rest[1]), ends: ends as SegmentEnds | undefined, ...labelled() });
 			return;
 		}
 		case "ray":
 		case "line":
-			add({ kind: command, from: point(rest[0]), toward: direction(rest[1]), length: number(option("length"), defaultLength) });
+			add({ kind: command, from: point(rest[0]), toward: direction(rest[1]), length: number(option("length"), defaultLength), ...labelled() });
 			return;
 		case "triangle":
 		case "polygon": {
@@ -561,6 +566,18 @@ export function stretchSegment(source: string, figure: Figure, line: number, len
 	return movePoint(source, segment.to, end.x, end.y, figure.time);
 }
 
+/** The stretch a label stands beside: a whole segment or ray, or a straight line from its point onwards, so the label keeps clear of the name of that point. */
+export function labelledStretch(figure: Figure, shape: Extract<Shape, { kind: "segment" | "ray" | "line" }>): [{ x: number; y: number }, { x: number; y: number }] {
+	const from = figure.points.get(shape.from)!;
+	if (shape.kind === "segment") {
+		return [from, figure.points.get(shape.to)!];
+	}
+	const direction = unit(directionTo(figure, from, shape.toward));
+	const through = "point" in shape.toward ? figure.points.get(shape.toward.point)! : undefined;
+	const reach = through ? Math.hypot(through.x - from.x, through.y - from.y) + 1 : shape.length;
+	return [from, { x: from.x + direction.x * reach, y: from.y + direction.y * reach }];
+}
+
 /** Where an angle starts and how wide it is, in degrees counterclockwise. */
 export function angleSpan(figure: Figure, shape: Extract<Shape, { kind: "angle" }>): { from: number; span: number } {
 	const vertex = figure.points.get(shape.vertex)!;
@@ -777,6 +794,16 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 	const used = new Set<string>();
 	const arcsAt = new Map<string, number>();
 	const charts = new Map<Chart, ReturnType<typeof chartMarks>>();
+	const movableLabel = ({ label, labelOffset: offset }: Labelled, a: { x: number; y: number }, b: { x: number; y: number }) => {
+		if (label && offset) {
+			text(label, "figure-label", () => [{ x: (a.x + b.x) / 2 + offset.x, y: (a.y + b.y) / 2 + offset.y }], false, true);
+		} else if (label) {
+			const normal = across(a, b);
+			/** The tolerance keeps the label of a ray from the only point on one side while the ray turns. */
+			const side = normal.x * ((a.x + b.x) / 2 - centre.x) + normal.y * ((a.y + b.y) / 2 - centre.y) < -1e-9 ? -1 : 1;
+			text(label, "figure-label", (w, h) => besideOffMiddle(a, b, side, w, h), false, true);
+		}
+	};
 	/** Draws a part of a chart; a part only in the solution of an entry that is not is wrapped in a group of its own. */
 	const mark = (drawn: Mark) => {
 		const apart = "solution" in drawn && drawn.solution && !solutionOnly;
@@ -843,25 +870,16 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				push(shape.from, directionOf(a, b));
 				push(shape.to, directionOf(b, a));
 				used.add(shape.from).add(shape.to);
-				const offset = shape.labelOffset;
-				if (shape.label && offset) {
-					text(shape.label, "figure-label", () => [{ x: (a.x + b.x) / 2 + offset.x, y: (a.y + b.y) / 2 + offset.y }], false, true);
-				} else if (shape.label) {
-					const normal = across(a, b);
-					const side = normal.x * ((a.x + b.x) / 2 - centre.x) + normal.y * ((a.y + b.y) / 2 - centre.y) < 0 ? -1 : 1;
-					text(shape.label, "figure-label", (w, h) => besideOffMiddle(a, b, side, w, h), false, true);
-				}
+				movableLabel(shape, a, b);
 				break;
 			}
 			case "ray":
 			case "line": {
-				const from = at(shape.from);
-				const degrees = along(from, shape.toward);
-				const direction = unit(degrees);
-				const reach = "point" in shape.toward ? Math.hypot(at(shape.toward.point).x - from.x, at(shape.toward.point).y - from.y) + 1 : shape.length;
-				const end = { x: from.x + direction.x * reach, y: from.y + direction.y * reach };
-				const start = shape.kind === "line" ? { x: from.x - direction.x * reach, y: from.y - direction.y * reach } : from;
+				const [from, end] = labelledStretch(figure, shape);
+				const degrees = along(at(shape.from), shape.toward);
+				const start = shape.kind === "line" ? { x: 2 * from.x - end.x, y: 2 * from.y - end.y } : from;
 				line(start, end);
+				movableLabel(shape, from, end);
 				if (options.handles && "degrees" in shape.toward) {
 					ends.push(...handle(" figure-end", `data-line="${shape.line}"`, end, figure.size));
 				}

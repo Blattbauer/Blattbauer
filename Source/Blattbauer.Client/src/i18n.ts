@@ -419,7 +419,7 @@ const german: Record<string, string> = {
 	"Radius in centimetres": "Radius in Zentimetern",
 	"Measured: {size}": "Gemessen: {size}",
 	"In the solution": "In der Lösung",
-	"Drag points, ray ends and labels of segments. Click a part to change it.": "Ziehe Punkte, Strahlenden und Beschriftungen von Strecken. Klicke einen Teil an, um ihn zu ändern.",
+	"Drag points, ray ends and labels of segments, rays and lines. Click a part to change it.": "Ziehe Punkte, Strahlenden und Beschriftungen von Strecken, Strahlen und Geraden. Klicke einen Teil an, um ihn zu ändern.",
 	"Click where the point goes.": "Klicke, wo der Punkt hinkommt.",
 	"Click the start of the segment.": "Klicke den Anfang der Strecke an.",
 	"Click the end of the segment.": "Klicke das Ende der Strecke an.",
