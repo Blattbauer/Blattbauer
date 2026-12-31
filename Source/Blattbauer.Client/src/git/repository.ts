@@ -1,6 +1,6 @@
 import LightningFS from "@isomorphic-git/lightning-fs";
 import { Buffer } from "buffer";
-import git, { Errors } from "isomorphic-git";
+import git, { Errors, type ReadTreeResult, type TreeEntry } from "isomorphic-git";
 import http from "isomorphic-git/http/web";
 import { packageFile } from "../package";
 
@@ -32,6 +32,21 @@ export interface Version {
 	named: boolean;
 }
 
+type Change = "added" | "changed" | "removed";
+
+/** A commit with the files it changed, which never change, so it is read and compared with its parents only once. */
+interface Commit {
+	oid: string;
+	tree: string;
+	parents: string[];
+	message: string;
+	/** When it was made and when it was committed, in seconds. */
+	time: number;
+	committed: number;
+	/** The files that differ from every parent, so a merge does not repeat the changes of the commits it merges. */
+	changes: Record<string, Change>;
+}
+
 /** Marks a named version of a worksheet, so it is known as one even when autosave had already committed all of its changes. */
 const namedTrailer = "Blattbauer-Version";
 
@@ -47,8 +62,8 @@ const isWorksheet = (file: string) => {
 };
 /** Stands for the repository address while the worksheets are kept only in this browser, which settings without an address ask for. */
 const browserOnly = "browser-only";
-/** When each file was last committed, as of a commit, kept apart from the worksheets in the Git folder. */
-const knownChanges = `${dir}/.git/blattbauer-changes.json`;
+/** The commits read so far, kept apart from the worksheets in the Git folder. */
+const knownCommits = `${dir}/.git/blattbauer-commits.json`;
 const corsProxy = `${location.origin}/git-proxy`;
 
 const authorization = (token: string): Record<string, string> =>
@@ -61,15 +76,21 @@ export class Repository {
 		return this.fs.promises;
 	}
 
+	private readonly cache = {};
+
+	/** Every Git command shares the cache, as each would otherwise read and check the whole pack of the history again for every object. */
+	private get local() {
+		return { fs: this.fs, dir, cache: this.cache };
+	}
+
 	/**
 	 * Sends the token with every request in its own header, which the Git proxy passes on as `Authorization`.
 	 * IIS on the hosting checks every `Authorization` header against its own accounts and answers with a 401 and a browser login prompt.
 	 */
 	private get remote() {
 		return {
-			fs: this.fs,
+			...this.local,
 			http,
-			dir,
 			corsProxy,
 			headers: authorization(this.settings.token),
 		};
@@ -104,6 +125,7 @@ export class Repository {
 		const repository = new Repository(fs, settings);
 		const url = await repository.config("blattbauer.url");
 		if (url === (settings.url || browserOnly)) {
+			await repository.removeRepeatedPacks();
 			return repository;
 		}
 		if (url === browserOnly && await Repository.isEmpty(settings)) {
@@ -130,7 +152,8 @@ export class Repository {
 			return repository;
 		}
 		try {
-			await git.clone({ ...repository.remote, url: settings.url, singleBranch: true });
+			// With a cache of its own, as a failed clone is wiped again.
+			await git.clone({ ...repository.remote, cache: {}, url: settings.url, singleBranch: true });
 		} catch (error) {
 			await wipe();
 			if (!(error instanceof Errors.NotFoundError) && !(error instanceof Errors.EmptyServerResponseError)) {
@@ -158,6 +181,28 @@ export class Repository {
 		await git.setConfig({ fs, dir, path: "blattbauer.url", value: settings.url });
 		await Repository.wipe(carried.fs, carriedName);
 		return repository;
+	}
+
+	/** Earlier versions kept the whole history again with every change, so removes the packs whose objects are all in a larger one too. */
+	private async removeRepeatedPacks() {
+		const folder = `${dir}/.git/objects/pack`;
+		const packs = (await this.pfs.readdir(folder).catch(() => [])).filter(file => file.endsWith(".idx")).map(file => `${folder}/${file.slice(0, -".idx".length)}`);
+		if (packs.length < 2) {
+			return;
+		}
+		const sizes = new Map(await Promise.all(packs.map(async pack => [pack, (await this.pfs.stat(`${pack}.idx`)).size] as const)));
+		const kept: Set<string>[] = [];
+		for (const pack of packs.sort((a, b) => sizes.get(b)! - sizes.get(a)!)) {
+			// The index has the number of objects at byte 1028, followed by their ids of 20 bytes each.
+			const index = Buffer.from(await this.pfs.readFile(`${pack}.idx`) as Uint8Array);
+			const oids = Array.from({ length: index.readUInt32BE(1028) }, (_, object) => index.toString("latin1", 1032 + object * 20, 1052 + object * 20));
+			if (kept.some(larger => oids.every(oid => larger.has(oid)))) {
+				await this.pfs.unlink(`${pack}.idx`);
+				await this.pfs.unlink(`${pack}.pack`);
+			} else {
+				kept.push(new Set(oids));
+			}
+		}
 	}
 
 	/** Empties a file system and waits until it is done, which the file system finishes before its next operation. */
@@ -205,7 +250,7 @@ export class Repository {
 
 	private async config(path: string): Promise<string | undefined> {
 		try {
-			return await git.getConfig({ fs: this.fs, dir, path });
+			return await git.getConfig({ ...this.local, path });
 		} catch {
 			return undefined;
 		}
@@ -265,15 +310,10 @@ export class Repository {
 		}
 	}
 
-	/** The image from the latest commit that has it; its name stands for its content. */
+	/** The image from the latest commit that added it; its name stands for its content. */
 	private async removedImage(file: string): Promise<Uint8Array | undefined> {
-		for (const { oid } of await git.log({ fs: this.fs, dir, filepath: file, force: true }).catch(() => [])) {
-			const blob = await git.readBlob({ fs: this.fs, dir, oid, filepath: file }).then(({ blob }) => blob, () => undefined);
-			if (blob) {
-				return blob;
-			}
-		}
-		return undefined;
+		const commit = (await this.commits()).find(({ changes }) => changes[file] === "added");
+		return commit && (await git.readBlob({ ...this.local, oid: commit.oid, filepath: file })).blob;
 	}
 
 	/** Writes back an image removed as unused. */
@@ -300,7 +340,7 @@ export class Repository {
 		for (const image of [...used].filter(image => !present.has(image))) {
 			await this.restoreImage(image);
 		}
-		const committed = (await git.listFiles({ fs: this.fs, dir, ref: "HEAD" }).catch(() => [])).filter(file => file.startsWith("images/"));
+		const committed = (await git.listFiles({ ...this.local, ref: "HEAD" }).catch(() => [])).filter(file => file.startsWith("images/"));
 		for (const image of committed.filter(image => !used.has(image))) {
 			await this.pfs.unlink(`${dir}/${image}`).catch(() => undefined);
 		}
@@ -335,133 +375,109 @@ export class Repository {
 	/** Returns whether there was anything to commit. A version named for a worksheet is committed even without changes. */
 	async commit(message: string, namedFor?: string): Promise<boolean> {
 		await this.tidyImages();
-		const changed = (await git.statusMatrix({ fs: this.fs, dir }))
+		const changed = (await git.statusMatrix(this.local))
 			.filter(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
 		if (changed.length === 0 && !namedFor) {
 			return false;
 		}
 		for (const [file, , workdir] of changed) {
 			if (workdir === 0) {
-				await git.remove({ fs: this.fs, dir, filepath: file });
+				await git.remove({ ...this.local, filepath: file });
 			} else {
-				await git.add({ fs: this.fs, dir, filepath: file });
+				await git.add({ ...this.local, filepath: file });
 			}
 		}
-		await git.commit({ fs: this.fs, dir, message: namedFor ? `${message}\n\n${namedTrailer}: ${namedFor}\n` : message, author: this.author });
+		await git.commit({ ...this.local, message: namedFor ? `${message}\n\n${namedTrailer}: ${namedFor}\n` : message, author: this.author });
 		return true;
 	}
 
 	async history(file: string): Promise<Version[]> {
-		try {
-			const changes = new Set((await git.log({ fs: this.fs, dir, filepath: file, force: true })).map(({ oid }) => oid));
-			return (await git.log({ fs: this.fs, dir }))
-				.filter(({ oid, commit }) => changes.has(oid) || namedFile(commit.message) === file)
-				.map(({ oid, commit }) => ({
-					oid,
-					message: commit.message.trim().split("\n")[0],
-					date: new Date(commit.author.timestamp * 1000),
-					named: namedFile(commit.message) === file,
-				}));
-		} catch (error) {
-			if (error instanceof Errors.NotFoundError) {
-				return [];
-			}
-			throw error;
-		}
+		return (await this.commits())
+			.filter(({ changes, message }) => (changes[file] && changes[file] !== "removed") || namedFile(message) === file)
+			.map(({ oid, message, time }) => ({
+				oid,
+				message: message.trim().split("\n")[0],
+				date: new Date(time * 1000),
+				named: namedFile(message) === file,
+			}));
 	}
 
-	/**
-	 * Finds when each file was last committed by comparing every commit's tree with its parent's, in one pass over the history.
-	 * Keeps the result with the copy in this browser, so later calls, also after a reload, only look at the commits since.
-	 */
+	/** Finds when each file was last committed. */
 	async lastChanges(): Promise<Map<string, Date>> {
-		const known = this.known ??= await this.pfs.readFile(knownChanges, { encoding: "utf8" }).then(text => {
-			const { head, dates } = JSON.parse(text as string) as { head: string; dates: Record<string, number> };
-			return { head, dates: new Map(Object.entries(dates).map(([file, time]) => [file, new Date(time)])) };
-		}, () => ({ head: "", dates: new Map<string, Date>() }));
-		const commits = await this.commits();
-		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
 		const dates = new Map<string, Date>();
-		for (const { oid, commit } of commits) {
-			if (oid === known.head) {
-				for (const [file, date] of known.dates) {
-					if (!dates.has(file)) {
-						dates.set(file, date);
-					}
+		for (const { time, changes } of await this.commits()) {
+			for (const [file, change] of Object.entries(changes)) {
+				if (change !== "removed" && !dates.has(file)) {
+					dates.set(file, new Date(time * 1000));
 				}
-				break;
 			}
-			await this.compareTrees(commit.tree, trees.get(commit.parent[0]), "", new Date(commit.author.timestamp * 1000), dates);
-		}
-		const head = commits[0]?.oid ?? "";
-		this.known = { head, dates };
-		if (head !== known.head) {
-			await this.pfs.writeFile(knownChanges, JSON.stringify({ head, dates: Object.fromEntries([...dates].map(([file, date]) => [file, date.getTime()])) }), { encoding: "utf8", mode: 0o666 });
 		}
 		return dates;
 	}
 
-	private known?: { head: string; dates: Map<string, Date> };
+	private known?: Map<string, Commit>;
+	private walking: Promise<unknown> = Promise.resolve();
 
-	/** The commits newest first, none before the first commit. */
-	private async commits() {
-		return await git.log({ fs: this.fs, dir }).catch(error => {
-			if (error instanceof Errors.NotFoundError) {
-				return [];
-			}
-			throw error;
-		});
+	/** The commits newest first, none before the first commit. Calls wait for each other, so none reads the commits another is reading already. */
+	private commits(): Promise<Commit[]> {
+		const commits = this.walking.then(() => this.walkCommits());
+		this.walking = commits.catch(() => undefined);
+		return commits;
 	}
 
-	private async compareTrees(tree: string, parent: string | undefined, prefix: string, date: Date, dates: Map<string, Date>) {
-		const before = new Map(parent ? (await git.readTree({ fs: this.fs, dir, oid: parent })).tree.map(entry => [entry.path, entry]) : []);
-		for (const entry of (await git.readTree({ fs: this.fs, dir, oid: tree })).tree) {
-			const old = before.get(entry.path);
-			const path = prefix + entry.path;
-			if (old?.oid === entry.oid) {
-				continue;
+	/** Keeps the commits with the copy in this browser, so later calls, also after a reload, only read those made since. */
+	private async walkCommits(): Promise<Commit[]> {
+		const known = this.known ??= await this.pfs.readFile(knownCommits, { encoding: "utf8" })
+			.then(text => new Map((JSON.parse(text as string) as Commit[]).map(commit => [commit.oid, commit])))
+			.catch(() => new Map<string, Commit>());
+		const added = new Map<string, Commit>();
+		const read = async (oid: string) => {
+			const found = known.get(oid);
+			if (found) {
+				return found;
 			}
-			if (entry.type === "tree") {
-				await this.compareTrees(entry.oid, old?.type === "tree" ? old.oid : undefined, `${path}/`, date, dates);
-			} else if (!dates.has(path)) {
-				dates.set(path, date);
+			const { commit: { tree, parent, message, author, committer } } = await git.readCommit({ ...this.local, oid });
+			const commit: Commit = { oid, tree, parents: parent, message, time: author.timestamp, committed: committer.timestamp, changes: {} };
+			added.set(oid, commit);
+			return commit;
+		};
+		const head = await this.resolve("HEAD");
+		const commits = new Map<string, Commit>();
+		const tips = head ? [await read(head)] : [];
+		const scheduled = new Set([head]);
+		while (tips.length > 0) {
+			const commit = tips.pop()!;
+			commits.set(commit.oid, commit);
+			for (const parent of commit.parents.filter(oid => !scheduled.has(oid))) {
+				scheduled.add(parent);
+				tips.unshift(await read(parent));
 			}
+			tips.sort((a, b) => a.committed - b.committed);
 		}
-	}
-
-	/**
-	 * Lists the worksheets deleted and not brought back, the latest deletion first, each with the commit that still has it.
-	 * Renaming or moving a worksheet also removes it, but adds another in the same commit, so such commits do not count.
-	 * Merges only repeat the changes of the commits they merge, so they are left out.
-	 */
-	async deletedWorksheets(): Promise<{ file: string; version: string; date: Date }[]> {
-		const commits = await this.commits();
-		const trees = new Map(commits.map(({ oid, commit }) => [oid, commit.tree]));
-		const existing = new Set(await this.listWorksheets());
-		const deleted = new Map<string, { file: string; version: string; date: Date }>();
-		const counts = (file: string) => isWorksheet(file) && !file.split("/").some(name => name.startsWith("."));
-		for (const { commit } of commits) {
-			const [parent] = commit.parent;
-			if (commit.parent.length !== 1 || !trees.has(parent)) {
-				continue;
+		if (added.size > 0) {
+			const trees = new Map<string, Promise<ReadTreeResult>>();
+			for (const commit of added.values()) {
+				const parents = commit.parents.length > 0 ? commit.parents.map(parent => commits.get(parent)!.tree) : [undefined];
+				const [first, ...others] = await Promise.all(parents.map(parent => this.compareTrees(commit.tree, parent, trees)));
+				commit.changes = Object.fromEntries([...first].filter(([file]) => others.every(other => other.has(file))));
 			}
-			const removed: string[] = [];
-			const added: string[] = [];
-			await this.compareFiles(commit.tree, trees.get(parent), "", removed, added);
-			if (added.some(counts)) {
-				continue;
-			}
-			for (const file of removed.filter(counts)) {
-				if (!existing.has(file) && !deleted.has(file)) {
-					deleted.set(file, { file, version: parent, date: new Date(commit.author.timestamp * 1000) });
-				}
-			}
+			added.forEach((commit, oid) => known.set(oid, commit));
+			await this.pfs.writeFile(knownCommits, JSON.stringify([...known.values()]), { encoding: "utf8", mode: 0o666 });
 		}
-		return [...deleted.values()];
+		return [...commits.values()];
 	}
 
-	private async compareFiles(tree: string | undefined, parent: string | undefined, prefix: string, removed: string[], added: string[]) {
-		const entries = async (oid: string | undefined) => new Map(oid ? (await git.readTree({ fs: this.fs, dir, oid })).tree.map(entry => [entry.path, entry]) : []);
+	/** The files that differ between two trees. Successive commits share most of their trees, so `trees` keeps those read already. */
+	private async compareTrees(tree: string | undefined, parent: string | undefined, trees: Map<string, Promise<ReadTreeResult>>, changes = new Map<string, Change>(), prefix = "") {
+		const entries = async (oid: string | undefined) => {
+			if (!oid) {
+				return new Map<string, TreeEntry>();
+			}
+			if (!trees.has(oid)) {
+				trees.set(oid, git.readTree({ ...this.local, oid }));
+			}
+			return new Map((await trees.get(oid)!).tree.map(entry => [entry.path, entry]));
+		};
 		const after = await entries(tree);
 		const before = await entries(parent);
 		for (const path of new Set([...after.keys(), ...before.keys()])) {
@@ -471,20 +487,43 @@ export class Repository {
 				continue;
 			}
 			if (now?.type === "tree" || old?.type === "tree") {
-				await this.compareFiles(now?.type === "tree" ? now.oid : undefined, old?.type === "tree" ? old.oid : undefined, `${prefix}${path}/`, removed, added);
+				await this.compareTrees(now?.type === "tree" ? now.oid : undefined, old?.type === "tree" ? old.oid : undefined, trees, changes, `${prefix}${path}/`);
 			}
-			if (now?.type === "blob" && old?.type !== "blob") {
-				added.push(prefix + path);
-			} else if (old?.type === "blob" && now?.type !== "blob") {
-				removed.push(prefix + path);
+			const isFile = now?.type === "blob";
+			const wasFile = old?.type === "blob";
+			if (isFile || wasFile) {
+				changes.set(prefix + path, !wasFile ? "added" : isFile ? "changed" : "removed");
 			}
 		}
+		return changes;
+	}
+
+	/**
+	 * Lists the worksheets deleted and not brought back, the latest deletion first, each with the commit that still has it.
+	 * Renaming or moving a worksheet also removes it, but adds another in the same commit, so such commits do not count.
+	 * Merges only repeat the changes of the commits they merge, so they are left out.
+	 */
+	async deletedWorksheets(): Promise<{ file: string; version: string; date: Date }[]> {
+		const existing = new Set(await this.listWorksheets());
+		const deleted = new Map<string, { file: string; version: string; date: Date }>();
+		for (const { parents, time, changes } of await this.commits()) {
+			const files = Object.entries(changes).filter(([file]) => isWorksheet(file) && !file.split("/").some(name => name.startsWith(".")));
+			if (parents.length !== 1 || files.some(([, change]) => change === "added")) {
+				continue;
+			}
+			for (const [file, change] of files) {
+				if (change === "removed" && !existing.has(file) && !deleted.has(file)) {
+					deleted.set(file, { file, version: parents[0], date: new Date(time * 1000) });
+				}
+			}
+		}
+		return [...deleted.values()];
 	}
 
 	/** A version without the file, such as one read while the worksheet is deleted and brought back, reads as empty, so showing the history never fails the sync. */
 	async readVersion(oid: string, file: string): Promise<string> {
 		try {
-			const { blob } = await git.readBlob({ fs: this.fs, dir, oid, filepath: file });
+			const { blob } = await git.readBlob({ ...this.local, oid, filepath: file });
 			return new TextDecoder().decode(blob);
 		} catch (error) {
 			if (error instanceof Errors.NotFoundError) {
@@ -499,10 +538,11 @@ export class Repository {
 	 * Fetches and merges separately, because `pull` fails on a repository without any commits.
 	 */
 	async sync(): Promise<void> {
-		const ref = await git.currentBranch({ fs: this.fs, dir }) ?? "main";
+		const ref = await git.currentBranch(this.local) ?? "main";
 		let fetched: { fetchHead: string | null; fetchHeadDescription: string | null } = { fetchHead: null, fetchHeadDescription: null };
 		try {
-			fetched = await git.fetch({ ...this.remote, ref, singleBranch: true });
+			// Names the commit GitHub had last, as it does not know a new local one and would answer that with the whole history.
+			fetched = await git.fetch({ ...this.remote, ref: `refs/remotes/origin/${ref}`, remoteRef: ref, singleBranch: true });
 		} catch (error) {
 			const remoteIsEmpty = error instanceof Errors.NotFoundError || error instanceof Errors.EmptyServerResponseError;
 			if (!remoteIsEmpty) {
@@ -510,8 +550,8 @@ export class Repository {
 			}
 		}
 		if (fetched.fetchHead) {
-			await git.merge({ fs: this.fs, dir, ours: ref, theirs: fetched.fetchHead, message: `Merge ${fetched.fetchHeadDescription}`, author: this.author });
-			await git.checkout({ fs: this.fs, dir, ref });
+			await git.merge({ ...this.local, ours: ref, theirs: fetched.fetchHead, message: `Merge ${fetched.fetchHeadDescription}`, author: this.author });
+			await git.checkout({ ...this.local, ref });
 		}
 		const local = await this.resolve(ref);
 		if (local && local !== await this.resolve(`refs/remotes/origin/${ref}`)) {
@@ -525,8 +565,8 @@ export class Repository {
 
 	/** Whether GitHub has every change made in this browser, so the copy here can be deleted or replaced without losing anything. */
 	async isUploaded(): Promise<boolean> {
-		const changed = (await git.statusMatrix({ fs: this.fs, dir })).some(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
-		const ref = await git.currentBranch({ fs: this.fs, dir }) ?? "main";
+		const changed = (await git.statusMatrix(this.local)).some(([, head, workdir, stage]) => head !== workdir || workdir !== stage);
+		const ref = await git.currentBranch(this.local) ?? "main";
 		const local = await this.resolve(ref);
 		return !changed && (!local || local === await this.resolve(`refs/remotes/origin/${ref}`));
 	}
@@ -558,6 +598,6 @@ export class Repository {
 	}
 
 	private resolve(ref: string): Promise<string | undefined> {
-		return git.resolveRef({ fs: this.fs, dir, ref }).catch(() => undefined);
+		return git.resolveRef({ ...this.local, ref }).catch(() => undefined);
 	}
 }

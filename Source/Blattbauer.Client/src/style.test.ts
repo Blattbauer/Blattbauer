@@ -40,6 +40,14 @@ describe("print", () => {
 	});
 });
 
+describe("speed", () => {
+	it("lays out the header without a rule for any element behind :has(), for which browsers restyle the whole sheet on every change", () => {
+		const selectors = rules.flatMap(rule => rule.selectorText.split(",").map(selector => selector.trim()));
+
+		expect(selectors.filter(selector => selector.startsWith(".sheet-header:has(") && /[\s>+~]\*$/.test(selector))).toEqual([]);
+	});
+});
+
 describe("block tools", () => {
 	it("show the caret in their fields while their block is selected", () => {
 		expect(rules.findLast(rule => rule.selectorText === ".ProseMirror-hideselection :is(input, textarea)")?.style.caretColor).toBe("auto");

@@ -540,7 +540,7 @@ async function showHistory() {
 		return;
 	}
 	list.replaceChildren();
-	const counts: [HTMLElement, () => Promise<Comparison>][] = [];
+	historyCounts.disconnect();
 	/** A named version shows everything since the named version before it; an automatic save only its own step. */
 	const entry = (index: number) => {
 		const version = versions[index];
@@ -561,7 +561,11 @@ async function showHistory() {
 			button.append(label, count);
 		}
 		const changes = () => compareWithPrevious(file, version.oid, previous?.oid);
-		counts.push([count, changes]);
+		uncounted.set(button, async () => {
+			const { added, removed } = await changes();
+			count.replaceChildren(...countOf(added, removed));
+		});
+		historyCounts.observe(button);
 		const preview = async () => {
 			previewed = button;
 			const comparison = await changes();
@@ -625,14 +629,18 @@ async function showHistory() {
 			list.append(group(versions[named].oid, saves(members.length), members));
 		}
 	}
-	for (const [count, changes] of counts) {
-		if (file !== currentFile) {
-			return;
-		}
-		const { added, removed } = await changes();
-		count.replaceChildren(...countOf(added, removed));
-	}
 }
+
+const uncounted = new WeakMap<Element, () => Promise<void>>();
+/** Compares a version only once its entry is scrolled into view, as comparing a long history keeps the browser busy for long. */
+const historyCounts = new IntersectionObserver(entries => {
+	for (const { target, isIntersecting } of entries) {
+		if (isIntersecting) {
+			historyCounts.unobserve(target);
+			void uncounted.get(target)!();
+		}
+	}
+});
 
 /** Keeps the groups the teacher opened open when the history is shown again after the next save. */
 const expandedGroups = new Set<string>();

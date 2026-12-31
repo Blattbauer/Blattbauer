@@ -272,6 +272,59 @@ describe("syncing", () => {
 		expect(server.show(name, "here.md")).toBe("# Here\n");
 	});
 
+	it("does not list the merge with the changes of another device as another version", async () => {
+		const { name, settings } = newRepository();
+		server.commit(name, "from-school.md", "# School\n");
+		const repository = await Repository.open(settings);
+		server.commit(name, "from-school.md", "# School, changed at home\n");
+		await repository.write("here.md", "# Here\n");
+		await repository.commit("Update here.md");
+
+		await repository.sync();
+
+		expect((await repository.history("here.md")).map(version => version.message)).toEqual(["Update here.md"]);
+		expect(await repository.history("from-school.md")).toHaveLength(2);
+	});
+
+	it("does not download the history again with every change, which would slow down and fill the browser with each one", async () => {
+		const { name, settings } = newRepository();
+		server.commit(name, "fractions.md", "# Fractions\n");
+		const repository = await Repository.open(settings);
+		const packs = async () => (await new LightningFS("blattbauer").promises.readdir("/repo/.git/objects/pack")).filter(file => file.endsWith(".pack"));
+		const cloned = await packs();
+
+		for (const change of ["First", "Second", "Third"]) {
+			await repository.write("fractions.md", `# ${change}\n`);
+			await repository.commit("Update fractions.md");
+			await repository.sync();
+		}
+
+		expect(server.show(name, "fractions.md")).toBe("# Third\n");
+		expect(await packs()).toEqual(cloned);
+	});
+
+	it("removes the copies of the history that earlier versions kept with every change, without losing anything", async () => {
+		const { name, settings } = newRepository();
+		server.commit(name, "fractions.md", "# Fractions\n");
+		const repository = await Repository.open(settings);
+		const packs = async () => (await new LightningFS("blattbauer").promises.readdir("/repo/.git/objects/pack")).filter(file => file.endsWith(".pack"));
+		const { fetch } = git;
+		const earlier = vi.spyOn(git, "fetch").mockImplementation(options => fetch({ ...options, ref: "main" }));
+		for (const change of ["First", "Second", "Third"]) {
+			await repository.write("fractions.md", `# ${change}\n`);
+			await repository.commit(change);
+			await repository.sync();
+		}
+		earlier.mockRestore();
+		expect((await packs()).length).toBeGreaterThan(1);
+
+		const reopened = await Repository.open(settings);
+
+		expect(await packs()).toHaveLength(1);
+		const versions = await reopened.history("fractions.md");
+		expect(await Promise.all(versions.map(version => reopened.readVersion(version.oid, "fractions.md")))).toEqual(["# Third\n", "# Second\n", "# First\n", "# Fractions\n"]);
+	});
+
 	it("reports nothing to commit when nothing changed", async () => {
 		const repository = await Repository.open(newRepository().settings);
 
