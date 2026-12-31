@@ -18,7 +18,7 @@ export function addMissingBrowserApis() {
 		this.returnValue = value ?? "";
 	};
 	let objects = 0;
-	URL.createObjectURL ??= () => `blob:test/${++objects}`;
+	URL.createObjectURL = () => `blob:test/${++objects}`;
 	HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {
 		this.dataset.popoverOpen = "";
 	};
