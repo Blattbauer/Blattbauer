@@ -5,7 +5,7 @@ import { Fragment, type Node as PmNode, type ResolvedPos, Slice } from "@tiptap/
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { dropPoint } from "@tiptap/pm/transform";
 import { arithmeticOptions, arithmeticSource, extensions, formulaOptions, gapOptions, linkOptions, printDifficulty, qrOptions, totalPoints } from "./editor/extensions";
-import { type Block, type BlockStyle, addTaskTitle, alignBlock, alignOf, alignableAtCursor, isAlignable, deleteBlock, duplicateBlock, hasPoints, hasTitle, isStyleable, setBlockStyle, setSubtaskColumns, setTaskDifficulty, showBlockTools, styleOf, subtasksAt, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
+import { type Block, type BlockStyle, addTaskTitle, alignBlock, alignOf, alignableAtCursor, isAlignable, deletableAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isStyleable, setBlockStyle, setSubtaskColumns, setTaskDifficulty, showBlockTools, styleOf, subtasksAt, toggleBlockPoints, toggleTaskRestart } from "./editor/blocks";
 import { canPutBesidePrevious, enableDrag, putBesidePrevious } from "./editor/drag";
 import { newSeed } from "./editor/exercise-generator";
 import { showGroup } from "./editor/exercises";
@@ -1468,6 +1468,16 @@ function showBlockStyle() {
 		button.setAttribute("aria-pressed", String((style[key] ?? "") === value));
 	}
 }
+/** Names what the delete button removes, as that may be only a part of the block its tools belong to. */
+function deleteLabel(): string {
+	switch (deletableAtCursor(editor)?.node.type.name) {
+		case "task": return t("Delete task");
+		case "subtasks": return t("Delete all subtasks");
+		case "subtask": return t("Delete subtask");
+		case "choiceItem": return t("Delete answer");
+		default: return t("Delete this block");
+	}
+}
 const difficultyMenu = element("difficulty-menu");
 const subtaskColumnsMenu = element("subtask-columns-menu");
 showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"), element("block-tools"), block => {
@@ -1492,6 +1502,7 @@ showBlockTools(editor, document.querySelector(".sheet")!, element("block-handle"
 	for (const button of subtaskColumnsMenu.querySelectorAll<HTMLElement>("button")) {
 		button.setAttribute("aria-pressed", String(Number(button.dataset.columns) === (subtasks?.node.attrs.columns ?? 1)));
 	}
+	element("block-delete").title = deleteLabel();
 	showBlockStyle();
 });
 for (const button of styleMenu.querySelectorAll<HTMLElement>("button")) {
@@ -1535,7 +1546,12 @@ element("block-restart").addEventListener("click", () => selected && toggleTaskR
 element("block-image").addEventListener("click", () => selected && pickImage(selected.node, element("block-image").getBoundingClientRect()));
 element("block-beside").addEventListener("click", () => selected && putBesidePrevious(editor, selected));
 element("block-duplicate").addEventListener("click", () => selected && duplicateBlock(editor, selected));
-element("block-delete").addEventListener("click", () => selected && deleteBlock(editor, selected));
+element("block-delete").addEventListener("click", () => {
+	const part = deletableAtCursor(editor);
+	if (part) {
+		deleteBlock(editor, part);
+	}
+});
 showTableTools(editor, document.querySelector(".sheet")!, element("table-tools"));
 
 const sheetHeader = element("sheet-header");

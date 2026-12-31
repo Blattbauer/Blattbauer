@@ -1,6 +1,6 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { type BlockStyle, boxBlocks, styleKeys } from "../format/markdown";
 import { contains, enableDrag, type Place } from "./drag";
@@ -210,14 +210,47 @@ export function duplicateBlock(editor: Editor, block: Block) {
 	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, after)));
 }
 
-/** The last block of a column takes its column with it, as an empty column would only leave a gap. */
-export function deleteBlock(editor: Editor, block: Block) {
-	const $pos = editor.state.doc.resolve(block.pos);
-	const last = $pos.parent.type.name === "column" && $pos.parent.childCount === 1;
-	editor.chain().setNodeSelection(last ? $pos.before() : block.pos).deleteSelection().focus().run();
+/**
+ * What the delete button removes: the selected block, or else the subtask, answer or block of a task or column the cursor is in,
+ * so the rest of the task stays. The title and the question stand for the task itself.
+ */
+export function deletableAtCursor(editor: Editor): Place | undefined {
+	const { selection } = editor.state;
+	if (selection instanceof NodeSelection && selection.node.isBlock) {
+		return { pos: selection.from, node: selection.node };
+	}
+	const { $from } = selection;
+	for (let depth = $from.depth; depth > 0; depth--) {
+		const node = $from.node(depth);
+		const parent = $from.node(depth - 1);
+		const isQuestion = parent.type.name === "task" && ["taskTitle", "paragraph", "box"].includes(node.type.name)
+			&& $from.index(depth - 1) <= (parent.firstChild!.type.name === "taskTitle" ? 1 : 0);
+		if (["subtask", "choiceItem"].includes(node.type.name) || (["doc", "column", "task"].includes(parent.type.name) && !isQuestion)) {
+			return { pos: $from.before(depth), node };
+		}
+	}
+	return undefined;
 }
 
-/** Columns with a single column left, for example after deleting the other one, turn back into the blocks of that column. */
+/**
+ * The last block of a column takes its column with it, as an empty column would only leave a gap, and so does the last item of a list.
+ * The cursor stays beside what is gone, so deleting again does not reach into the block that follows the task.
+ */
+export function deleteBlock(editor: Editor, { pos }: Place) {
+	let $pos = editor.state.doc.resolve(pos);
+	while (["column", "subtasks", "choice"].includes($pos.parent.type.name) && $pos.parent.childCount === 1) {
+		$pos = editor.state.doc.resolve($pos.before());
+	}
+	const isLast = $pos.depth > 0 && $pos.index() > 0 && $pos.index() === $pos.parent.childCount - 1;
+	editor.chain().setNodeSelection($pos.pos).deleteSelection().command(({ tr }) => {
+		if (isLast) {
+			tr.setSelection(Selection.near(tr.doc.resolve($pos.pos), -1));
+		}
+		return true;
+	}).focus().run();
+}
+
+/** Columns with a single column left, for example after deleting the other one, turn back into the blocks of that column, and a cursor in them stays there. */
 export const ColumnsCleanup = Extension.create({
 	name: "columnsCleanup",
 	addProseMirrorPlugins() {
@@ -241,7 +274,11 @@ export const ColumnsCleanup = Extension.create({
 				}
 				for (const pos of single.reverse()) {
 					const node = tr.doc.nodeAt(pos)!;
+					const { from } = tr.selection;
 					tr.replaceWith(pos, pos + node.nodeSize, node.firstChild?.content ?? []);
+					if (contains({ pos, node }, from)) {
+						tr.setSelection(Selection.near(tr.doc.resolve(Math.max(pos, from - 2))));
+					}
 				}
 				return tr;
 			},

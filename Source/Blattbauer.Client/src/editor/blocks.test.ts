@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorksheet, serializeWorksheet } from "../format/markdown";
-import { addTaskTitle, alignBlock, alignableAtCursor, alignOf, blockAt, blockAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isAlignable, isStyleable, pickedBlocks, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, togglePickedBlock, toggleTaskRestart, type Block } from "./blocks";
+import { addTaskTitle, alignBlock, alignableAtCursor, alignOf, blockAt, blockAtCursor, deletableAtCursor, deleteBlock, duplicateBlock, hasPoints, hasTitle, isAlignable, isStyleable, pickedBlocks, selectedBlock, setBlockStyle, styleOf, toggleBlockPoints, togglePickedBlock, toggleTaskRestart, type Block } from "./blocks";
 import { canPutBesidePrevious, putBesidePrevious } from "./drag";
 import { extensions } from "./extensions";
 
@@ -296,6 +296,80 @@ describe("block tools", () => {
 		editor.commands.insertContentAt(find("A").pos + find("A").node.nodeSize, { type: "paragraph", content: [{ type: "text", text: "B" }] });
 		deleteBlock(editor, find("C"));
 		expect(markdown()).toBe("A\n\nB\n");
+	});
+
+	/** Deletes from the text like the delete button does, and returns the text the cursor is in then. */
+	function deleteFrom(text: string): string {
+		editor.state.doc.descendants((node, pos) => void (node.text === text && editor.commands.setTextSelection(pos + 1)));
+		deleteBlock(editor, deletableAtCursor(editor)!);
+		return editor.state.selection.$from.parent.textContent;
+	}
+
+	it("deletes the subtask the cursor is in and goes on to the one beside it, up to the list itself", () => {
+		load(":::task\nLook.\n\n1. One\n2. Two\n3. Three\n:::\n\nAfter.\n");
+
+		expect(deleteFrom("One")).toBe("Two");
+		expect(markdown()).toBe(":::task\nLook.\n\n1. Two\n2. Three\n:::\n\nAfter.\n");
+		expect(deleteFrom("Three")).toBe("Two");
+		expect(markdown()).toBe(":::task\nLook.\n\n1. Two\n:::\n\nAfter.\n");
+		expect(deleteFrom("Two")).toBe("Look.");
+		expect(markdown()).toBe(":::task\nLook.\n:::\n\nAfter.\n");
+	});
+
+	it("deletes the answer the cursor is in, also below a subtask, whose text and other answers stay", () => {
+		load(":::task\nLook.\n\n1. One\n\n   - [ ] Yes\n   - [x] No\n2. Two\n:::\n");
+
+		expect(deleteFrom("No")).toBe("Yes");
+		expect(markdown()).toBe(":::task\nLook.\n\n1. One\n   - [ ] Yes\n2. Two\n:::\n");
+		expect(deleteFrom("Yes")).toBe("One");
+		expect(markdown()).toBe(":::task\nLook.\n\n1. One\n2. Two\n:::\n");
+	});
+
+	it("deletes the blocks of a column in a task one by one and stays in the task when the columns are gone", () => {
+		load(":::::task\nLook.\n\n::::columns\n:::column\n1. Angle\n:::\n\n:::column\nguessed\n\nmeasured\n:::\n::::\n:::::\n\nAfter.\n");
+
+		expect(deleteFrom("guessed")).toBe("measured");
+		expect(markdown()).toBe(":::::task\nLook.\n\n::::columns\n:::column\n1. Angle\n:::\n\n:::column\nmeasured\n:::\n::::\n:::::\n\nAfter.\n");
+		expect(deleteFrom("measured")).toBe("Angle");
+		expect(markdown()).toBe(":::task\nLook.\n\n1. Angle\n:::\n\nAfter.\n");
+	});
+
+	it("takes the column of its only subtask along", () => {
+		load(":::::task\nLook.\n\n::::columns\n:::column\n1. Angle\n:::\n\n:::column\nguessed\n:::\n::::\n:::::\n\nAfter.\n");
+
+		expect(deleteFrom("Angle")).toBe("guessed");
+		expect(markdown()).toBe(":::task\nLook.\n\nguessed\n:::\n\nAfter.\n");
+	});
+
+	it("deletes the blocks in the columns of a styled box one by one and keeps the box", () => {
+		load(":::::block{border=line}\n::::columns\n:::column\nSketch\n:::\n\n:::column\nConstruct\n\nPrecisely\n:::\n::::\n:::::\n\nAfter.\n");
+
+		expect(deleteFrom("Construct")).toBe("Precisely");
+		expect(deleteFrom("Precisely")).toBe("Sketch");
+		expect(markdown()).toBe(":::block{border=line}\nSketch\n:::\n\nAfter.\n");
+	});
+
+	it("deletes the whole task from its title or its question, and one of its other blocks from that block", () => {
+		const source = ":::task{title=Angles}\nLook.\n\nMeasure.\n:::\n\nAfter.\n";
+		load(source);
+
+		expect(deleteFrom("Measure.")).toBe("Look.");
+		expect(markdown()).toBe(source.replace("Measure.\n", "").replace("Look.\n\n", "Look.\n"));
+		expect(deleteFrom("Look.")).toBe("After.");
+		expect(markdown()).toBe("After.\n");
+
+		editor.commands.setContent(parseWorksheet(source).content);
+		deleteFrom("Angles");
+		expect(markdown()).toBe("After.\n");
+	});
+
+	it("deletes only the image selected in a subtask", () => {
+		load(":::task\nLook.\n\n1. One\n\n   ![A](/images/a.png)\n2. Two\n:::\n");
+		editor.state.doc.descendants((node, pos) => void (node.type.name === "image" && editor.commands.setNodeSelection(pos)));
+
+		deleteBlock(editor, deletableAtCursor(editor)!);
+
+		expect(markdown()).toBe(":::task\nLook.\n\n1. One\n2. Two\n:::\n");
 	});
 
 	it("finds and selects blocks inside a task but offers no style for them", () => {
