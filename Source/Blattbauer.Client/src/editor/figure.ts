@@ -868,8 +868,9 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				push(shape.from, degrees);
 				if (shape.kind === "line") {
 					push(shape.from, degrees + 180);
+				} else {
+					used.add(shape.from);
 				}
-				used.add(shape.from);
 				break;
 			}
 			case "polygon": {
@@ -900,7 +901,6 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 					parts.push(`<circle class="figure-fill" data-color="${shape.fill}" ${disc}/>`);
 				}
 				parts.push(`<circle ${disc}/>`);
-				used.add(shape.center);
 				break;
 			}
 			case "arc": {
@@ -913,7 +913,6 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				[start, end, ...[0, 90, 180, 270].filter(degrees => (degrees - from + 360) % 360 <= span).map(on)].forEach(p => extend(p));
 				curve(centreOf, shape.radius, from, span);
 				parts.push(`<path d="M${n(start.x)} ${n(-start.y)} A${n(shape.radius)} ${n(shape.radius)} 0 ${span > 180 ? 1 : 0} 0 ${n(end.x)} ${n(-end.y)}"/>`);
-				used.add(shape.center);
 				break;
 			}
 			case "angle": {
