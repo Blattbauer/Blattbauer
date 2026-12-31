@@ -1928,6 +1928,22 @@ describe("blocks menu", () => {
 		expect(element("block-difficulty").hidden).toBe(true);
 	});
 
+	it("deletes only the subtask, answer or column block the cursor is in, and the whole task from its question", () => {
+		const source = ":::::task\nLook.\n\n1. One\n2. Two\n\n- [ ] Yes\n- [ ] No\n\n::::columns\n:::column\nLeft\n:::\n\n:::column\nRight\n\nBelow\n:::\n::::\n:::::\n\nAfter.\n";
+		const deleteAt = (text: string) => {
+			editor.commands.setContent(parseWorksheet(source).content);
+			editor.state.doc.descendants((node, pos) => void (node.text === text && editor.commands.setTextSelection(pos + 1)));
+			const { title } = element("block-delete");
+			click("#block-delete");
+			return [title, serializeWorksheet({ meta: {}, content: editor.getJSON() })];
+		};
+
+		expect(deleteAt("Two")).toEqual(["Delete subtask", source.replace("\n2. Two", "")]);
+		expect(deleteAt("Yes")).toEqual(["Delete answer", source.replace("- [ ] Yes\n", "")]);
+		expect(deleteAt("Right")).toEqual(["Delete this block", source.replace("Right\n\n", "")]);
+		expect(deleteAt("Look.")).toEqual(["Delete task", "After.\n"]);
+	});
+
 	it("shows the block tools of the task the cursor is in and keeps the cursor for typing", () => {
 		editor.commands.setContent([{ type: "task", content: [{ type: "paragraph", content: [{ type: "text", text: "Do it." }] }] }]);
 		editor.commands.setTextSelection(4);
