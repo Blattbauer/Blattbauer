@@ -63,20 +63,52 @@ describe("figures", () => {
 		expect(Math.abs(place(onRay, "figure-point", "A").y)).toBeGreaterThan(0.25);
 	});
 
-	it("draws a dot at the centre of a circle or an arc, unless a segment ends there", () => {
+	it("draws a dot at the centre of a circle or an arc", () => {
 		const dot = `<circle class="figure-dot" cx="0" cy="0" r="0.05"/>`;
 
 		expect(renderFigure(parseFigure("M = (0, 0)\ncircle M 2"))).toContain(dot);
 		expect(renderFigure(parseFigure("M = (0, 0)\narc M 2 30° 150°"))).toContain(dot);
-		expect(renderFigure(parseFigure("M = (0, 0)\nP = (2, 0)\ncircle M 2\nsegment M P"))).not.toContain(dot);
 	});
 
-	it("draws a dot at a point a line runs through, but not at the start of a ray", () => {
+	it("draws a dot at both ends of a segment, unless other ends are chosen, or the end is hidden or a corner", () => {
+		const dots = (source: string) => [...renderFigure(parseFigure(`A = (0, 0)\nB = (2, 0)\n${source}`)).matchAll(/class="figure-dot" cx="([^"]+)"/g)].map(match => match[1]);
+
+		expect(dots("segment A B")).toEqual(["0", "2"]);
+		expect(dots("C = (4, 0)\nsegment A B\nsegment B C"), "B would be lost on the straight line").toEqual(["0", "2", "4"]);
+		for (const ends of ["none", "marks", "arrow", "arrows", "inward"]) {
+			expect(dots(`segment A B ends=${ends}`), ends).toEqual([]);
+		}
+		expect(dots("C = (4, 0)\nsegment A B ends=none\nsegment B C"), "none removes the dot at B although the other segment ends there").toEqual(["4"]);
+		expect(dots("C = (4, 0) hidden\nsegment B C")).toEqual(["0", "2"]);
+		expect(dots("C = (0, 2)\ntriangle A B C\nsegment A B \"2 cm\"")).toEqual([]);
+	});
+
+	it("draws a dot at a point a line runs through or a ray starts at, unless it is hidden", () => {
 		const dot = `<circle class="figure-dot" cx="0" cy="0" r="0.05"/>`;
 
 		expect(renderFigure(parseFigure("A = (0, 0)\nline A 30°"))).toContain(dot);
-		expect(renderFigure(parseFigure("A = (0, 0)\nray A 30°"))).not.toContain(dot);
+		expect(renderFigure(parseFigure("A = (0, 0)\nray A 30°"))).toContain(dot);
 		expect(renderFigure(parseFigure("A = (0, 0) hidden\nline A 30°"))).not.toContain(dot);
+		expect(renderFigure(parseFigure("A = (0, 0) hidden\nray A 30°"))).not.toContain(dot);
+	});
+
+	it("draws a dot at the vertex of a straight angle, but not where the sides of an angle bend", () => {
+		const dot = `<circle class="figure-dot" cx="0" cy="0" r="0.05"/>`;
+
+		expect(renderFigure(parseFigure("S = (0, 0)\nray S 20°\nray S 200°"))).toContain(dot);
+		expect(renderFigure(parseFigure("S = (0, 0)\nray S 0°\nray S 50°"))).not.toContain(dot);
+		expect(renderFigure(parseFigure("S = (0, 0)\nline S 0°\nray S 135°"))).not.toContain(dot);
+	});
+
+	it("leaves out the dots but not the names with ends=none, at a segment or the start of a ray", () => {
+		const segment = renderFigure(parseFigure("A = (0, 0)\nB = (2, 0)\nsegment A B ends=none"));
+		const ray = renderFigure(parseFigure("A = (0, 0)\nray A 30° ends=none"));
+
+		expect(segment).toContain('<g data-line="2"><line x1="0" y1="0" x2="2" y2="0"/></g>');
+		expect(texts(segment, "figure-point")).toEqual(["A", "B"]);
+		expect(ray).not.toContain("figure-dot");
+		expect(texts(ray, "figure-point")).toEqual(["A"]);
+		expect(parseFigure("A = (0, 0)\nray A 30° ends=marks").errors).toEqual([{ line: 2, message: "Unknown ends marks" }]);
 	});
 
 	it("puts the name of a point where the teacher placed it", () => {

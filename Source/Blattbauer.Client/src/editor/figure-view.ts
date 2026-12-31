@@ -108,8 +108,8 @@ function colorChoice(legend: string, name: string, value: string | undefined, ch
 
 /** The ends of a segment as icons with their names as tooltips, with none first, so the choices fit on one line. */
 function endsChoice(value: string, change: (value: string) => void) {
-	const ends: [string, string][] = [["marks", t("Strokes")], ["arrow", t("Arrow")], ["arrows", t("Two arrows")], ["inward", t("Arrows inward")]];
-	const fieldset = choice(t("Ends"), "figure-ends", [["", t("None")], ...ends.map(([end]) => [end, ""] as [string, string])], value, change);
+	const ends: [string, string][] = [["", t("Dots")], ["marks", t("Strokes")], ["arrow", t("Arrow")], ["arrows", t("Two arrows")], ["inward", t("Arrows inward")]];
+	const fieldset = choice(t("Ends"), "figure-ends", [["none", t("None")], ...ends.map(([end]) => [end, ""] as [string, string])], value, change);
 	const segmented = fieldset.querySelector(".segmented")!;
 	segmented.classList.add("figure-ends");
 	segmented.querySelectorAll("label").forEach((label, index) => {
@@ -117,7 +117,7 @@ function endsChoice(value: string, change: (value: string) => void) {
 			const [end, name] = ends[index - 1];
 			label.title = name;
 			label.setAttribute("aria-label", name);
-			label.appendChild(icon(`ends-${end}`));
+			label.appendChild(icon(`ends-${end || "dots"}`));
 		}
 	});
 	return fieldset;
@@ -548,6 +548,9 @@ function figureView(initial: string, getPos: () => number | undefined, editor: E
 		}
 		if (!point?.[1].hidden) {
 			box.append(checkbox(t("Only in the solution"), (point?.[1] ?? shape!).solutionOnly, on => change(tokens => on ? [...tokens, "solution"] : tokens.filter(token => token !== "solution"))));
+		}
+		if (shape?.kind === "ray") {
+			box.append(checkbox(t("No dot at the start"), shape.ends === "none", checked => change(tokens => withOption(tokens, "ends", checked ? "none" : undefined))));
 		}
 		if (shape) {
 			box.append(colorChoice(t("Color"), "figure-color", shape.color, color => change(tokens => withOption(tokens, "color", color))));

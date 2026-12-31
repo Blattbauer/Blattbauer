@@ -6,7 +6,7 @@ import { katexOptions } from "./math-field";
 
 /**
  * A geometric figure written as lines of text, one element each, in centimetres on the printed page with y pointing up:
- * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"`, `segment A B "4 m" ends=marks` with a short stroke across each end, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, or `ends=inward` with arrows outside both ends pointing at them, `label-offset=0.5,-1` with its label moved that far from the middle of the segment, `ray S 65° "g"`, `line S 30° "g"`, whose labels move the same way, `triangle A B C sides`, `polygon A B C D`,
+ * `A = (0, 0)`, `A = (0, 0) hidden label=below`, `segment A B "5 cm"` with a dot at each end, `segment A B "4 m" ends=marks` with a short stroke across each end instead, `ends=arrow` or `ends=arrows` with an arrow at B or at both ends, `ends=inward` with arrows outside both ends pointing at them, or `ends=none` with nothing, `label-offset=0.5,-1` with its label moved that far from the middle of the segment, `ray S 65° "g"` with a dot at its start unless it is a corner or has `ends=none`, `line S 30° "g"`, whose labels move the same way, `triangle A B C sides`, `polygon A B C D`,
  * `circle M 2`, `arc M 2 30° 150°`, `angle S 0° 65° "?"`, `angle B A C`, `right-angle A`, `text (1, 2) "…"`, `grid` or `grid mm`,
  * `size 75%` to print the drawing at that size, with its labels and lines as they are,
  * `numberline x=0..10`, whose points are marked across it and take a text below like `value="2.5"`, or in clock times `numberline x=14:00..16:00`,
@@ -55,7 +55,7 @@ type Labelled = { label: string; labelOffset?: { x: number; y: number } };
 
 type ShapeData =
 	| { kind: "segment"; from: string; to: string; ends?: SegmentEnds } & Labelled
-	| { kind: "ray" | "line"; from: string; toward: Direction; length: number } & Labelled
+	| { kind: "ray" | "line"; from: string; toward: Direction; length: number; ends?: "none" } & Labelled
 	| { kind: "polygon"; points: string[]; sides: boolean; fill?: string }
 	| { kind: "circle"; center: string; radius: number; fill?: string }
 	| { kind: "arc"; center: string; radius: number; from: Direction; to: Direction }
@@ -101,8 +101,8 @@ export type Shape = ShapeData & { line: number; color?: string; style?: string; 
 
 /** The colours the text can have, so a figure prints like the text around it. */
 export const colors = ["red", "blue", "green", "orange", "purple", "gray"];
-/** What a segment can have at its ends: a stroke across each, an arrow at its second point, an arrow at each, or arrows outside its ends pointing at them. */
-export const segmentEnds = ["marks", "arrow", "arrows", "inward"] as const;
+/** What a segment can have at its ends instead of dots: nothing, a stroke across each, an arrow at its second point, an arrow at each, or arrows outside its ends pointing at them. */
+export const segmentEnds = ["none", "marks", "arrow", "arrows", "inward"] as const;
 type SegmentEnds = typeof segmentEnds[number];
 /** The ways a line can be drawn other than solid. */
 export const lineStyles = ["dashed", "dotted"];
@@ -215,9 +215,14 @@ function readLine(figure: Figure, tokens: Token[], line: number, text: string) {
 			return;
 		}
 		case "ray":
-		case "line":
-			add({ kind: command, from: point(rest[0]), toward: direction(rest[1]), length: number(option("length"), defaultLength), ...labelled() });
+		case "line": {
+			const ends = command === "ray" ? option("ends") : undefined;
+			if (ends !== undefined && ends !== "none") {
+				throw new Error(t("Unknown ends {name}", { name: ends }));
+			}
+			add({ kind: command, from: point(rest[0]), toward: direction(rest[1]), length: number(option("length"), defaultLength), ends, ...labelled() });
 			return;
+		}
 		case "triangle":
 		case "polygon": {
 			const names = rest.filter(word => word !== "sides").map(point);
@@ -857,7 +862,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 					for (const end of [a, b]) {
 						line({ x: end.x - normal.x * 0.15, y: end.y - normal.y * 0.15 }, { x: end.x + normal.x * 0.15, y: end.y + normal.y * 0.15 });
 					}
-				} else if (shape.ends) {
+				} else if (shape.ends && shape.ends !== "none") {
 					const outward = directionOf(a, b);
 					const tips = ({ arrow: [[b, outward]], arrows: [[b, outward], [a, outward + 180]], inward: [[a, outward], [b, outward + 180]] } satisfies Record<string, [Point, number][]>)[shape.ends];
 					for (const [tip, degrees] of tips) {
@@ -869,7 +874,9 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				}
 				push(shape.from, directionOf(a, b));
 				push(shape.to, directionOf(b, a));
-				used.add(shape.from).add(shape.to);
+				if (shape.ends) {
+					used.add(shape.from).add(shape.to);
+				}
 				movableLabel(shape, a, b);
 				break;
 			}
@@ -886,7 +893,7 @@ export function renderFigure(figure: Figure, options: Options = {}): string {
 				push(shape.from, degrees);
 				if (shape.kind === "line") {
 					push(shape.from, degrees + 180);
-				} else {
+				} else if (shape.ends || figure.shapes.some(other => (other.kind === "ray" || other.kind === "line") && other.from === shape.from && Math.abs(unit(along(at(shape.from), other.toward) - degrees).y) > 1e-6)) {
 					used.add(shape.from);
 				}
 				break;

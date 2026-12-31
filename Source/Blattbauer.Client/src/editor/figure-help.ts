@@ -33,7 +33,7 @@ function elements(): Help[] {
 	return [
 		{ group: points, keywords: [], name: t("Point"), args: ["A", "=", "(x, y)"], example: "P = (1, 1)", about: t("A point at x and y, named with letters, like A or P1."), options: ["hidden", "label", "value", "solution"] },
 		{ group: shapes, keywords: ["segment"], name: t("Segment"), args: [point, point, `"${t("label")}"`], example: "segment A B \"5 cm\"", about: t("From the first point to the second. A ? as label asks for its length."), options: ["ends", "label-offset", ...lines] },
-		{ group: shapes, keywords: ["ray"], name: t("Ray"), args: [point, t("angle° or point"), `"${t("label")}"`], example: "ray A 65° \"g\"", about: t("Starts at the point and runs at the angle, 0° pointing right, or through a point."), options: ["length", "label-offset", ...lines] },
+		{ group: shapes, keywords: ["ray"], name: t("Ray"), args: [point, t("angle° or point"), `"${t("label")}"`], example: "ray A 65° \"g\"", about: t("Starts at the point and runs at the angle, 0° pointing right, or through a point."), options: ["length", "ends", "label-offset", ...lines] },
 		{ group: shapes, keywords: ["line"], name: t("Straight line"), args: [point, t("angle° or point"), `"${t("label")}"`], example: "line A 30° \"g\"", about: t("Runs through the point in both directions."), options: ["length", "label-offset", ...lines] },
 		{ group: shapes, keywords: ["vector"], name: t("Vector"), args: [point, t("point or (x, y)"), `"${t("name")}"`], example: "vector A (3, 2) \"a\"", about: t("An arrow to a point, or by x and y."), options: lines },
 		{ group: shapes, keywords: ["triangle"], name: t("Triangle"), args: [point, point, point], example: "triangle A B C", about: t("sides writes the lengths of its sides on it."), options: ["sides", "fill", ...lines] },
@@ -74,7 +74,7 @@ function optionAbout(option: string) {
 		case "color": return t("Colour of the lines");
 		case "fill": return t("Light fill");
 		case "style": return t("Dashed or dotted");
-		case "ends": return t("Strokes or arrows at the ends");
+		case "ends": return t("What is drawn at the ends");
 		case "label-offset": return t("Moves the label, like 0.5,-1");
 		case "solution": return t("Only in the solution");
 		case "hidden": return t("Helper point, not drawn");
@@ -168,7 +168,8 @@ export function suggest(source: string, cursor: number): { from: number; items: 
 	const starting = (word: string) => (candidate: Suggestion) => candidate.text.startsWith(word) && candidate.text !== word;
 	const valued = /([a-z-]+)=([^\s"]*)$/.exec(before);
 	if (valued) {
-		const items = (optionValues[valued[1]] ?? []).map(value => ({ text: value, note: "" })).filter(starting(valued[2]));
+		const values = valued[1] === "ends" && elementOf(before)?.keywords[0] === "ray" ? ["none"] : optionValues[valued[1]] ?? [];
+		const items = values.map(value => ({ text: value, note: "" })).filter(starting(valued[2]));
 		return { from: cursor - valued[2].length, items };
 	}
 	const first = /^\s*([a-z-]*)$/.exec(before);
