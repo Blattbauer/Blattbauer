@@ -87,6 +87,7 @@ describe("first start", () => {
 		await until(() => document.querySelectorAll("#library-list .entry").length === 2, "the library");
 
 		expect([...document.querySelectorAll("#library-list strong")].map(title => title.textContent).sort()).toEqual(["First Steps", "Fractions"]);
+		element("history-menu").dispatchEvent(Object.assign(new Event("beforetoggle"), { newState: "open" }));
 		await until(() => document.querySelectorAll("#history li").length > 0, "the history");
 		expect(fetched.mock.calls.map(([url]) => String(url)).filter(url => !url.endsWith(".woff2") && url !== "/github-app"), "only the app's own fonts are fetched, which the service worker serves offline, and whether the server offers signing in with GitHub, which offline it does not").toEqual([]);
 	});

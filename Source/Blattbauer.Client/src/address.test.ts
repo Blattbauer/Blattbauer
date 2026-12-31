@@ -17,7 +17,7 @@ server.commit(repository, "Physics/Grade 8/levers.md", "---\ntitle: Levers\n---\
 jsdom.reconfigure({ url: `${server.origin}/library/Physics/Grade%208/levers` });
 loadPage();
 addMissingBrowserApis();
-sessionStorage.setItem("blattbauer.position", JSON.stringify({ file: "Physics/Grade 8/levers.md", scroll: 120, from: 6, to: 9 }));
+sessionStorage.setItem("blattbauer.position", JSON.stringify({ file: "Physics/Grade 8/levers.md", block: 0, offset: 120, from: 6, to: 9 }));
 localStorage.setItem("blattbauer.settings", JSON.stringify({ url, token, name: "Teacher", email: "teacher@example.com" }));
 await import("./main");
 afterAll(() => server.stop());

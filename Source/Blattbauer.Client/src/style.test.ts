@@ -46,6 +46,21 @@ describe("speed", () => {
 
 		expect(selectors.filter(selector => selector.startsWith(".sheet-header:has(") && /[\s>+~]\*$/.test(selector))).toEqual([]);
 	});
+
+	it("styles nothing around the sheet with :has(), for which browsers restyle every task whenever a tool is shown or hidden, on every character typed", () => {
+		const nested = [...style.sheet!.cssRules].filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText !== "print").flatMap(rule => [...rule.cssRules] as CSSStyleRule[]);
+		const selectors = [...rules, ...nested].flatMap(rule => rule.selectorText.split(",").map(selector => selector.trim()));
+
+		expect(selectors.filter(selector => /^(body|main|\.layout|\.sheet):has\(/.test(selector))).toEqual([]);
+	});
+
+	it("skips blocks out of view only in the editor and on screen, as a skipped block keeps its margins to itself, which would move what is printed", () => {
+		const within = (rule: CSSRule, media = ""): [string, CSSStyleRule][] => rule instanceof CSSStyleRule ? [[media, rule]]
+			: [...(rule as CSSGroupingRule).cssRules ?? []].flatMap(inner => within(inner, rule instanceof CSSMediaRule ? rule.conditionText : media));
+		const skipping = [...style.sheet!.cssRules].flatMap(rule => within(rule)).filter(([, rule]) => rule.cssText.includes("content-visibility"));
+
+		expect(skipping.map(([media, rule]) => [media, rule.selectorText.startsWith("#editor > .ProseMirror > ")])).toEqual([["screen", true]]);
+	});
 });
 
 describe("block tools", () => {

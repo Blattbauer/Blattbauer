@@ -849,8 +849,9 @@ main {
 	text-align: center;
 }
 
+/* Nothing around the sheet is styled with :has(), as browsers then restyle every task whenever a tool is shown or hidden, which is on every character typed. */
 .start[hidden],
-main:has(> .start:not([hidden])) > .sheet {
+.start:not([hidden]) ~ .sheet {
 	display: none;
 }
 
@@ -863,7 +864,7 @@ main:has(> .start:not([hidden])) > .sheet {
 	color: var(--muted);
 }
 
-.layout:has(> .details:not([hidden])) {
+.layout[data-details] {
 	grid-template-columns: 13rem minmax(0, 1fr) 17rem;
 }
 
@@ -1913,7 +1914,7 @@ button.primary:hover {
 		grid-template-columns: 3.5rem minmax(0, 1fr);
 	}
 
-	.layout:has(> .details:not([hidden])) {
+	.layout[data-details] {
 		grid-template-columns: 3.5rem minmax(0, 1fr) 15rem;
 	}
 
@@ -2080,6 +2081,30 @@ button.primary:hover {
 	outline: none;
 	line-height: 1.6;
 	counter-reset: task;
+}
+
+/* A block out of view is skipped, as browsers otherwise go through the whole sheet on every character typed. Only a block that looks the same either way is: one whose margins stay inside it, and with no tool reaching below it, where the next block would cover it. */
+@supports (overflow-clip-margin: 6rem) {
+	@media screen {
+		#editor > .ProseMirror > :is(p, .box, .choice, .bullets, .timeline, .match, .note, .hint-block, .arithmetic, .score, .tableWrapper, .task:is([data-border], [data-background], [data-pattern], :has(> .task-body > .columns-frame), :has(> .task-body > :is(p, .box, .choice, .subtasks, .bullets, .timeline, .match, .note, .hint-block, .lines, .arithmetic, .tableWrapper):last-child):not(:has(> .task-body > .subtasks:last-child > :last-child > :nth-child(2)))):not(:has(.qr, .maths, .exercises, .figure))) {
+			content-visibility: auto;
+			contain-intrinsic-size: auto 8rem;
+			overflow-clip-margin: 6rem;
+		}
+
+		#editor > .ProseMirror > .task:not([data-border], [data-background], [data-pattern], :has(> .task-body > .columns-frame)) > .task-body > :is(p, .box, .choice, .subtasks, .bullets, .timeline, .match, .note, .hint-block, .lines, .arithmetic):last-child,
+		#editor > .ProseMirror > .task:not([data-border], [data-background], [data-pattern], :has(> .task-body > .columns-frame)) > .task-body > .tableWrapper:last-child > table {
+			margin-bottom: 0;
+		}
+
+		#editor > .ProseMirror > .tableWrapper {
+			margin: 0.5rem 0 1rem;
+		}
+
+		#editor > .ProseMirror > .tableWrapper > table {
+			margin: 0;
+		}
+	}
 }
 
 .ProseMirror h2 {
@@ -3186,7 +3211,7 @@ button > .stars {
 }
 
 /** The editor keeps its cursor while the header is selected, so only one toolbar shows what is selected. */
-.sheet:has(> .sheet-header:focus-within) :is(#block-tools, #table-tools) {
+.sheet-header:focus-within ~ :is(#block-tools, #table-tools) {
 	display: none;
 }
 
@@ -3207,7 +3232,7 @@ button > .stars {
 }
 
 /** While the line shows where dragged images land, the text cursor of ProseMirror would point elsewhere. */
-body:has(.drop-indicator:not([hidden])) :is(.prosemirror-dropcursor-inline, .prosemirror-dropcursor-block) {
+.drop-indicator:not([hidden]) ~ :is(.prosemirror-dropcursor-inline, .prosemirror-dropcursor-block) {
 	display: none;
 }
 
