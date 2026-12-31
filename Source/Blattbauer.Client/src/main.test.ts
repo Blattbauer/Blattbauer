@@ -982,6 +982,22 @@ describe("blocks menu", () => {
 		expect(rest.map(block => block.type)).toEqual(["task", "paragraph"]);
 	});
 
+	it("adds blocks into the column of a box the cursor is in, and blocks the box cannot hold after the box", () => {
+		const column = (text: string) => ({ type: "column", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+		editor.commands.setContent([
+			{ type: "box", attrs: { border: "line" }, content: [{ type: "columns", content: [column("Left."), column("Right.")] }] },
+			{ type: "paragraph", content: [{ type: "text", text: "Below." }] },
+		]);
+		for (const command of ["text", "lines", "bullets"]) {
+			editor.commands.setTextSelection(5);
+			click(`[data-command=${command}]`);
+		}
+
+		const [box, ...rest] = editor.getJSON().content!;
+		expect(box.content!.flatMap((columns: JSONContent) => columns.content!.map(column => column.content!.map(block => block.type)))).toEqual([["paragraph", "lines", "paragraph"], ["paragraph"]]);
+		expect(rest.map(block => block.type)).toEqual(["bulletList", "paragraph"]);
+	});
+
 	it("adds a multiple choice into the box the cursor is in, without a task, and starts typing at its first answer", () => {
 		editor.commands.setContent([
 			{ type: "box", attrs: { border: "line" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Tick." }] }] },
@@ -2210,6 +2226,24 @@ describe("blocks menu", () => {
 
 		document.querySelector<HTMLElement>(".sheet")!.dispatchEvent(new MouseEvent("mouseleave"));
 		expect([addRow.hidden, addColumn.hidden]).toEqual([true, true]);
+	});
+
+	it.each(["box", "task"])("keeps the handle of a block in a %s while the mouse crosses the padding to it, and shows the handle of the whole elsewhere in the padding", type => {
+		const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+		editor.commands.setContent([{ type, attrs: { border: "line" }, content: [paragraph("Sketch."), paragraph("Construct.")] }]);
+		const handle = element("block-handle");
+		const outer = document.querySelector<HTMLElement>(`.ProseMirror .${type}`)!;
+		const second = outer.querySelectorAll("p")[1];
+		outer.getBoundingClientRect = () => new DOMRect(100, 300, 500, 80);
+		second.getBoundingClientRect = () => new DOMRect(112, 340, 476, 30);
+		const move = (target: Element, clientX: number, clientY: number) => {
+			target.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX, clientY }));
+			return handle.style.left;
+		};
+
+		const atSecond = move(second, 200, 350);
+		expect(move(outer, 108, 350)).toBe(atSecond);
+		expect(move(outer, 595, 350)).not.toBe(atSecond);
 	});
 
 	it("keeps the handle of a block in a column while the mouse crosses the gap to it, and shows the handle of the columns when coming from outside", () => {

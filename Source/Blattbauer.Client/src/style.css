@@ -3140,7 +3140,7 @@ button > .stars {
 	--block-background: #fbeaf0;
 }
 
-.ProseMirror-selectednode:is(.box, .task, .column > *, .task-body > *, .ProseMirror > *),
+.ProseMirror-selectednode:is(.box, .box > :not(:only-child), .task, .column > *, .task-body > *, .ProseMirror > *),
 .picked-block {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;
@@ -3367,6 +3367,14 @@ body.dragging {
 }
 
 .column > :last-child {
+	margin-bottom: 0;
+}
+
+.box > .columns-frame:first-child > .columns {
+	margin-top: 0;
+}
+
+.box > .columns-frame:last-child > .columns {
 	margin-bottom: 0;
 }
 

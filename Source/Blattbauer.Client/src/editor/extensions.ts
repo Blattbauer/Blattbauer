@@ -233,7 +233,7 @@ export const TaskTitle = Node.create({
 export const Box = Node.create({
 	name: "box",
 	group: "block",
-	content: `(${boxBlocks.join("|")})+`,
+	content: `(${boxBlocks.join("|")}|columns)+`,
 	defining: true,
 	addAttributes() {
 		return styleAttributes();

@@ -126,7 +126,7 @@ function parseBlock(node: MdNode, source: string, context: Context): JSONContent
 			}
 			if (node.name === "block" && (!inTask || Object.keys(node.attributes ?? {}).join() === "align")) {
 				const content = (node.children ?? []).map(child => parseBlock(child, source, context));
-				if (content.every(child => boxBlocks.includes(child.type!))) {
+				if (content.every(child => boxBlocks.includes(child.type!) || (context === "top" && isBoxColumns(child)))) {
 					return { type: "box", attrs: styleOf(node), content: content.length > 0 ? content : [{ type: "paragraph" }] };
 				}
 			}
@@ -541,8 +541,10 @@ export const styleKeys = ["border", "background", "pattern", "icon", "align"] as
 
 export type BlockStyle = Record<typeof styleKeys[number], string | null>;
 
-/** The blocks a styled box can hold. */
+/** The blocks a styled box can hold, also side by side in columns. */
 export const boxBlocks = ["paragraph", "heading", "table", "image", "lines", "choice"];
+
+const isBoxColumns = (node: JSONContent) => node.type === "columns" && node.content!.every(column => column.content!.every(block => boxBlocks.includes(block.type!)));
 
 /** The blocks of a worked solution. Other blocks are kept as source inside it, so they still show only in the solution. */
 export const solutionBlocks = ["paragraph", "bulletList", "table", "image", "figure", "raw"];
