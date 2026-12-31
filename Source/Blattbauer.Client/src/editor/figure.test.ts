@@ -63,6 +63,22 @@ describe("figures", () => {
 		expect(Math.abs(place(onRay, "figure-point", "A").y)).toBeGreaterThan(0.25);
 	});
 
+	it("draws a dot at the centre of a circle or an arc, unless a segment ends there", () => {
+		const dot = `<circle class="figure-dot" cx="0" cy="0" r="0.05"/>`;
+
+		expect(renderFigure(parseFigure("M = (0, 0)\ncircle M 2"))).toContain(dot);
+		expect(renderFigure(parseFigure("M = (0, 0)\narc M 2 30° 150°"))).toContain(dot);
+		expect(renderFigure(parseFigure("M = (0, 0)\nP = (2, 0)\ncircle M 2\nsegment M P"))).not.toContain(dot);
+	});
+
+	it("draws a dot at a point a line runs through, but not at the start of a ray", () => {
+		const dot = `<circle class="figure-dot" cx="0" cy="0" r="0.05"/>`;
+
+		expect(renderFigure(parseFigure("A = (0, 0)\nline A 30°"))).toContain(dot);
+		expect(renderFigure(parseFigure("A = (0, 0)\nray A 30°"))).not.toContain(dot);
+		expect(renderFigure(parseFigure("A = (0, 0) hidden\nline A 30°"))).not.toContain(dot);
+	});
+
 	it("puts the name of a point where the teacher placed it", () => {
 		const figure = parseFigure("A = (0, 0) label=below\nB = (2, 0)\nsegment A B");
 
