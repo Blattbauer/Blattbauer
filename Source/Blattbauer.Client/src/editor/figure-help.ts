@@ -33,8 +33,8 @@ function elements(): Help[] {
 	return [
 		{ group: points, keywords: [], name: t("Point"), args: ["A", "=", "(x, y)"], example: "P = (1, 1)", about: t("A point at x and y, named with letters, like A or P1."), options: ["hidden", "label", "value", "solution"] },
 		{ group: shapes, keywords: ["segment"], name: t("Segment"), args: [point, point, `"${t("label")}"`], example: "segment A B \"5 cm\"", about: t("From the first point to the second. A ? as label asks for its length."), options: ["ends", "label-offset", ...lines] },
-		{ group: shapes, keywords: ["ray"], name: t("Ray"), args: [point, t("angle° or point")], example: "ray A 65°", about: t("Starts at the point and runs at the angle, 0° pointing right, or through a point."), options: ["length", ...lines] },
-		{ group: shapes, keywords: ["line"], name: t("Straight line"), args: [point, t("angle° or point")], example: "line A 30°", about: t("Runs through the point in both directions."), options: ["length", ...lines] },
+		{ group: shapes, keywords: ["ray"], name: t("Ray"), args: [point, t("angle° or point"), `"${t("label")}"`], example: "ray A 65° \"g\"", about: t("Starts at the point and runs at the angle, 0° pointing right, or through a point."), options: ["length", "label-offset", ...lines] },
+		{ group: shapes, keywords: ["line"], name: t("Straight line"), args: [point, t("angle° or point"), `"${t("label")}"`], example: "line A 30° \"g\"", about: t("Runs through the point in both directions."), options: ["length", "label-offset", ...lines] },
 		{ group: shapes, keywords: ["vector"], name: t("Vector"), args: [point, t("point or (x, y)"), `"${t("name")}"`], example: "vector A (3, 2) \"a\"", about: t("An arrow to a point, or by x and y."), options: lines },
 		{ group: shapes, keywords: ["triangle"], name: t("Triangle"), args: [point, point, point], example: "triangle A B C", about: t("sides writes the lengths of its sides on it."), options: ["sides", "fill", ...lines] },
 		{ group: shapes, keywords: ["polygon"], name: t("Polygon"), args: [point, point, `${point} …`], example: "polygon A B C D", about: t("The corners in order."), options: ["sides", "fill", ...lines] },
