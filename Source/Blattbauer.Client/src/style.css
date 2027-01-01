@@ -2512,6 +2512,7 @@ button > .stars {
 	border-radius: 6px;
 	background: white;
 	opacity: 0;
+	pointer-events: none;
 }
 
 .timeline:hover > .block-colors,
@@ -2520,6 +2521,7 @@ button > .stars {
 .score:hover > .block-colors,
 .block-colors:focus-within {
 	opacity: 1;
+	pointer-events: auto;
 }
 
 .block-colors button[aria-pressed="true"] {

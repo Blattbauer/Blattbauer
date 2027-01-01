@@ -67,6 +67,12 @@ describe("block tools", () => {
 	it("show the caret in their fields while their block is selected", () => {
 		expect(rules.findLast(rule => rule.selectorText === ".ProseMirror-hideselection :is(input, textarea)")?.style.caretColor).toBe("auto");
 	});
+
+	it("let clicks through to what they cover, such as a gap above a point summary, until their block is hovered", () => {
+		const pointerEvents = (selector: string) => rules.findLast(rule => rule.selectorText.split(",").some(part => part.trim() === selector))?.style.pointerEvents;
+
+		expect([pointerEvents(".block-colors"), pointerEvents(".score:hover > .block-colors")]).toEqual(["none", "auto"]);
+	});
 });
 
 describe("headings", () => {
